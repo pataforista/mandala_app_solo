@@ -31,12 +31,11 @@ import { COLORING_PRESETS, levelToGeneratorOpts } from "./core/levels.js";
 // Helper de notificaciones no intrusivas usando Shoelace Toast
 export function showToast(message, variant = "primary", icon = "info-circle", duration = 3000) {
   try {
-    const alertEl = Object.assign(document.createElement("sl-alert"), {
-      variant,
-      closable: true,
-      duration,
-      innerHTML: `<sl-icon name="${icon}" slot="icon"></sl-icon> ${message}`
-    });
+    // El mensaje va como texto, nunca como HTML: puede llevar el nombre de un proyecto o de un
+    // paquete leído de un archivo .json ajeno.
+    const alertEl = Object.assign(document.createElement("sl-alert"), { variant, closable: true, duration });
+    const iconEl = Object.assign(document.createElement("sl-icon"), { name: icon, slot: "icon" });
+    alertEl.append(iconEl, " " + String(message));
     document.body.appendChild(alertEl);
     // toast() mueve el aviso a su pila y lo retira al cerrarse; retirarlo también aquí
     // hacía fallar a Shoelace (removeChild) y dejaba su pila vacía en la página.
@@ -47,6 +46,19 @@ export function showToast(message, variant = "primary", icon = "info-circle", du
   } catch (err) {
     console.warn("Toast notification fallback:", err);
   }
+}
+
+// Copia texto al portapapeles. La API moderna sólo existe en contextos seguros (https o
+// localhost); en http de red local o navegadores viejos se usa el método clásico con un textarea.
+export async function copyText(text) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  const ta = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand?.("copy");
+  ta.remove();
+  if (!ok) throw new Error("copia no disponible");
 }
 
 // Confirmación con el diálogo de Shoelace (sustituye a window.confirm). Resuelve true sólo
@@ -1460,6 +1472,7 @@ function bindUI() {
           source: f.source || pkg.name,
           rightsConfirmed: f.rightsConfirmed ?? true,
           fig: await withStamp(f),
+          fromLibrary: true,
         });
       }
       loaded.push(pkg.name);
@@ -1492,6 +1505,7 @@ function bindUI() {
             source: f.source || pkg.name,
             rightsConfirmed: f.rightsConfirmed ?? true,
             fig: await withStamp(f),
+            fromLibrary: true,
           });
         }
         // La imagen activa ya decide la página (figura, anillos o medallón): no hace falta
@@ -1577,7 +1591,16 @@ function bindUI() {
   const exportPackBtn = document.getElementById("figurePackExport");
   if (exportPackBtn) exportPackBtn.onclick = () => {
     if (!userFigures.length) return;
-    downloadTextFile("figuras.json", JSON.stringify(packFigures(userFigures.map(m => ({ name: m.name, use: m.use, source: m.source, rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
+    // Las figuras de los paquetes de la app ya vienen con ella: guardarlas otra vez llevaba el
+    // archivo a ~60 MB con todos los paquetes cargados. Sólo se guardan las imágenes propias.
+    const own = userFigures.filter(m => !m.fromLibrary);
+    if (!own.length) {
+      showToast("Todas las imágenes de la lista son de los paquetes de la app: no hace falta guardarlas, se vuelven a cargar con «Cargar».", "primary", "info-circle", 6000);
+      return;
+    }
+    downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
+    const skipped = userFigures.length - own.length;
+    showToast(`✓ Se guardaron ${own.length} imagen(es) propia(s)` + (skipped ? ` (${skipped} de los paquetes de la app no se incluyen: ya vienen con ella).` : "."), "success", "download", 6000);
   };
   imageUploadEl.onchange = (e) => {
     const file = e.target.files[0];
@@ -1793,7 +1816,7 @@ function bindUI() {
     } else {
       // Fallback: Copy to clipboard
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        await copyText(window.location.href);
         showToast("URL copiada al portapapeles", "success", "clipboard-check");
       } catch {
         showToast("No se pudo copiar el enlace. Cópialo de la barra de direcciones.", "warning", "clipboard");
@@ -2170,9 +2193,10 @@ function bindUI() {
 - Páginas totales: ${dims.pages}
 - Texto en lomo: ${dims.spineTextAllowed ? "Permitido (≥ 80 páginas)" : "No recomendado (< 80 páginas)"}
 - Sangrado (bleed): 0.125 pulgadas (3.2 mm) incluido en el tamaño`;
-      navigator.clipboard.writeText(text).then(() => {
+      copyText(text).then(() => {
         btnCopyCanva.variant = "success";
         setTimeout(() => { btnCopyCanva.variant = "default"; }, 2000);
+        showToast("Medidas de portada copiadas: pégalas donde las necesites.", "success", "clipboard-check");
       }).catch(() => {
         showToast("No se pudo copiar al portapapeles", "warning", "clipboard");
       });
@@ -3164,13 +3188,13 @@ function bindUI() {
         const dateStr = new Date(item.updatedAt || Date.now()).toLocaleDateString();
         card.innerHTML = `
           <div style="flex:1; min-width:0; margin-right:8px;">
-            <div style="font-weight:600; font-size:0.82rem; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${item.name || "Sin título"}</div>
-            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${bs.pages || 50} págs · Tema: ${bs.theme || "Libre"} · ${dateStr}</div>
+            <div style="font-weight:600; font-size:0.82rem; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${escapeXml(item.name || "Sin título")}</div>
+            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${escapeXml(bs.pages || 50)} págs · Tema: ${escapeXml(bs.theme || "Libre")} · ${dateStr}</div>
           </div>
           <div style="display:flex; gap:4px;">
-            <sl-button size="small" variant="primary" class="btn-load-proj" data-id="${item.id}">Abrir</sl-button>
-            <sl-icon-button name="files" label="Duplicar" class="btn-dup-proj" data-id="${item.id}"></sl-icon-button>
-            <sl-icon-button name="trash" label="Eliminar" class="btn-del-proj" data-id="${item.id}" style="color:var(--sl-color-danger-600);"></sl-icon-button>
+            <sl-button size="small" variant="primary" class="btn-load-proj" data-id="${escapeXml(item.id)}">Abrir</sl-button>
+            <sl-icon-button name="files" label="Duplicar" class="btn-dup-proj" data-id="${escapeXml(item.id)}"></sl-icon-button>
+            <sl-icon-button name="trash" label="Eliminar" class="btn-del-proj" data-id="${escapeXml(item.id)}" style="color:var(--sl-color-danger-600);"></sl-icon-button>
           </div>
         `;
         projectsListContainer.appendChild(card);
