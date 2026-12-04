@@ -1,0 +1,48 @@
+// Guardias de la revisión de diciembre de 2026: favoritos sin CDN, avisos sin HTML y portapapeles.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { saveToFavorites, getFavorites, deleteFavorite } from "../js/core/storage.js";
+
+test("favoritos: guardar, leer y borrar sin librerías externas", async () => {
+  const a = await saveToFavorites({ seed: 1, styleMode: "floral" }, null);
+  await new Promise((r) => setTimeout(r, 2));
+  const b = await saveToFavorites({ seed: 2, styleMode: "celtico" }, "data:image/png;base64,AA");
+  let favs = await getFavorites();
+  assert.deepEqual(favs.map((f) => f.state.seed), [2, 1], "el más reciente va primero");
+  await deleteFavorite(a.id);
+  favs = await getFavorites();
+  assert.deepEqual(favs.map((f) => f.id), [b.id]);
+  const code = fs.readFileSync("js/core/storage.js", "utf8");
+  assert.ok(!/import\(\s*['"]https?:/.test(code), "storage.js no debe cargar módulos desde la red");
+});
+
+test("avisos y lista de proyectos no interpretan nombres como HTML", () => {
+  const app = fs.readFileSync("js/app.js", "utf8");
+  const toast = app.slice(app.indexOf("export function showToast"), app.indexOf("export async function copyText"));
+  assert.ok(!/innerHTML/.test(toast), "showToast debe poner el mensaje como texto");
+  assert.match(app, /escapeXml\(item\.name/, "el nombre del proyecto se escapa en la lista");
+});
+
+test("el portapapeles se usa sólo a través de copyText (con respaldo sin contexto seguro)", () => {
+  const app = fs.readFileSync("js/app.js", "utf8");
+  const start = app.indexOf("export async function copyText"), end = app.indexOf("\n}\n", start);
+  const outside = app.slice(0, start) + app.slice(end);
+  assert.ok(start > 0 && !/navigator\.clipboard/.test(outside), "fuera de copyText nadie toca navigator.clipboard");
+  assert.match(app.slice(start, end), /navigator\.clipboard\?\.writeText/, "copyText comprueba que exista antes de usarlo");
+});
+
+test("jsPDF se carga del repositorio y está en la caché sin conexión", () => {
+  const html = fs.readFileSync("index.html", "utf8");
+  const sw = fs.readFileSync("sw.js", "utf8");
+  assert.ok(!/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf/.test(html), "index.html no debe pedir jsPDF a un CDN");
+  assert.match(html, /<script src="vendor\/jspdf-2\.5\.1\.umd\.min\.js"><\/script>/);
+  assert.ok(fs.existsSync("vendor/jspdf-2.5.1.umd.min.js"));
+  assert.match(sw, /url: 'vendor\/jspdf-2\.5\.1\.umd\.min\.js'/);
+});
+
+test("guardar mis imágenes deja fuera las figuras de los paquetes de la app", () => {
+  const app = fs.readFileSync("js/app.js", "utf8");
+  assert.equal((app.match(/fromLibrary: true/g) || []).length, 2, "los dos cargadores de paquetes marcan sus figuras");
+  assert.match(app, /userFigures\.filter\(m => !m\.fromLibrary\)/);
+});

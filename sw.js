@@ -5,7 +5,7 @@ if (workbox) {
 
   // Pre-cache core local resources on install
   workbox.precaching.precacheAndRoute([
-    { url: 'index.html', revision: 'cf16aebd3f' },
+    { url: 'index.html', revision: '1d4ce30ffa' },
     { url: 'offline.html', revision: 'e3f75ca34c' },
     { url: 'manifest.json', revision: 'e190fef8be' },
     { url: 'dataset_taoista.js', revision: '40430edc17' },
@@ -13,7 +13,8 @@ if (workbox) {
     { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
     { url: 'assets/icons/icon-192.png', revision: '40b39ab008' },
     { url: 'assets/icons/icon-512.png', revision: 'bbf769826f' },
-    { url: 'assets/catalogo.json', revision: '51d5902a83' }
+    { url: 'assets/catalogo.json', revision: '51d5902a83' },
+    { url: 'vendor/jspdf-2.5.1.umd.min.js', revision: 'e53ce4fac9' }
   ]);
 
   // Cache CDN assets (Shoelace, jsPDF, Resvg, Web Fonts) with CacheFirst strategy
