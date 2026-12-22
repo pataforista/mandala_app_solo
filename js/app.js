@@ -1,8 +1,8 @@
 import { getStateFromURL, setStateToURL, randomSeed32 } from "./core/urlState.js";
-import { createDoc } from "./core/svgDoc.js";
+import { createDoc, presets as PAGE_PRESETS } from "./core/svgDoc.js";
 import { renderDocToSvgString } from "./core/svgRender.js";
 import { downloadTextFile, downloadPng, downloadPdf, downloadBatchPdf, downloadBookPdf, bookPageCount, flattenSvgElement, svgStringToImageData } from "./core/export.js";
-import { mulberry32, pick, rFloat, rInt } from "./core/prng.js";
+import { mulberry32, pick, rFloat } from "./core/prng.js";
 import { generateMandalaLayers } from "./generators/mandalaLayers.js";
 import { generateMandalaRadial } from "./generators/mandalaRadial.js";
 import { generateMandalaClassic } from "./generators/mandalaClassic.js";
@@ -22,6 +22,7 @@ import { loadImageFile, figureFromImage, withStamp, withThinInk } from "./core/f
 import { fitOf } from "./generators/pageComposer.js";
 import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
+import { emptyEdits, applyEdits, removePages, removedUnits, restorePages, addPages, movePages, stepPage, editCounts, packEdits, unpackEdits } from "./core/bookEdits.js";
 import { STYLE_GRAMMAR_VERSION } from "./generators/styles/index.js";
 import { checkFigure, checklistHtml, REQUIREMENTS_HTML, CHECKLIST_CSS } from "./core/figureChecks.js";
 import { measureSvg, commercialScore } from "./core/commercialMetrics.js";
@@ -95,6 +96,10 @@ export function showConfirm(message, { title = "Confirmar acción", confirmLabel
   });
 }
 
+// «Sorpréndeme»: diseños que prueba como mucho y puntuación con la que se conforma
+const SHUFFLE_TRIES = 5;
+const SHUFFLE_GOOD = 80;
+
 const historyMan = new StateHistory();
 const imgProc = new ImageProcessor();
 let currentImage = null;
@@ -106,6 +111,10 @@ let activeFigure = 0;
 let currentProjectId = null;
 let currentProjectName = "Sin guardar";
 let listenersBound = false;
+// Vista previa del libro: la define bindUI. Con la pestaña «Libro KDP» abierta, la hoja
+// enseña las páginas del libro en vez del diseño suelto: { active(), schedule(), show(tipo) }
+let bookPreview = null;
+const showTab = (name) => document.getElementById("sideTabs")?.show?.(name);
 
 const stage = document.getElementById("stage");
   // Controles de zoom interactivo para inspección de trazos
@@ -114,9 +123,39 @@ const stage = document.getElementById("stage");
   const btnZoomIn = document.getElementById("btnZoomIn");
   const btnZoomOut = document.getElementById("btnZoomOut");
   const btnZoomReset = document.getElementById("btnZoomReset");
+  // Con zoom, la hoja se arrastra: antes las esquinas ampliadas quedaban fuera del alcance
+  const stageBox = document.getElementById("stage-container");
+  let panX = 0, panY = 0, panFrom = null;
+  const placeStage = () => {
+    if (stage) stage.style.transform = stageZoom === 1.0 ? "none" : `${panX || panY ? `translate(${panX}px, ${panY}px) ` : ""}scale(${stageZoom})`;
+  };
+  const clampPan = () => {
+    // Nunca más allá del borde de la hoja: medio ancho ampliado
+    const mx = (stage?.offsetWidth || 0) * stageZoom / 2, my = (stage?.offsetHeight || 0) * stageZoom / 2;
+    panX = Math.max(-mx, Math.min(mx, panX));
+    panY = Math.max(-my, Math.min(my, panY));
+  };
+  stage?.addEventListener("pointerdown", (e) => {
+    if (stageZoom <= 1 || e.button) return;
+    panFrom = { x: e.clientX - panX, y: e.clientY - panY };
+    stage.setPointerCapture?.(e.pointerId);
+    stageBox?.classList.add("panning");
+  });
+  stage?.addEventListener("pointermove", (e) => {
+    if (!panFrom) return;
+    panX = e.clientX - panFrom.x;
+    panY = e.clientY - panFrom.y;
+    clampPan();
+    placeStage();
+  });
+  const endPan = () => { panFrom = null; stageBox?.classList.remove("panning"); };
+  ["pointerup", "pointercancel"].forEach(t => stage?.addEventListener(t, endPan));
   const applyStageZoom = (val) => {
     stageZoom = Math.min(3.0, Math.max(0.5, Math.round(val * 100) / 100));
-    if (stage) stage.style.transform = stageZoom === 1.0 ? "none" : `scale(${stageZoom})`;
+    if (stageZoom <= 1) { panX = 0; panY = 0; }
+    clampPan();
+    placeStage();
+    stageBox?.classList.toggle("zoomed", stageZoom > 1);
     if (zoomLevelText) zoomLevelText.textContent = `${Math.round(stageZoom * 100)}%`;
   };
   btnZoomIn?.addEventListener("click", () => applyStageZoom(stageZoom + 0.25));
@@ -136,10 +175,8 @@ const framesEl = document.getElementById("frames");
 const pageBorderEl = document.getElementById("pageBorder");
 
 // Phase 5: Coloring Book Controls
-const spacingEl = document.getElementById("spacing");
-const densityFactorEl = document.getElementById("densityFactor");
-const minCellAreaEl = document.getElementById("minCellArea");
-const detailSimplificationEl = document.getElementById("detailSimplification");
+// Deslizadores de «Trazo y detalle» que se llaman igual que su ajuste
+const DETAIL_SLIDERS = ["spacing", "densityFactor", "minCellArea", "detailSimplification"];
 
 // New coloring book features
 const coloringPresetEl = document.getElementById("coloringPreset");
@@ -174,6 +211,9 @@ if (btnCancelProgress) {
     }
   });
 }
+// Mientras se exporta, Esc o un clic fuera no cierran el aviso: la exportación seguía sin que se
+// viera ni se pudiera cancelar. Para pararla está «Cancelar».
+progressDialog?.addEventListener("sl-request-close", (e) => { if (activeExportAbortController) e.preventDefault(); });
 const progressStatus = document.getElementById("progressStatus");
 const progressBar = document.getElementById("progressBar");
 
@@ -324,7 +364,7 @@ const STRUCTURE_PRESETS = {
     frames: true, pageBorder: true,
   },
   yantra: {
-    petals: 9, complexity: 140, organic: 0.1, strokeWidth: 0.55,
+    petals: 10, complexity: 140, organic: 0.1, strokeWidth: 0.55,
     styleMode: "yantra", layer1Intensity: 0.95, layer2Intensity: 0.9, layer3Intensity: 0.9,
     layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.85, layer8Intensity: 0.4,
     frames: true, pageBorder: true,
@@ -341,31 +381,48 @@ const STRUCTURE_PRESETS = {
 
 const recentSeeds = [];
 
+// Pétalos que se dibujan: siempre pares, en la vista previa, las descargas y el libro
+const evenPetals = (n) => Math.max(6, Math.round(n / 2) * 2);
+
 // El selector «Nivel de dificultad» arranca en «Adulto»: los valores iniciales deben ser
 // los de ese nivel. Antes se partía de trazo 0,55 mm y celda mínima 3 mm², y el nivel
 // sólo se aplicaba al cambiarlo, así que un libro nuevo salía con línea fina sin avisar.
 Object.assign(DEFAULTS, COLORING_PRESETS[DEFAULTS.coloringPreset]);
 const state = getStateFromURL(DEFAULTS);
-// Un enlace o estado viejo puede traer una composición que ya no existe en el selector
-const VALID_COMPOSITIONS = ["centro", "fondo", "constelacion", "esquinas", "gigante", "medio"];
-if (!VALID_COMPOSITIONS.includes(state.composition)) state.composition = "centro";
 
-if (typeof state.frames === "string") state.frames = state.frames === "true";
-if (typeof state.pageBorder === "string") state.pageBorder = state.pageBorder === "true";
-if (typeof state.kaleidoscope === "string") state.kaleidoscope = state.kaleidoscope === "true";
-if (typeof state.textures === "string") state.textures = state.textures === "true";
-if (typeof state.spiroEnabled === "string") state.spiroEnabled = state.spiroEnabled === "true";
-if (typeof state.outlineMode === "string") state.outlineMode = state.outlineMode === "true";
-if (typeof state.pngDpi === "string") state.pngDpi = parseInt(state.pngDpi, 10);
-if (!state.pngDpi) state.pngDpi = 300;
-if (!state.previewQuality) state.previewQuality = "high";
-if (!state.layoutMode) state.layoutMode = "single";
-if (!state.layerPreset) state.layerPreset = "custom";
-if (!state.generatorType) state.generatorType = "classic";
-if (!state.structurePreset || !STRUCTURE_PRESETS[state.structurePreset]) state.structurePreset = "custom";
-if (!state.coloringPreset || !COLORING_PRESETS[state.coloringPreset]) state.coloringPreset = "adulto";
-
-if (state.styleMode === "hashiko") state.styleMode = "sashiko";
+// Un enlace, un favorito o un proyecto (de otra versión, o editado a mano) puede traer valores
+// que los controles no admiten: 99999 pétalos, un papel que no existe… Se ajustan a lo que la
+// app sabe dibujar para que la pantalla y el dibujo digan siempre lo mismo.
+const STATE_RANGES = {
+  petals: [6, 96], complexity: [20, 320], organic: [0, 1], strokeWidth: [0.1, 5], spacing: [0, 1], densityFactor: [0.2, 1.5],
+  minCellArea: [1, 8], detailSimplification: [0, 1], centerArtScale: [0.3, 0.55], figureDensity: [0, 1],
+  imageThreshold: [10, 240], imageZoom: [0.1, 3], imageScale: [0.5, 2.5], imageOffsetX: [-100, 100], imageOffsetY: [-100, 100], imageIntensity: [0, 1],
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => [`layer${n}Intensity`, [0, 1]])),
+};
+const COMPOSITIONS = ["centro", "fondo", "constelacion", "esquinas", "gigante", "medio"];
+const FRAME_STYLES = ["redondeado", "doble", "feston", "ninguno", "cordon", "ondas", "gotas", "esquinas", "recinto"];
+const STATE_CHOICES = {
+  preset: Object.keys(PAGE_PRESETS), styleMode: BOOK_STYLES, composition: COMPOSITIONS, frameStyle: FRAME_STYLES,
+  generatorType: ["classic", "layers", "radial"], previewQuality: ["low", "medium", "high"], layoutMode: ["single", "grid2x2", "grid3x3"],
+  pngDpi: [150, 300, 600], layerPreset: ["custom", "equilibrado", "centro", "borde", "alterno"],
+  // Las plantillas sin opción en el selector (azteca, yantra, céltico) lo dejarían en blanco
+  structurePreset: ["custom", "simple", "balanced", "detailed", "botanical", "geometric", "islamico"],
+  coloringPreset: Object.keys(COLORING_PRESETS), centerArt: ["ninguno", "figura", "medallon"],
+};
+function sanitizeState(s) {
+  if (s.styleMode === "hashiko") s.styleMode = "sashiko";
+  s.pngDpi = Number(s.pngDpi);
+  for (const [k, [min, max]] of Object.entries(STATE_RANGES)) {
+    const n = Number(s[k]);
+    s[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : DEFAULTS[k];
+  }
+  s.petals = evenPetals(s.petals);
+  for (const [k, list] of Object.entries(STATE_CHOICES)) if (!list.includes(s[k])) s[k] = DEFAULTS[k];
+  for (const [k, d] of Object.entries(DEFAULTS)) if (typeof d === "boolean") s[k] = s[k] === true || s[k] === "true";
+  s.seed = Number(s.seed) >>> 0;
+  return s;
+}
+sanitizeState(state);
 
 if (!stage || !presetEl || !petalsEl || !complexityEl || !organicEl || !seedInputEl || !structurePresetEl) {
   throw new Error("Faltan elementos esenciales de la UI. Verifica que el HTML esté completo.");
@@ -497,13 +554,15 @@ function updateGeneratorUI() {
   // Composición, marco y medallón sólo existen en el motor clásico
   const isClassic = state.generatorType === "classic";
   if (centerArtAccordionItem) centerArtAccordionItem.style.display = isClassic ? "flex" : "none";
-  const needClassic = document.getElementById("imagesNeedClassic");
+  const needClassic = document.getElementById("imagesNeedClassic"); // aviso con botón para cambiar de motor
   if (needClassic) needClassic.style.display = isClassic ? "none" : "block";
-  // Controles que el motor clásico ignora: ocultarlos evita mover sliders sin efecto
-  if (organicEl) organicEl.style.display = isClassic ? "none" : "block";
-  if (kaleidoscopeEl) kaleidoscopeEl.style.display = isClassic ? "none" : "block";
+  // Controles que sólo atiende el motor radial: ocultarlos evita mover sliders sin efecto
+  if (organicEl) organicEl.style.display = isRadial ? "block" : "none";
+  if (kaleidoscopeEl) kaleidoscopeEl.style.display = isRadial ? "block" : "none";
   const compBox = document.getElementById("bookCompBox");
-  if (compBox) compBox.style.display = isClassic && document.getElementById("bookVary")?.checked !== false ? "grid" : "none";
+  if (compBox) compBox.style.display = document.getElementById("bookVary")?.checked !== false ? "grid" : "none";
+  // En el clásico el espacio separa lo que rodea al mandala: centrado no hay nada que separar
+  document.getElementById("spacing").style.display = isClassic && state.composition === "centro" ? "none" : "block";
   if (compositionEl) compositionEl.style.display = isClassic ? "block" : "none";
   if (frameStyleEl) frameStyleEl.style.display = isClassic ? "block" : "none";
   
@@ -580,187 +639,133 @@ function refreshRangeLabels() {
 }
 document.addEventListener("sl-input", (e) => { if (e.target?.tagName === "SL-RANGE") refreshRangeLabels(); });
 
-function render() {
-  prepareActiveThin();
-  refreshRangeLabels();
-  updateGeneratorUI();
-  seedText.textContent = String(state.seed >>> 0);
-
-  const doc = getCurrentDoc();
-  const { wMm, hMm } = doc.page;
-
-  // Aplicar LOD según previewQuality
-  let scaleComplexity = 1.0, scalePetals = 1.0;
-  switch (state.previewQuality) {
-    case "low":  scaleComplexity = 0.45; scalePetals = 0.6; break;
-    case "medium": scaleComplexity = 0.75; scalePetals = 0.8; break;
-    default: /* high */ break;
-  }
-
-  const effectiveComplexity = Math.max(20, Math.round(state.complexity * densityScale(state) * scaleComplexity));
-  const effectivePetals = Math.max(6, Math.round(state.petals * scalePetals / 2) * 2);
-
-  // Modo Collage
-  if (state.layoutMode !== "single") {
-    const cols = state.layoutMode === "grid2x2" ? 2 : 3;
-    const rows = cols;
-    const margin = 8;
-    const cellW = (wMm - margin * (cols + 1)) / cols;
-    const cellH = (hMm - margin * (rows + 1)) / rows;
-    const cellR = Math.min(cellW, cellH) / 2 - 4;
-
-    const allDefs = [];
-    let bodiesHtml = "";
-
-    const generatorFn = getGeneratorFn(state.generatorType);
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const seedOffset = idx;
-        const cx = margin + cellW * (c + 0.5);
-        const cy = margin + cellH * (r + 0.5);
-        const subOpts = {
-          ...buildOpts(state),
-          seed: state.seed + seedOffset,
-          petals: effectivePetals,
-          complexity: effectiveComplexity
-        };
-        // Crear un doc temporal para este mandala
-        const subDoc = createDoc({ preset: state.preset, seed: subOpts.seed, marginMm: 4 });
-        
-        // Generar en el subDoc con centro y radio personalizados
-        generatorFn(subDoc, {
-          ...subOpts,
-          center: { x: cx, y: cy },
-          radius: cellR,
-          centerMm: { x: cx, y: cy },
-          radiusMm: cellR,
-          includeFrames: false,
-          pageBorder: false
-        });
-        
-        subDoc.defs.forEach(d => {
-          if (!allDefs.includes(d)) allDefs.push(d);
-        });
-        bodiesHtml += subDoc.body.join("\n") + "\n";
-      }
-    }
-
-    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}">`;
-    if (allDefs.length > 0) {
-      svgContent += `<defs>${allDefs.join("\n")}</defs>`;
-    }
-    svgContent += bodiesHtml;
-
-    // Borde de página único
-    if (state.pageBorder) {
-      const pb = new PathBuilder();
-      const m = 4;
-      pb.moveTo(m, m).lineTo(wMm - m, m).lineTo(wMm - m, hMm - m).lineTo(m, hMm - m).close();
-      svgContent += pb.toPath({ stroke: "#000", strokeWidthMm: 0.5, fill: "none" });
-    }
-
-    svgContent += `</svg>`;
-    stage.innerHTML = svgContent;
-
-    const svgEl = stage.querySelector("svg");
-    const pathCount = svgEl ? svgEl.querySelectorAll("path").length : 0;
-    pathsText.textContent = String(pathCount);
-
-    // Track recent seeds
-    if (!recentSeeds.includes(state.seed)) {
-      recentSeeds.unshift(state.seed);
-      if (recentSeeds.length > 20) recentSeeds.pop();
-    }
-    updateUndoRedoButtons();
-    return;
-  }
-
-  // Modo individual (normal)
-  const opts = { ...buildOpts(state), petals: effectivePetals, complexity: effectiveComplexity };
-  if (state.generatorType === "radial") {
+// Generador del motor elegido, con lo que cada motor necesita además de buildOpts().
+// Lo usan la vista previa y todas las descargas de página.
+function runGenerator(doc, opts, s = state) {
+  if (s.generatorType === "radial") {
     generateMandalaRadial(doc, {
       ...opts,
-      spiroEnabled: state.spiroEnabled,
-      alternation: 0.3,
-      harmony: 0.5,
-      taper: 0.2,
+      spiroEnabled: s.spiroEnabled,
       spiroR: 60,
       spiror: 25,
-      spiroDistance: 30,
+      spiroDistance: 14,
       spiroResolution: 500,
       spiroMode: "hypo"
     });
-  } else if (state.generatorType === "classic") {
+  } else if (s.generatorType === "classic") {
     generateMandalaClassic(doc, opts);
   } else {
     generateMandalaLayers(doc, {
       ...opts,
-      imagePoints: currentImagePoints,
-      imageScale: state.imageScale,
-      imageIntensity: state.imageIntensity,
-      imageMirror: state.imageMirror,
+      imagePoints: s === state ? currentImagePoints : [], // la foto no se guarda con el diseño
+      imageScale: s.imageScale,
+      imageIntensity: s.imageIntensity,
+      imageMirror: s.imageMirror,
     });
   }
+}
 
-  // Draw structural guides if enabled
-  if (state.showGuides) {
-    const page = doc.page;
-    const marginMm = page.marginMm || 10;
-    const center = { x: page.wMm / 2, y: page.hMm / 2 };
-    const R = Math.min(page.wMm, page.hMm) / 2 - marginMm - 5;
-    const petals = effectivePetals;
+/**
+ * SVG del diseño actual. Es la ÚNICA vía para la vista previa, el SVG, el PNG y el PDF de
+ * página: antes el PDF se generaba aparte, en un cuadrado, y salía otro dibujo.
+ * Las descargas la llaman sin argumentos: calidad alta y sin guías, se vea lo que se vea.
+ */
+function designSvg({ quality = "high", guides = false } = {}) {
+  const doc = getCurrentDoc();
+  const [scaleComplexity, scalePetals] = { low: [0.45, 0.6], medium: [0.75, 0.8] }[quality] || [1, 1];
+  const base = buildOpts(state);
+  const opts = {
+    ...base,
+    petals: evenPetals(state.petals * scalePetals),
+    complexity: Math.max(20, Math.round(base.complexity * scaleComplexity)),
+  };
 
-    const pb = new PathBuilder();
-    // Radial axes lines
-    const angleStep = (Math.PI * 2) / petals;
-    for (let i = 0; i < petals; i++) {
-      const a = angleStep * i;
-      pb.moveTo(center.x, center.y);
-      pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
-    }
-    // Concentric rings
-    for (let r = 15; r <= R; r += 15) {
-      const seg = 48;
-      const step = (Math.PI * 2) / seg;
-      pb.moveTo(center.x + r, center.y);
-      for (let j = 1; j < seg; j++) {
-        const a = step * j;
-        pb.lineTo(center.x + Math.cos(a) * r, center.y + Math.sin(a) * r);
-      }
-      pb.close();
-    }
-    // Outer bounding ring
-    const seg = 48;
-    const step = (Math.PI * 2) / seg;
-    pb.moveTo(center.x + R, center.y);
-    for (let j = 1; j < seg; j++) {
-      const a = step * j;
-      pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
-    }
-    pb.close();
+  paintDesign(doc, opts);
+  if (guides && state.layoutMode === "single") doc.body.push(guidesPath(doc.page, opts.petals));
+  return renderDocToSvgString(doc);
+}
 
-    const pathStr = pb.toPath({ stroke: "#79747E", strokeWidthMm: 0.15, fill: "none" });
-    if (pathStr) {
-      const guidedPath = pathStr.replace("<path ", '<path id="guides-layer" stroke-dasharray="1,1" style="opacity:0.4; pointer-events:none;" ');
-      doc.body.push(guidedPath);
+// Dibuja un diseño (el de la pantalla, un favorito…) en la hoja. inBook: dentro del margen de KDP
+function paintDesign(doc, opts, s = state, inBook = false) {
+  const { wMm, hMm } = doc.page;
+  // Modo Collage
+  if (s.layoutMode !== "single") {
+    const cols = s.layoutMode === "grid2x2" ? 2 : 3;
+    const edge = inBook ? doc.page.marginMm : 4;
+    const margin = edge + 4;
+    const cellW = (wMm - margin * (cols + 1)) / cols;
+    const cellH = (hMm - margin * (cols + 1)) / cols;
+    const cellR = Math.min(cellW, cellH) / 2 - 4;
+    for (let idx = 0; idx < cols * cols; idx++) {
+      const center = { x: margin + cellW * (idx % cols + 0.5), y: margin + cellH * (Math.floor(idx / cols) + 0.5) };
+      const seed = s.seed + idx;
+      const subDoc = createDoc({ preset: state.preset, seed, marginMm: 4 });
+      getGeneratorFn(s.generatorType)(subDoc, {
+        ...opts, seed, center, radius: cellR, centerMm: center, radiusMm: cellR, includeFrames: false, pageBorder: false,
+      });
+      for (const d of subDoc.defs) if (!doc.defs.includes(d)) doc.defs.push(d);
+      doc.body.push(...subDoc.body);
     }
+    if (s.pageBorder) { // un solo borde para toda la página
+      const m = edge;
+      doc.body.push(new PathBuilder().moveTo(m, m).lineTo(wMm - m, m).lineTo(wMm - m, hMm - m).lineTo(m, hMm - m).close()
+        .toPath({ stroke: "#000", strokeWidthMm: 0.5, fill: "none" }));
+    }
+    return;
   }
 
-  const svgStr = renderDocToSvgString(doc);
-  stage.innerHTML = svgStr;
+  runGenerator(doc, opts, s);
+}
 
-  const svgEl = stage.querySelector("svg");
-  const pathCount = svgEl ? svgEl.querySelectorAll("path").length : 0;
-  pathsText.textContent = String(pathCount);
+// Guías estructurales (sólo en pantalla): ejes y anillos cada 15 mm
+function guidesPath(page, petals) {
+  const center = { x: page.wMm / 2, y: page.hMm / 2 };
+  const R = Math.min(page.wMm, page.hMm) / 2 - (page.marginMm || 10) - 5;
+  const pb = new PathBuilder();
+  for (let i = 0; i < petals; i++) {
+    const a = (Math.PI * 2 * i) / petals;
+    pb.moveTo(center.x, center.y);
+    pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
+  }
+  const ring = (r) => {
+    pb.moveTo(center.x + r, center.y);
+    for (let j = 1; j < 48; j++) pb.lineTo(center.x + Math.cos((Math.PI * 2 * j) / 48) * r, center.y + Math.sin((Math.PI * 2 * j) / 48) * r);
+    pb.close();
+  };
+  for (let r = 15; r <= R; r += 15) ring(r);
+  ring(R);
+  return pb.toPath({ stroke: "#79747E", strokeWidthMm: 0.15, fill: "none" })
+    .replace("<path ", '<path id="guides-layer" stroke-dasharray="1,1" style="opacity:0.4; pointer-events:none;" ');
+}
+
+const designScore = (svg) => commercialScore(measureSvg(svg), { strokeWidthMm: state.strokeWidth, minCellAreaMm2: state.minCellArea }).score;
+
+function render() {
+  prepareActiveThin();
+  refreshRangeLabels();
+  updateGeneratorUI();
+  updateUndoRedoButtons();
+  if (bookPreview?.active()) { bookPreview.schedule(); return; }
+  seedText.textContent = String(state.seed >>> 0);
+
+  const svgStr = designSvg({ quality: state.previewQuality, guides: state.showGuides });
+  stage.innerHTML = svgStr;
+  pathsText.textContent = String(stage.querySelector("svg")?.querySelectorAll("path").length || 0);
+
   if (commercialScoreEl) {
-    const { score } = commercialScore(measureSvg(svgStr), { strokeWidthMm: state.strokeWidth, minCellAreaMm2: state.minCellArea });
-    commercialScoreEl.textContent = String(score);
-    commercialScoreEl.style.color = score >= 80 ? "var(--state-ok)" : score >= 60 ? "var(--state-warn)" : "var(--state-bad)";
-    // El color no basta (daltonismo, WCAG 1.4.1): también una palabra
     const scoreLabelEl = document.getElementById("commercialScoreLabel");
-    if (scoreLabelEl) scoreLabelEl.textContent = score >= 80 ? "· buena" : score >= 60 ? "· regular" : "· floja";
+    if (state.layoutMode === "single") {
+      const score = designScore(svgStr);
+      commercialScoreEl.textContent = String(score);
+      commercialScoreEl.style.color = score >= 80 ? "var(--state-ok)" : score >= 60 ? "var(--state-warn)" : "var(--state-bad)";
+      // El color no basta (daltonismo, WCAG 1.4.1): también una palabra
+      if (scoreLabelEl) scoreLabelEl.textContent = score >= 80 ? "· buena" : score >= 60 ? "· regular" : "· floja";
+    } else {
+      // Un collage no se puntúa: antes se quedaba a la vista la nota del dibujo anterior
+      commercialScoreEl.textContent = "—";
+      commercialScoreEl.style.color = "";
+      if (scoreLabelEl) scoreLabelEl.textContent = "";
+    }
   }
 
   // Track recent seeds
@@ -777,6 +782,14 @@ function updateUndoRedoButtons() {
   if (redoBtn) redoBtn.disabled = !historyMan.canRedo();
 }
 
+// Pone un diseño guardado o reciente. Pasa por el historial: se puede deshacer.
+function loadDesign(design) {
+  sanitizeState(Object.assign(state, design));
+  bindUI();
+  showTab("disenar"); // un favorito abierto desde el libro no se veía
+  update();
+}
+
 async function refreshGallery() {
   let favorites = [];
   try { favorites = await getFavorites(); } catch (e) { console.error("No se pudieron leer los favoritos:", e); }
@@ -784,67 +797,44 @@ async function refreshGallery() {
   recentContainer.innerHTML = "";
 
   if (favorites.length === 0) {
-    galleryContainer.innerHTML = "<p style='grid-column: 1/-1; text-align: center; color: #666;'>No tienes favoritos aún.</p>";
-  } else {
-    favorites.forEach(fav => {
-      const card = document.createElement("div");
-      card.style = "border: 1px solid #ddd; padding: 8px; border-radius: 8px; background: #fff; display: flex; flex-direction: column; gap: 8px;";
-
-      const isOldSvg = fav.thumbnail && fav.thumbnail.trim().startsWith("<svg");
-      const thumbHtml = fav.thumbnail
-        ? (isOldSvg 
-            ? `<div style="width:100%; aspect-ratio:1; overflow:hidden; border-radius:6px; background:#fafafa; display:flex; align-items:center; justify-content:center;">${fav.thumbnail}</div>`
-            : `<div style="width:100%; aspect-ratio:1; overflow:hidden; border-radius:6px; background:#fafafa; display:flex; align-items:center; justify-content:center;"><img src="${fav.thumbnail}" style="width:100%; height:auto;" /></div>`)
-        : '';
-
-      card.innerHTML = `
-        ${thumbHtml}
-        <div style="font-size: 0.8rem; color: #666;">Seed: ${fav.state.seed} | ${fav.state.styleMode || '?'}</div>
-        <div style="display: flex; gap: 4px;">
-          <sl-button size="small" variant="primary" style="flex: 1;" class="load-fav">Cargar</sl-button>
-          <sl-button size="small" variant="danger" class="delete-fav"><sl-icon name="trash"></sl-icon></sl-button>
-        </div>
-      `;
-
-      // Scale thumbnail SVG to fit card
-      const thumbSvg = card.querySelector("svg");
-      if (thumbSvg) {
-        thumbSvg.removeAttribute("width");
-        thumbSvg.removeAttribute("height");
-        thumbSvg.style.width = "100%";
-        thumbSvg.style.height = "auto";
-      }
-
-      card.querySelector(".load-fav").onclick = () => {
-        Object.assign(state, fav.state);
-        bindUI();
-        setStateToURL(state);
-        render();
-        galleryDrawer.hide();
-      };
-
-      card.querySelector(".delete-fav").onclick = async () => {
-        await deleteFavorite(fav.id);
-        refreshGallery();
-      };
-
-      galleryContainer.appendChild(card);
-    });
+    galleryContainer.innerHTML = "<p class='hint' style='grid-column: 1/-1; text-align: center;'>Todavía no hay favoritos. Pulsa «Guardar» cuando un diseño te guste y aparecerá aquí.</p>";
   }
-
-  // Recent Seeds
-  recentSeeds.forEach(s => {
-    const badge = document.createElement("sl-badge");
-    badge.innerText = s;
-    badge.style.cursor = "pointer";
-    badge.variant = (s === state.seed) ? "primary" : "neutral";
-    badge.onclick = () => {
-      state.seed = s;
-      bindUI();
-      setStateToURL(state);
-      render();
+  favorites.forEach(fav => {
+    const name = `Diseño nº ${Number(fav.state?.seed) >>> 0}`;
+    const styleName = styleModeEl?.querySelector(`sl-option[value="${String(fav.state?.styleMode || "").replace(/[^a-z]/g, "")}"]`)?.textContent?.trim() || "";
+    const card = document.createElement("div");
+    card.className = "favorite-card";
+    card.innerHTML = `
+      <button type="button" class="favorite-thumb load-fav" aria-label="Abrir ${name}"></button>
+      <div class="hint">${name}${styleName ? ` · ${escapeXml(styleName)}` : ""}</div>
+      <div style="display: flex; gap: 4px; align-items: center;">
+        <sl-button size="small" variant="primary" style="flex: 1;" class="load-fav">Abrir</sl-button>
+        <sl-icon-button name="trash" label="Eliminar ${name}" class="delete-fav"></sl-icon-button>
+      </div>`;
+    const thumb = card.querySelector(".favorite-thumb");
+    if (fav.thumbnail?.trim().startsWith("<svg")) { // favoritos antiguos: guardaban el SVG
+      thumb.innerHTML = fav.thumbnail;
+      thumb.querySelector("svg")?.removeAttribute("width");
+      thumb.querySelector("svg")?.removeAttribute("height");
+    } else if (fav.thumbnail) {
+      thumb.append(Object.assign(document.createElement("img"), { src: fav.thumbnail, alt: "" }));
+    }
+    card.querySelectorAll(".load-fav").forEach(b => { b.onclick = () => { loadDesign(fav.state); galleryDrawer.hide(); }; });
+    card.querySelector(".delete-fav").onclick = async () => {
+      const ok = await showConfirm(`¿Eliminar ${name} de tus favoritos? No se puede deshacer.`, { title: "Eliminar favorito", confirmLabel: "Eliminar", variant: "danger" });
+      if (!ok) return;
+      await deleteFavorite(fav.id);
+      refreshGallery();
     };
-    recentContainer.appendChild(badge);
+    galleryContainer.appendChild(card);
+  });
+
+  // Últimos diseños vistos en esta sesión
+  recentSeeds.forEach(seed => {
+    const btn = Object.assign(document.createElement("button"), { type: "button", className: "recipe-pill", textContent: String(seed) });
+    if (seed === state.seed) btn.setAttribute("aria-current", "true");
+    btn.onclick = () => { loadDesign({ seed }); refreshGallery(); };
+    recentContainer.appendChild(btn);
   });
 }
 
@@ -876,7 +866,7 @@ function renderFigureChecks() {
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   box.innerHTML = `<div style="font-weight:600;margin-top:6px;">Imagen ${userFigures.indexOf(m) + 1}</div>
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
-      <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
+      <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
     ${checklistHtml(figureStatus(m), m.use || "ninguno")}`;
   const refresh = () => { renderFigureList(); document.dispatchEvent(new Event("figures-changed")); };
@@ -904,16 +894,18 @@ function renderFigureList() {
     const del = document.createElement("button");
     del.textContent = "×";
     del.title = "Quitar";
+    del.setAttribute("aria-label", `Quitar la imagen ${i + 1}`);
     del.style.cssText = "position:absolute;top:-6px;right:16px;width:18px;height:18px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer;";
     del.onclick = () => {
       userFigures.splice(i, 1);
       activeFigure = Math.min(activeFigure, Math.max(0, userFigures.length - 1));
       renderFigureList();
       update();
+      document.dispatchEvent(new Event("figures-changed")); // el contador y el libro no se enteraban
     };
     // Uso elegido a mano para esta imagen (también decide si entra en el libro)
     const sel = document.createElement("select");
-    sel.title = "Uso de esta imagen";
+    sel.setAttribute("aria-label", `Uso de la imagen ${i + 1}`);
     sel.style.cssText = "width:96px;font-size:11px;padding:2px;border-radius:6px;";
     for (const [v, t] of FIGURE_USES) sel.add(new Option(t, v, false, (m.use || "ninguno") === v));
     sel.onchange = () => { m.use = sel.value; activeFigure = i; renderFigureList(); update(); document.dispatchEvent(new Event("figures-changed")); };
@@ -943,6 +935,7 @@ async function reprocessImage() {
       update();
     } catch (err) {
       console.error("Image processing error:", err);
+      showToast("No se pudo convertir la foto: " + (err.message || err), "danger", "exclamation-triangle");
     } finally {
       if (imageSpinner) imageSpinner.style.display = "none";
       if (uploadBtn) uploadBtn.loading = false;
@@ -957,6 +950,7 @@ function debouncedReprocessImage() {
 }
 
 function compressAndStoreImage(file, callback) {
+  const failed = () => showToast(`No se pudo abrir «${file.name}». Usa una imagen JPG, PNG o WebP.`, "danger", "exclamation-triangle", 6000);
   const reader = new FileReader();
   reader.onload = (event) => {
     const img = new Image();
@@ -987,8 +981,10 @@ function compressAndStoreImage(file, callback) {
       }
       callback(img);
     };
+    img.onerror = failed;
     img.src = event.target.result;
   };
+  reader.onerror = failed;
   reader.readAsDataURL(file);
 }
 
@@ -1000,6 +996,7 @@ function bindUI() {
   organicEl.value = String(state.organic);
 
   strokeWidthEl.value = String(state.strokeWidth);
+  for (const id of DETAIL_SLIDERS) document.getElementById(id).value = String(state[id]);
   framesEl.checked = state.frames;
   pageBorderEl.checked = state.pageBorder;
   kaleidoscopeEl.checked = state.kaleidoscope;
@@ -1074,18 +1071,16 @@ function bindUI() {
 
   saveFavBtn.onclick = async () => {
     saveFavBtn.loading = true;
-    const svgEl = stage.querySelector("svg");
     let thumbnail = null;
-    if (svgEl) {
-      try {
-        thumbnail = await svgStringToImageData(svgEl.outerHTML, 150, 150);
-      } catch (e) {
-        console.error("Could not create PNG thumbnail:", e);
-      }
+    try {
+      const { wMm, hMm } = getCurrentDoc().page;
+      thumbnail = await svgStringToImageData(designSvg(), 240, Math.round(240 * hMm / wMm));
+    } catch (e) {
+      console.error("No se pudo crear la miniatura:", e);
     }
     try {
       await saveToFavorites(state, thumbnail);
-      showToast("¡Guardado en favoritos!", "success", "bookmark-star");
+      showToast("Guardado en «Mis favoritos»", "success", "bookmark-star");
     } catch (e) {
       console.error("No se pudo guardar el favorito:", e);
       showToast("No se pudo guardar en favoritos", "danger", "exclamation-octagon");
@@ -1119,6 +1114,13 @@ function bindUI() {
       updateImmediate();
     });
   }
+
+  document.getElementById("btnUseClassic")?.addEventListener("click", () => {
+    state.generatorType = "classic";
+    if (generatorTypeEl) generatorTypeEl.value = "classic";
+    updateImmediate();
+    document.dispatchEvent(new Event("figures-changed"));
+  });
 
   if (spiroEnabledEl) {
     spiroEnabledEl.addEventListener("sl-change", () => {
@@ -1178,7 +1180,7 @@ function bindUI() {
   }
 
   petalsEl.addEventListener("sl-input", () => {
-    state.petals = clampInt(petalsEl.value, 6, 96);
+    state.petals = evenPetals(clampInt(petalsEl.value, 6, 96));
     state.structurePreset = "custom";
     structurePresetEl.value = "custom";
     debouncedRender();
@@ -1208,6 +1210,17 @@ function bindUI() {
     debouncedRender();
   });
   strokeWidthEl.addEventListener("sl-change", updateImmediate);
+
+  for (const id of DETAIL_SLIDERS) {
+    const el = document.getElementById(id);
+    el.addEventListener("sl-input", () => {
+      state[id] = clampFloat(el.value, ...STATE_RANGES[id]);
+      state.structurePreset = "custom";
+      structurePresetEl.value = "custom";
+      debouncedRender();
+    });
+    el.addEventListener("sl-change", updateImmediate);
+  }
 
   framesEl.addEventListener("sl-change", () => {
     state.frames = framesEl.checked;
@@ -1383,6 +1396,8 @@ function bindUI() {
   // Subir o importar NO cambia la página: cada imagen entra como "No usar" hasta que
   // se elige su uso a mano (un paquete conserva el uso elegido en preprocesar.html)
   const updateFiguresBadge = () => {
+    // Usos, relleno y exportación sólo sirven con imágenes: sin ellas no se muestran
+    document.getElementById("centerArtAccordionItem")?.classList.toggle("has-figures", userFigures.length > 0);
     const badge = document.getElementById("figuresCountBadge");
     if (badge) {
       if (userFigures.length > 0) {
@@ -1393,6 +1408,8 @@ function bindUI() {
       }
     }
   };
+
+  document.addEventListener("figures-changed", updateFiguresBadge);
 
   const useFigures = () => {
     updateFiguresBadge();
@@ -1513,8 +1530,10 @@ function bindUI() {
         // pasaba a otro uso, y el autoguardado repetía el fallo al reabrir la app.
         activeFigure = Math.max(0, userFigures.length - figs.length);
         useFigures();
+        // La lista queda arriba: se lleva la vista hasta ella y no hay que buscarla
+        requestAnimationFrame(() => document.getElementById("medallionList")?.scrollIntoView?.({ block: "start" }));
         btn.variant = "success";
-        setTimeout(() => { btn.variant = "neutral"; }, 2000);
+        setTimeout(() => { btn.variant = "default"; }, 2000);
         showToast(`✓ Se cargaron ${figs.length} figuras de «${pkg.name}»`, "success", "check-circle");
       } catch (err) {
         console.error("Error al cargar biblioteca:", err);
@@ -1610,6 +1629,7 @@ function bindUI() {
         reprocessImage();
       });
     }
+    imageUploadEl.value = ""; // permite volver a elegir el mismo archivo
   };
 
   // Las plantillas y niveles se aplican al elegirlos (antes pedían un segundo clic
@@ -1674,88 +1694,31 @@ function bindUI() {
   const magicShuffleBtn = document.getElementById("magicShuffle");
   if (magicShuffleBtn) {
     magicShuffleBtn.addEventListener("click", () => {
-      // Magic Shuffle: Randomize EVERYTHING with quality safeguards (Harmonic Shuffle)
-      state.seed = randomSeed32() >>> 0;
-      seedInputEl.value = String(state.seed);
-      const shuffleRng = mulberry32((state.seed ^ 0x9E3779B9) >>> 0);
-      
-      // Randomize motor
-      state.generatorType = pick(shuffleRng, ["classic", "classic", "classic", "radial"]);
-      if (state.generatorType === "radial") {
-        state.spiroEnabled = pick(shuffleRng, [true, false]);
-      }
-
-      const styles = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
-      state.styleMode = pick(shuffleRng, styles);
-      
-      // Harmonic petal counts
-      state.petals = pick(shuffleRng, [8, 12, 16, 20, 24, 32, 36, 48]);
-      
-      // Style-locked complexity/organic settings
-      if (["geometric", "islamico", "azteca"].includes(state.styleMode)) {
-        state.organic = rFloat(shuffleRng, 0.0, 0.1);
-        state.complexity = rInt(shuffleRng, 140, 220);
-      } else if (["sashiko", "yantra"].includes(state.styleMode)) {
-        state.organic = rFloat(shuffleRng, 0.1, 0.3);
-        state.complexity = rInt(shuffleRng, 120, 240);
-      } else { // floral, celtico
-        state.organic = rFloat(shuffleRng, 0.4, 0.8);
-        state.complexity = rInt(shuffleRng, 130, 260);
-      }
-      
-      // Structured layer intensity progressions (Decay, Crest, or Alternating curves)
-      const curveType = pick(shuffleRng, ["decay", "crest", "alternating"]);
-      const intensities = [];
-      for (let i = 0; i < 8; i++) {
-        let val = 0.5;
-        if (curveType === "decay") {
-          val = Math.pow(0.85, i) * rFloat(shuffleRng, 0.85, 1.0);
-        } else if (curveType === "crest") {
-          val = Math.exp(-Math.pow(i - 3.5, 2) / 6) * rFloat(shuffleRng, 0.85, 1.0);
-        } else { // alternating
-          val = (i % 2 === 0) ? rFloat(shuffleRng, 0.75, 1.0) : rFloat(shuffleRng, 0.15, 0.45);
-        }
-        intensities.push(Math.max(0, Math.min(1, val)));
-      }
-
-      state.layer1Intensity = intensities[0];
-      state.layer2Intensity = intensities[1];
-      state.layer3Intensity = intensities[2];
-      state.layer4Intensity = intensities[3];
-      state.layer5Intensity = intensities[4];
-      state.layer6Intensity = intensities[5];
-      state.layer7Intensity = intensities[6];
-      state.layer8Intensity = intensities[7];
-      
-      state.imageIntensity = rFloat(shuffleRng, 0.3, 0.8);
-      
-      // Randomize Image params if active
-      if (currentImage) {
-        state.imageThreshold = rInt(shuffleRng, 60, 180);
-        state.imageZoom = rFloat(shuffleRng, 0.5, 1.5);
-        state.imageScale = rFloat(shuffleRng, 0.8, 1.5);
-        state.imageOffsetX = rFloat(shuffleRng, -20, 20);
-        state.imageOffsetY = rFloat(shuffleRng, -20, 20);
-        reprocessImage();
-      }
-
-      state.strokeWidth = rFloat(shuffleRng, 0.4, 1.0);
-      
-      // Randomize coloring book controls with quality safeguards
-      const coloringOptions = ["ninos", "ninos_grande", "adulto", "experto", "zen"];
-      const randomColoring = pick(shuffleRng, coloringOptions);
-      const coloringPreset = COLORING_PRESETS[randomColoring];
-      if (coloringPreset) {
-        state.coloringPreset = randomColoring;
-        Object.entries(coloringPreset).forEach(([key, value]) => {
-          // Don't override seed or style-related properties in shuffle
-          if (!['complexity', 'organic', 'styleMode', 'generatorType'].includes(key)) {
-            state[key] = value;
-          }
-        });
-      }
-      
+      // Cambia dibujo, estilo, pétalos, composición y marco, y conserva la dificultad elegida.
+      // Prueba varios diseños y se queda con el primero fácil de colorear (o el mejor de ellos).
+      const level = COLORING_PRESETS[state.coloringPreset] || {};
+      // Siempre motor clásico (los otros dan páginas flojas y esconden composición y marco),
+      // salvo que haya una foto puesta, que sólo existe en el motor de capas
+      const withPhoto = state.generatorType === "layers" && !!currentImage;
+      state.generatorType = withPhoto ? "layers" : "classic";
+      state.layoutMode = "single";
       state.structurePreset = "custom";
+      let best = null;
+      for (let i = 0; i < SHUFFLE_TRIES; i++) {
+        state.seed = randomSeed32() >>> 0;
+        const rng = mulberry32((state.seed ^ 0x9E3779B9) >>> 0);
+        Object.assign(state, {
+          styleMode: pick(rng, BOOK_STYLES),
+          petals: pick(rng, [8, 12, 12, 16, 16, 20, 24]),
+          composition: pick(rng, ["centro", "centro", ...COMPOSITIONS]),
+          frameStyle: pick(rng, FRAME_STYLES),
+          complexity: clampInt(Math.round((level.complexity ?? state.complexity) * rFloat(rng, 0.85, 1.15)), 20, 320),
+        });
+        const score = designScore(designSvg());
+        if (!best || score > best.score) best = { score, pick: { ...state } };
+        if (score >= SHUFFLE_GOOD) break;
+      }
+      Object.assign(state, best.pick);
       bindUI();
       update();
     });
@@ -1770,25 +1733,14 @@ function bindUI() {
 
       try {
         if (id === "download") {
-          const svg = stage.querySelector("svg");
-          if (!svg) return;
-          const svgClone = svg.cloneNode(true);
-          const guides = svgClone.querySelector("#guides-layer");
-          if (guides) guides.remove();
-          const filename = `mandala_${state.preset}_seed_${state.seed}.svg`;
-          downloadTextFile(filename, svgClone.outerHTML);
+          downloadTextFile(`mandala_${state.preset}_seed_${state.seed}.svg`, designSvg());
         } else if (id === "downloadPng") {
-          const svg = stage.querySelector("svg");
-          if (!svg) return;
-          const svgClone = svg.cloneNode(true);
-          const guides = svgClone.querySelector("#guides-layer");
-          if (guides) guides.remove();
-          const doc = getCurrentDoc();
           const wanted = Number(state.pngDpi) || 300;
           const filename = `mandala_${state.preset}_seed_${state.seed}_${wanted}dpi.png`;
-          const { wMm, hMm } = doc.page;
-          const used = await downloadPng(filename, svgClone.outerHTML, wMm, hMm, wanted);
+          const { wMm, hMm } = getCurrentDoc().page;
+          const used = await downloadPng(filename, designSvg(), wMm, hMm, wanted);
           if (used < wanted) showToast(`Este equipo no admite ${wanted} DPI; el PNG se guardó a ${used} DPI.`, "warning", "exclamation-triangle", 6000);
+          else showToast("PNG descargado", "success", "check-circle");
         } else if (id === "downloadPdf") {
           await downloadManualPdf();
         } else if (id === "share") {
@@ -1841,10 +1793,7 @@ function bindUI() {
     if (layout === "collage") count = 4;
 
     // 2. Build opts (all same design)
-    const batchOpts = Array.from({ length: count }, () => buildOpts(state));
-
-    // Sin frases ni citas de terceros en lo que se imprime (evita problemas de derechos)
-    const quotes = [];
+    const batchOpts = Array.from({ length: count }, () => ({ ...buildOpts(state), petals: evenPetals(state.petals) }));
 
     if (downloadPdfSidebar) {
       downloadPdfSidebar.loading = true;
@@ -1863,15 +1812,17 @@ function bindUI() {
     }
 
     try {
-      // We use downloadBatchPdf even for single pages because it handles layouts
-      await downloadBatchPdf(
+      // Una sola página: exactamente el dibujo de la vista previa. Las demás distribuciones
+      // repiten el diseño en cuadrados.
+      if (layout === "classic") await downloadPdf(filename, designSvg(), wMm, hMm);
+      else await downloadBatchPdf(
         filename,
         batchOpts,
-        getGeneratorFn(state.generatorType),
+        runGenerator,
         wMm,
         hMm,
         layout,
-        quotes,
+        [], // sin frases ni citas de terceros en lo que se imprime
         {
           signal: activeExportAbortController.signal,
           onProgress: (rendered, total, label) => {
@@ -1997,7 +1948,7 @@ function bindUI() {
       setBookUIMode(bookUIModeEl.value);
     });
   }
-  // Abre el paso; sólo pasa a «Todas las opciones» si ese paso está oculto en «Rápido»
+  // Abre el paso; sólo pasa a «Todas» si ese paso está oculto en «Lo esencial»
   const openBookStep = (stepNumber) => {
     const details = document.getElementById(`stepDetails${stepNumber}`);
     if (details?.classList.contains("advanced-step") && bookUIModeEl && bookUIModeEl.value !== "advanced") {
@@ -2103,7 +2054,7 @@ function bindUI() {
     return { frames: prof?.frames, frameWeights: prof?.frameWeights ?? null };
   };
   const chaptersFor = (regular) => {
-    if (!bookChaptersEl?.checked || !bookVaryEl.checked || state.generatorType !== "classic") return [];
+    if (!bookChaptersEl?.checked || !bookVaryEl.checked) return [];
     const { styles, styleWeights } = resolveBookStyleConfig();
     return styleWeights
       ? chapterLayout(regular, styles, styleWeights)
@@ -2137,7 +2088,14 @@ function bindUI() {
     const natural = bookLayout({ ...lo, mandalas: lo.mandalas + (lo.colorTest ? 1 : 0), pad: false }).length;
     return natural % 2 ? n + 1 : n;
   };
-  const bookLayoutOpts = () => layoutFor(regularCount());
+  const bookLayoutOpts = () => {
+    const lo = layoutFor(regularCount()), { edits } = work();
+    if (!edits.list || edits.base !== lo.mandalas) return lo;
+    // Con páginas quitadas o añadidas: el total y los reversos del mural salen de la edición
+    const off = lo.colorTest ? 1 : 0, tiles = new Set(edits.tiles);
+    return { ...lo, mandalas: edits.list.length,
+      keepBack: backMode() === "ninguno" ? edits.list.map((u, i) => (tiles.has(u) ? i + off : -1)).filter(i => i >= 0) : [] };
+  };
   // El margen depende del grosor del libro (medianil de KDP): se calcula con el total
   const bookMargin = (total) => kdpSafeMarginMm(total, 10);
 
@@ -2324,7 +2282,7 @@ function bindUI() {
     // Barra fija: lo esencial siempre a la vista junto al botón de crear
     const stickyEl = document.getElementById("bookStickyInfo");
     if (stickyEl) {
-      const fmt = presetEl?.selectedOptions?.[0]?.textContent?.trim() || state.preset;
+      const fmt = presetEl?.querySelector(`sl-option[value="${state.preset}"]`)?.textContent?.trim() || state.preset;
       stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${bad.length} aviso(s) en el paso 6` : "✅ cumple KDP");
     }
 
@@ -2348,9 +2306,8 @@ function bindUI() {
       const sp0 = specialOpts();
       if (sp0.mural) tips.push(`⚠️ El mural se recorta: sus ${sp0.mural.cols * sp0.mural.rows} hojas conservan el reverso en blanco. Quita el mural si no quieres ninguna página en blanco.`);
     }
-    // Medido con el nivel Adulto (scripts/bench-book.mjs y la prueba de motores): clásico ≈ 82,
-    // capas ≈ 71, radial ≈ 57. Los otros motores no tienen capítulos ni encuadres variados.
-    if (state.generatorType !== "classic") tips.push("💡 Para libros, el motor «Clásico» da páginas más fáciles de colorear (≈ 82/100 frente a 57–71) y activa capítulos, encuadres y siluetas variadas.");
+    // El libro siempre usa el motor clásico (≈ 82/100 en scripts/bench-book.mjs; capas ≈ 71, radial ≈ 57)
+    if (state.generatorType !== "classic") tips.push("💡 El libro se dibuja siempre con el motor «Clásico», el más fácil de colorear: no usará el motor que ves ahora en la vista previa.");
     if (state.strokeWidth < 0.45) tips.push("💡 Trazo fino (< 0,45 mm): bonito en pantalla, pero en papel de KDP se ve gris. Prueba «Adulto · Trazo grueso» o sube el grosor.");
     const sp = specialOpts(), extra = [];
     if (sp.growth) extra.push(`${sp.growth} mandala(s) que crece(n) (${sp.growth * GROWTH_STAGES} págs.)`);
@@ -2425,18 +2382,20 @@ function bindUI() {
     const recipeBadgesEl = document.getElementById("recipeBadges");
     if (recipeBadgesEl) {
       recipeBadgesEl.innerHTML = "";
-      const addPill = (label, icon, stepNum, extraClass = "") => {
+      const addPill = (label, icon, stepNum, extraClass = "", show = null) => {
         const pill = document.createElement("button");
         pill.type = "button";
         pill.className = `recipe-pill ${extraClass}`.trim();
         pill.innerHTML = `<sl-icon name="${icon}" aria-hidden="true"></sl-icon> ${escapeXml(label)}`;
         pill.title = "Cambiar";
         pill.setAttribute("aria-label", `${label}: cambiar`);
-        pill.addEventListener("click", () => openBookStep(stepNum));
+        pill.addEventListener("click", () => { openBookStep(stepNum); if (show) bookPreview?.show(show); });
         recipeBadgesEl.appendChild(pill);
       };
 
       addPill(`${bookCount()} Mandalas`, "journal-bookmark", 2);
+      const { removed, added } = editCounts(buildBook().autoPlan, work().edits);
+      if (removed || added) addPill([added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(" ") + " a mano", "check2-circle", 6);
       if (theme) {
         addPill(theme.name, "stars", 1, "highlight");
       } else if (prod) {
@@ -2446,21 +2405,22 @@ function bindUI() {
         addPill(`${chosen.length} ilustraciones`, "image", 3);
       }
       if (sp.mystery) {
-        addPill(`${sp.mystery} misteriosos`, "star-fill", 4, "star");
+        addPill(`${sp.mystery} misteriosos`, "star-fill", 4, "star", "mystery");
       }
       if (sp.mural) {
-        addPill(`Mural ${sp.mural.cols}×${sp.mural.rows}`, "grid-1x2", 4);
+        addPill(`Mural ${sp.mural.cols}×${sp.mural.rows}`, "grid-1x2", 4, "", "mural");
       }
       if (sp.growth) {
-        addPill(`Mandala que crece (${sp.growth * 4} págs)`, "arrow-up-right-circle", 4);
+        addPill(`Mandala que crece (${sp.growth * 4} págs)`, "arrow-up-right-circle", 4, "", "grow");
       }
       if (sp.nature) {
-        addPill("Naturaleza", "flower1", 4);
+        addPill("Naturaleza", "flower1", 4, "", "nature");
       }
       const backText = backMode() === "negro" ? "Reverso negro" : (backMode() === "ninguno" ? "Doble cara" : "Reverso blanco");
       addPill(backText, "shield-check", 5);
       addPill("Medidas de portada", "palette", 6);
     }
+    bookPreview?.schedule();
   };
 
   // ---------- Plan del libro (compartido por la revisión y la descarga) ----------
@@ -2474,13 +2434,69 @@ function bindUI() {
     const on = boxes.filter(b => b.checked).map(b => b.value);
     return on.length ? on : ["centro"];
   };
-  // Páginas cambiadas a mano en la revisión: índice → { bump, composition }.
-  // Se descartan si cambia la semilla base (el libro entero es otro).
-  let bookOverrides = new Map();
-  let overridesSeed = state.seed >>> 0;
-  const currentOverrides = () => {
-    if ((state.seed >>> 0) !== overridesSeed) { bookOverrides = new Map(); overridesSeed = state.seed >>> 0; }
-    return bookOverrides;
+  // ---------- Edición final (bookEdits.js) ----------
+  // Páginas quitadas, añadidas, movidas, fijadas o cambiadas. Cada combinación de semilla y ajustes
+  // que reparte las páginas tiene su propia edición: si cambias un ajuste, la anterior no se pierde
+  // y vuelve al deshacer el cambio o con «Recuperar mi edición».
+  const works = new Map(); // firma → { overrides, auto, pins, edits, past, future, settings, seed, at }
+  const PLAN_SETTINGS = ["pages", "difficulty", "productProfile", "theme", "back", "growth", "mystery", "mural", "muralCols", "muralRows", "designs",
+    "titlePage", "copyright", "belongsPage", "welcomePage", "reviewPage", "colorTest", "nature", "vary", "chapters", "compositions", "styles", "frames"];
+  const planSettings = () => { const all = collectBookSettings(); return Object.fromEntries(PLAN_SETTINGS.map(k => [k, all[k]])); };
+  const planSig = (c = planSettings(), seed = state.seed) => JSON.stringify([seed >>> 0, regularCount(), c.difficulty, c.productProfile, c.theme, c.growth, c.mystery,
+    c.nature, c.mural === "custom" ? [c.muralCols, c.muralRows] : c.mural, c.vary, c.chapters, c.designs === "personalizada" ? [c.compositions, c.styles, c.frames] : 0]);
+  const newWork = () => ({ overrides: new Map(), auto: new Set(), pins: new Set(), edits: emptyEdits(), past: [], future: [], at: 0 });
+  const work = () => {
+    const sig = planSig();
+    let w = works.get(sig);
+    if (!w) works.set(sig, w = newWork());
+    return w;
+  };
+  const currentOverrides = () => work().overrides;
+  const hasManual = (w) => !!w.edits.list || w.pins.size > 0 || [...w.overrides.keys()].some(k => !w.auto.has(k));
+  const snapshot = (w) => JSON.stringify(packEdits(w));
+  const cleanDesign = (d) => sanitizeState({ ...DEFAULTS, ...d });
+  const WORKS_KEY = "mandala_book_edits";
+  const saveWorks = () => {
+    try {
+      const list = [...works].filter(([, w]) => w.at && (w.overrides.size || hasManual(w))).sort((a, b) => b[1].at - a[1].at).slice(0, 5)
+        .map(([sig, w]) => ({ sig, at: w.at, seed: w.seed, settings: w.settings, qc: w.qc, ...packEdits(w) }));
+      if (list.length) localStorage.setItem(WORKS_KEY, JSON.stringify(list)); else localStorage.removeItem(WORKS_KEY);
+    } catch (e) { console.warn("No se pudo guardar la edición del libro:", e); }
+  };
+  try {
+    for (const d of JSON.parse(localStorage.getItem(WORKS_KEY) || "[]")) {
+      works.set(d.sig, { ...newWork(), ...unpackEdits(d, cleanDesign), at: d.at, seed: d.seed, settings: d.settings, qc: d.qc });
+    }
+  } catch (e) { console.warn("Edición guardada ilegible:", e); }
+  // Un paso de edición: se puede deshacer. change recibe la edición y devuelve false si no hay nada que hacer
+  const stamp = (w) => Object.assign(w, { at: Date.now(), seed: state.seed >>> 0, settings: planSettings() });
+  const commitEdit = (change) => {
+    const w = work(), before = snapshot(w);
+    if (change(w) === false) return false;
+    w.past.push(before);
+    w.future = [];
+    afterEdit(stamp(w));
+    return true;
+  };
+  const travelEdit = (from, to) => {
+    const w = work();
+    if (!w[from].length) return;
+    w[to].push(snapshot(w));
+    Object.assign(w, unpackEdits(JSON.parse(w[from].pop()), cleanDesign));
+    afterEdit(stamp(w));
+  };
+  const undoEdit = () => travelEdit("past", "future"), redoEdit = () => travelEdit("future", "past");
+  const afterEdit = () => {
+    saveWorks();
+    updateReviewInfo();
+    updateBookSummary();
+    if (reviewDialog?.open) syncEditor();
+  };
+  // La última edición a mano hecha con otros ajustes, si la hay
+  const lostWork = () => {
+    const now = work();
+    if (hasManual(now)) return null;
+    return [...works.values()].filter(w => w !== now && w.settings && hasManual(w)).sort((a, b) => b.at - a.at)[0] || null;
   };
 
   const buildBook = () => {
@@ -2503,7 +2519,7 @@ function bindUI() {
     const baseStrokeMm = prod?.strokeBase ?? base.strokeWidthMm;
 
     // Plan de todo el libro antes de dibujar: sin rachas de estilos ni encuadres repetidos
-    const regularPlan = planBook({
+    const planOpts = {
       count: regular, seed: baseSeed,
       styles: stylesToUse,
       styleWeights: styleWeightsToUse,
@@ -2520,18 +2536,20 @@ function bindUI() {
       patternOnly: patternOnlyVal,
       backgrounds: backgroundsToUse,
       useBackground: useBackgroundVal,
-    });
+    };
+    const regularPlan = planBook(planOpts);
     // Páginas sorprendentes y, en modo progresivo, dificultad creciente en TODO el libro
-    const plan = insertChapterDividers(addSpecialPages(regularPlan, {
+    const autoPlan = insertChapterDividers(addSpecialPages(regularPlan, {
       seed: baseSeed, ...specialOpts(),
       difficulty: bookDifficultyEl?.value || "progresiva",
       baseComplexity: baseCompVal,
       styles: stylesToUse, styleWeights: styleWeightsToUse,
     }), baseSeed);
+    const { overrides, edits, pins } = work();
+    const plan = applyEdits(autoPlan, edits, overrides);
     const count = plan.length;
-    const overrides = currentOverrides();
     // Las páginas de un grupo (secuencia que crece, mural) cambian juntas
-    const ovKey = (i) => (plan[i].special?.group != null ? `g:${plan[i].special.group}` : i);
+    const ovKey = (i) => (plan[i].special?.group != null ? `g:${plan[i].special.group}` : plan[i].uid);
     const seedOf = (i) => applyPageOverride(plan[i], overrides.get(ovKey(i))).seed;
     // Soluciones: número de página real de cada mandala misterioso en el PDF
     const solutionEntries = () => {
@@ -2552,11 +2570,20 @@ function bindUI() {
     // Registro de fuentes: qué imagen va en qué página (trazabilidad de derechos)
     const sourceLog = [];
 
-    const makeOpts = (i) => {
-      const pg = plan[i];
-      const ov = overrides.get(ovKey(i));
+    const makeOpts = (i) => optsFor(plan[i], overrides.get(ovKey(i)), i);
+    // Opciones de dibujo de una página. Sin i, es una propuesta que aún no está en el libro
+    const optsFor = (pg, ov = null, i = -1) => {
       // «Otro diseño» desplaza la semilla de esa página (o de su grupo) sin tocar las demás
-      const seed = seedOf(i);
+      const seed = applyPageOverride(pg, ov).seed;
+      const log = (row) => { if (i >= 0) sourceLog[i] = { mandala: i + 1, ...row }; };
+      if (pg.design) {
+        // Diseño propio (favorito o el de la pantalla): se dibuja con sus ajustes, en el papel del libro
+        const design = { ...pg.design, seed, composition: applyPageOverride(pg, ov).composition };
+        const entry = pg.figure ? userFigures.find(m => m.name === pg.figure.name) : null;
+        const use = entry ? { ...entry, use: pg.figure.use } : null;
+        log({ composition: use ? use.use : design.composition, style: design.styleMode, image: use ? use.name : "", source: use ? use.source : "" });
+        return { ...buildOpts(design), ...resolveUserImage(design, use), lang, design, from: pg.from };
+      }
       if (pg.special) {
         const special = { ...pg.special };
         if (special.type === "solutions") special.entries = solutionEntries();
@@ -2564,12 +2591,12 @@ function bindUI() {
           frameStyle: specialFrame,
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
           ...(pg.silhouette ? { silhouette: pg.silhouette } : {}) };
-        sourceLog[i] = { mandala: i + 1, composition: specialLabel(special), style: o.styleMode, image: "", source: "" };
+        log({ composition: specialLabel(special), style: o.styleMode, image: "", source: "" });
         return o;
       }
       // Mismo redondeo de pétalos que la vista previa en calidad alta (WYSIWYG)
       const o = { ...base, seed, complexity: pg.complexity,
-        petals: vary ? pg.petals : Math.max(6, Math.round(state.petals / 2) * 2),
+        petals: vary ? pg.petals : evenPetals(state.petals),
         // Página fácil ⇒ línea más gruesa; difícil ⇒ algo más fina (nunca < 0,35 mm)
         strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1) };
       if (vary) o.styleMode = pg.styleMode;
@@ -2590,11 +2617,17 @@ function bindUI() {
         // Motivos del fondo: los del tema del libro (peces, copos…) en vez de corazones genéricos
         if (theme?.scatterTheme) o.motifTheme = theme.scatterTheme;
         Object.assign(o, resolveUserImage(state, entry));
-        sourceLog[i] = { mandala: i + 1, composition: entry ? entry.use : o.composition, style: o.styleMode, image: entry ? entry.name : "", source: entry ? entry.source : "" };
+        log({ composition: entry ? entry.use : o.composition, style: o.styleMode, image: entry ? entry.name : "", source: entry ? entry.source : "" });
         return o;
       }
     };
-    return { count, baseSeed, plan, makeOpts, ovKey, sourceLog, isClassic, comps, generatorFn: withSpecialPages(getGeneratorFn("classic")) };
+    // Propuestas de página nuevas, con la dificultad de la página de referencia
+    const freshPages = (n, seed, like = null) => planBook({ ...planOpts, count: n, seed, images: 0, chapters: [], difficulty: "fija" })
+      .map(({ chapter, ...p }) => ({ ...p, centerArt: null, ...(like ? { complexity: like.complexity, strokeScale: like.strokeScale } : {}) }));
+    const classicFn = withSpecialPages(getGeneratorFn("classic"));
+    const generatorFn = (doc, o) => (o.design ? paintDesign(doc, o, o.design, true) : classicFn(doc, o));
+    return { count, baseSeed, plan, autoPlan, edits, pins, overrides, makeOpts, optsFor, freshPages, ovKey, sourceLog, isClassic, comps, generatorFn,
+      locked: (i) => pins.has(ovKey(i)) };
   };
 
   // ---------- Revisión de páginas ----------
@@ -2604,24 +2637,40 @@ function bindUI() {
   const COMP_NAMES = { centro: "Centrado", fondo: "Fondo decorado", constelacion: "Constelación", esquinas: "Esquinas", gigante: "Gigante", medio: "Medio mandala", figura: "Figura", anillos: "Anillos", medallon: "Medallón" };
   const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
   let reviewToken = 0;
+  let reviewAbort = null; // detiene el control de calidad si se cierra la ventana
 
-  // Cambios hechos por el control de calidad automático (el resto son a mano)
-  const autoKeys = new Set();
-  const updateReviewInfo = () => {
-    if (!reviewInfo) return;
-    const keys = [...currentOverrides().keys()];
-    const auto = keys.filter(k => autoKeys.has(k)).length, manual = keys.length - auto;
-    const parts = [];
-    if (manual) parts.push(`✏️ ${manual} página(s) cambiada(s) a mano`);
-    if (auto) parts.push(`✨ ${auto} rehecha(s) por el control de calidad automático`);
-    reviewInfo.textContent = parts.length ? `${parts.join(" · ")}: se usarán al crear el libro.` : "";
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const editSummary = (w, autoPlan) => {
+    const { removed, added, moved } = editCounts(autoPlan, w.edits);
+    const changed = [...w.overrides.keys()].filter(k => !w.auto.has(k)).length;
+    return [removed && plural(removed, "quitada", "quitadas"), added && plural(added, "añadida", "añadidas"), changed && plural(changed, "cambiada", "cambiadas"),
+      moved && "orden propio", w.pins.size && plural(w.pins.size, "fijada", "fijadas"), w.auto.size && `${w.auto.size} por el control de calidad`].filter(Boolean).join(" · ");
   };
+  const recoverBtn = document.getElementById("bookRecover");
+  const updateReviewInfo = () => {
+    saveWorks();
+    bookPreview?.schedule();
+    const text = editSummary(work(), buildBook().autoPlan);
+    if (reviewInfo) reviewInfo.textContent = text ? `✏️ Tu edición: ${text}. Se aplica al crear el libro.` : "";
+    if (recoverBtn) recoverBtn.style.display = lostWork() ? "" : "none";
+  };
+  recoverBtn?.addEventListener("click", () => {
+    const w = lostWork();
+    if (!w) return;
+    applyBookSettings({ ...collectBookSettings(), ...w.settings });
+    refreshMuralUI();
+    syncProfileUI();
+    updateThemeActionUI();
+    setBookSeed(w.seed);
+    showToast("Edición recuperada, con los ajustes que tenía.", "success", "check-circle");
+  });
 
-  const pageSvg = (book, i) => {
-    const o = book.makeOpts(i);
+  const pageSvg = (book, i) => drawOpts(book, book.makeOpts(i));
+  const drawOpts = (book, o) => {
     const doc = createDoc({ preset: state.preset, seed: o.seed, marginMm: bookMargin(bookPageCount(bookLayoutOpts())) });
     book.generatorFn(doc, o);
-    return { svg: renderDocToSvgString(doc).replace(/width="[^"]+mm" height="[^"]+mm"/, ""), opts: o };
+    const sheet = renderDocToSvgString(doc); // con medidas en mm: la vista previa grande
+    return { svg: sheet.replace(/width="[^"]+mm" height="[^"]+mm"/, ""), sheet, opts: o };
   };
 
   // ---------- Control de calidad por página ----------
@@ -2648,82 +2697,30 @@ function bindUI() {
     if (!vals.length) { reviewQualityEl.textContent = ""; return; }
     const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     // Las páginas de un grupo (etapas, hojas del mural) no se rehacen solas: cambiarían todas
-    const weak = weakPages(), fixable = weak.filter(i => book.plan[i].special?.group == null);
-    reviewQualityEl.innerHTML =
-      `Calidad para colorear: media <b style="color:${scoreColor(avg)}">${avg}</b>/100 en ${vals.length} páginas medidas · ` +
-      (weak.length
-        ? `<b style="color:var(--state-bad)">${weak.length} floja(s)</b> (&lt; ${WEAK_SCORE}): págs. ${weak.map(i => i + 1).join(", ")}.` +
-          (weak.length > fixable.length
-            ? ((g) => g.length === 1
-                ? ` La pág. ${g[0]} es de un grupo (mandala que crece o mural): cámbiala con «Cambiar todo el grupo».`
-                : ` Las págs. ${g.join(", ")} son de un grupo (mandala que crece o mural): cámbialas con «Cambiar todo el grupo».`)(weak.filter(i => !fixable.includes(i)).map(i => i + 1))
-            : "")
-        : "ninguna floja ✅.");
-    // Variedad: pares de páginas gemelas en todo el libro (huella geométrica ≥ umbral)
-    const twins = twinPairs(book.count);
-    const twinFix = twinTargets(book, twins);
+    const weak = weakPages();
+    const twins = twinPairs(book.count), twinFix = twinTargets(book, twins);
     const cards = [...reviewGrid.children];
     cards.forEach(c => { c.classList.remove("twin"); c.querySelector(".twin-note")?.remove(); });
     for (const { i, j, sim } of twins) for (const [a, b] of [[i, j], [j, i]]) {
-      const c = cards[a]; if (!c) continue;
+      const c = cards[a];
+      if (!c) continue;
       c.classList.add("twin");
       const meta = c.querySelector(".meta");
-      if (meta && !meta.querySelector(".twin-note")) {
-        const note = document.createElement("div");
-        note.className = "twin-note";
-        note.textContent = `≈ gemela de la pág. ${b + 1} (${Math.round(sim * 100)} %)`;
-        meta.appendChild(note);
-      }
+      if (meta && !meta.querySelector(".twin-note")) meta.append(Object.assign(document.createElement("div"), { className: "twin-note", textContent: `≈ se parece a la ${b + 1} (${Math.round(sim * 100)} %)` }));
     }
-    reviewQualityEl.innerHTML += "<br><br>Variedad: " + (twins.length
-      ? `<b style="color:var(--state-warn)">${twins.length} par(es) de páginas gemelas</b> (se ven casi iguales al hojear): ` +
-        twins.slice(0, 8).map(t => `págs. ${t.i + 1} y ${t.j + 1}`).join(" · ") + (twins.length > 8 ? "…" : "") + "."
-      : "sin páginas gemelas ✅.");
-    // Una página floja de un grupo cuenta una vez por grupo (se rehace el grupo entero)
-    const weakGroups = new Set(weak.filter(i => !fixable.includes(i)).map(i => book.plan[i].special.group));
-    const todo = new Set([...fixable, ...twinFix]).size + weakGroups.size;
-    if (reviewFixBtn) { reviewFixBtn.disabled = !todo; reviewFixBtn.textContent = todo ? `Rehacer flojas y gemelas (${todo})` : "Rehacer flojas y gemelas"; }
+    reviewQualityEl.innerHTML = `Facilidad media <b style="color:${scoreColor(avg)}">${avg}</b>/100 · ` +
+      (weak.length ? `<b style="color:var(--state-bad)">${plural(weak.length, "floja", "flojas")}</b>` : "ninguna floja") + " · " +
+      (twins.length ? `<b style="color:var(--state-warn)">${plural(twins.length, "par parecido", "pares parecidos")}</b>` : "ninguna repetida") + (weak.length || twins.length ? "." : " ✅");
+    // Un grupo (mandala que crece, mural) cuenta una vez; lo fijado no se rehace
+    const todo = new Set([...weak.filter(k => !book.locked(k)).map(k => book.ovKey(k)), ...twinFix.map(k => book.ovKey(k))]).size;
+    if (reviewFixBtn) { reviewFixBtn.disabled = !todo; reviewFixBtn.textContent = todo ? `Rehacer flojas y parecidas (${todo})` : "Nada que rehacer"; }
   };
   // De cada par gemelo se rehace la página posterior (si no es de un grupo; si lo es, la otra)
-  const twinTargets = (book, twins) => curatorTwinTargets(twins, (k) => book.plan[k].special?.group == null);
+  const twinTargets = (book, twins) => curatorTwinTargets(twins, (k) => book.plan[k].special?.group == null && !book.locked(k));
 
-  const fillCard = (card, book, i) => {
-    const { svg, opts } = pageSvg(book, i);
-    const changed = currentOverrides().has(book.ovKey(i));
-    card.classList.toggle("changed", changed);
-    card.querySelector(".thumb").innerHTML = svg;
-    let sc = null, issues = [];
-    if (scorable(opts)) ({ score: sc, issues } = scoreSvg(svg, opts));
-    reviewScores.set(i, sc);
-    reviewFps.set(i, fpOf(svg, opts));
-    card.classList.toggle("weak", sc != null && sc < WEAK_SCORE);
-    const meta = card.querySelector(".meta");
-    meta.textContent =
-      opts.special
-        ? `${i + 1} · ✨ ${specialLabel(opts.special)}`
-        : `${i + 1} · ${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
-    if (sc != null) {
-      const b = document.createElement("b");
-      b.className = "score";
-      b.textContent = ` · ${sc}`;
-      b.style.color = scoreColor(sc);
-      meta.appendChild(b);
-      if (sc < WEAK_SCORE) {
-        const tag = document.createElement("span");
-        tag.className = "state-tag";
-        tag.textContent = "Floja";
-        meta.appendChild(tag);
-      }
-      meta.title = issues.length ? `Puntuación ${sc}/100:\n• ${issues.join("\n• ")}` : `Puntuación ${sc}/100: sin defectos medidos.`;
-      // En el móvil no hay «title» al tocar: el motivo de una página floja va a la vista
-      if (sc < WEAK_SCORE && issues.length) {
-        const why = document.createElement("div");
-        why.className = "why";
-        why.textContent = issues.slice(0, 2).join(" · ");
-        meta.appendChild(why);
-      }
-    } else meta.title = "Página especial: la puntuación no se aplica.";
-  };
+  const pageLabel = (opts) => opts.special
+    ? `✨ ${specialLabel(opts.special)}`
+    : (opts.from === "favorito" ? "❤ Favorito · " : opts.from === "diseno" ? "Tu diseño · " : "") + `${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
 
   // ---------- Curaduría automática (bookCurator.js) ----------
   // Prueba hasta CURATE_TRIES diseños nuevos por página floja o gemela y se queda con el
@@ -2731,9 +2728,10 @@ function bindUI() {
   // si hace falta, también el encuadre por uno más limpio de los permitidos.
   // measured: [{ score, fp }] por página (de la revisión o medidas aquí mismo).
   const curateOverrides = async (book0, measured, { onStep, signal = null } = {}) => {
-    const pages = measured.map((m, i) => ({ ...m, fixable: book0.plan[i].special?.group == null,
+    // Lo fijado a mano no se toca
+    const pages = measured.map((m, i) => ({ ...m, fixable: book0.plan[i].special?.group == null && !book0.locked(i),
       // Secuencia que crece o mural: se rehace el grupo entero (misma semilla para todas sus páginas)
-      group: book0.plan[i].special?.group ?? null, groupFixable: true }));
+      group: book0.plan[i].special?.group ?? null, groupFixable: !book0.locked(i) }));
     return curateBook(pages, async (i, k) => {
       const key = book0.ovKey(i);
       const start = currentOverrides().get(key);
@@ -2744,7 +2742,7 @@ function bindUI() {
         ...attemptChoice(k, {
           current: start?.composition || pg.composition, allowed: book0.comps, startBump: start?.bump || 0,
           // Sólo mandalas normales del motor clásico; un medio mandala cortaría a la figura
-          canReframe: book0.isClassic && bookVaryEl.checked && !pg.special && !pg.centerArt,
+          canReframe: book0.isClassic && bookVaryEl.checked && !pg.special && !pg.centerArt && !pg.design,
         }),
       };
       currentOverrides().set(key, choice);
@@ -2758,41 +2756,69 @@ function bindUI() {
         await new Promise(r => setTimeout(r, 0)); // la ventana sigue respondiendo
       }
     }, { tries: CURATE_TRIES, onStep, signal }).then(res => {
-      for (const [i, choice] of res.changes) { currentOverrides().set(book0.ovKey(i), choice); autoKeys.add(book0.ovKey(i)); }
+      const w = work();
+      if (res.changes.size) { w.past.push(snapshot(w)); w.future = []; stamp(w); }
+      for (const [i, choice] of res.changes) {
+        const key = book0.ovKey(i);
+        if (!w.overrides.has(key)) w.auto.add(key); // lo elegido a mano sigue contando como tuyo
+        w.overrides.set(key, choice);
+      }
       return res;
     });
   };
 
   // Firma del libro (sin los cambios por página): si no cambia, no hace falta volver a curarlo
-  const curatedSigs = new Set();
+  // Qué libro pasó ya el control de calidad. Se guarda con la edición: al recargar o abrir un proyecto,
+  // las páginas que diste por buenas no se vuelven a retocar
+  const digest = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return `${t.length}-${h >>> 0}`; };
+  const isCurated = () => work().qc === digest(bookSignature(buildBook()));
+  const markCurated = () => { const w = work(); w.qc = digest(bookSignature(buildBook())); if (!w.at) stamp(w); };
   const bookSignature = (book) => {
     const plain = Object.entries(buildOpts(state)).filter(([, v]) => v === null || typeof v !== "object");
-    return JSON.stringify([state.preset, state.generatorType, book.plan, plain, bookMargin(bookPageCount(bookLayoutOpts()))]);
+    return JSON.stringify([state.preset, state.generatorType, book.plan, [...book.pins], [...book.overrides], plain, bookMargin(bookPageCount(bookLayoutOpts()))]);
   };
   const autoQualityEl = document.getElementById("bookAutoQuality");
   const autoQuality = () => autoQualityEl ? autoQualityEl.checked : true;
+
+  // Nota y huella de cada página, recordadas mientras su dibujo no cambie: volver a abrir el editor
+  // o crear el PDF tras un retoque no obliga a medir otra vez el libro entero
+  const measures = new Map();
+  const envKey = (book) => JSON.stringify([{ ...state, seed: 0 }, bookMargin(bookPageCount(bookLayoutOpts())), bookVaryEl.checked, thinOn(),
+    bookThemeEl?.value, bookProductProfileEl?.value, bookProfileEl?.value, bookLanguageEl?.value, userFigures.map(m => [m.name, m.use])]);
+  const pageKey = (book, i, env) => {
+    const { uid, chapter, ...pg } = book.plan[i];
+    // Las soluciones citan páginas y dibujos de los misteriosos
+    const refs = pg.special?.type === "solutions" ? book.makeOpts(i).special.entries : 0;
+    return JSON.stringify([env, pg, book.overrides.get(book.ovKey(i)) || 0, refs]);
+  };
+  const measureOf = (key, svg, opts) => {
+    if (!measures.has(key)) {
+      const { score = null, issues = [] } = scorable(opts) ? scoreSvg(svg, opts) : {};
+      if (measures.size > 800) measures.clear();
+      measures.set(key, { score, issues, fp: fpOf(svg, opts) });
+    }
+    return measures.get(key);
+  };
 
   const fixWeakPages = async () => {
     await ensureThinFigures(chosenFigures());
     const book0 = buildBook();
     const measured = Array.from({ length: book0.count }, (_, i) => ({ score: reviewScores.get(i) ?? null, fp: reviewFps.get(i) || null }));
     if (reviewFixBtn) reviewFixBtn.loading = true;
-    const cards = [...reviewGrid.children];
     try {
-      const res = await curateOverrides(book0, measured);
-      const nb = buildBook();
-      const keys = new Set([...res.changes.keys()].map(i => nb.ovKey(i)));
-      nb.plan.forEach((_, k) => {
-        if (!keys.has(nb.ovKey(k))) return;
-        fillCard(cards[k], nb, k);
-        cards[k].animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 });
-      });
-      curatedSigs.add(bookSignature(nb));
+      reviewAbort = new AbortController();
+      const res = await curateOverrides(book0, measured, { signal: reviewAbort.signal });
+      saveWorks();
+      await syncEditor();
+      markCurated();
       return res;
+    } catch (err) {
+      if (err.name !== "AbortError") throw err;
+      return null;
     } finally {
       if (reviewFixBtn) reviewFixBtn.loading = false;
-      updateQualitySummary(buildBook());
       updateReviewInfo();
+      updateBookSummary();
     }
   };
 
@@ -2801,17 +2827,19 @@ function bindUI() {
   const ensureCurated = async (onProgress, signal = null) => {
     await ensureThinFigures(chosenFigures());
     const book0 = buildBook();
-    const sig = bookSignature(book0);
-    if (!autoQuality() || curatedSigs.has(sig)) return null;
-    const measured = [];
+    if (!autoQuality() || isCurated()) return null;
+    const measured = [], env = envKey(book0);
     for (let i = 0; i < book0.count; i++) {
       if (signal?.aborted) {
         const err = new Error("Curaduría cancelada");
         err.name = "AbortError";
         throw err;
       }
+      const key = pageKey(book0, i, env);
+      if (measures.has(key)) { const { score, fp } = measures.get(key); measured.push({ score, fp }); continue; }
       const { svg, opts } = pageSvg(book0, i);
-      measured.push({ score: scorable(opts) ? scoreSvg(svg, opts).score : null, fp: fpOf(svg, opts) });
+      const { score, fp } = measureOf(key, svg, opts);
+      measured.push({ score, fp });
       onProgress?.(i + 1, book0.count, "Revisando calidad de páginas");
       await new Promise(r => setTimeout(r, 0));
     }
@@ -2819,90 +2847,475 @@ function bindUI() {
       onStep: (n, tot) => onProgress?.(n, tot, "Rehaciendo páginas flojas o repetidas"),
       signal,
     });
-    curatedSigs.add(sig);
+    markCurated();
     updateReviewInfo();
+    updateBookSummary();
     return res;
   };
 
-  const openReview = async () => {
-    const token = ++reviewToken;
-    await ensureThinFigures(chosenFigures());
+  // Todas las ediciones pasan por aquí: así se pueden deshacer
+  const keyOfUid = (book, uid) => { const i = book.plan.findIndex(p => p.uid === uid); return i < 0 ? uid : book.ovKey(i); };
+  const swapPages = (uids) => {
     const book = buildBook();
-    reviewGrid.innerHTML = "";
+    return commitEdit((w) => {
+      // Una página fijada no se cambia por accidente; las soluciones dependen de los misteriosos
+      const keys = new Set(uids.map(u => keyOfUid(book, u)).filter(k => !w.pins.has(k) && book.plan.find(p => p.uid === k)?.special?.type !== "solutions"));
+      if (!keys.size) return false;
+      for (const k of keys) {
+        const ov = w.overrides.get(k) || {};
+        w.overrides.set(k, { ...ov, bump: (ov.bump || 0) + 1 });
+        w.auto.delete(k); // a partir de aquí, la página es un cambio a mano
+      }
+    });
+  };
+  const dropPages = (uids) => {
+    const book = buildBook();
+    const next = removePages(book.autoPlan, work().edits, uids);
+    if (!next) { showToast("El libro necesita al menos un dibujo.", "warning", "exclamation-triangle"); return false; }
+    return commitEdit((w) => { w.edits = next; });
+  };
+  const bringBack = (uids) => { const book = buildBook(); return commitEdit((w) => { w.edits = restorePages(book.autoPlan, w.edits, uids); }); };
+  const pinPages = (uids, on) => {
+    const book = buildBook();
+    return commitEdit((w) => { for (const u of uids) w.pins[on ? "add" : "delete"](keyOfUid(book, u)); });
+  };
+  // Pone una página elegida a mano en el sitio de otra, y la fija
+  const replacePage = (uid, page) => commitEdit((w) => { w.overrides.set(uid, { page }); w.auto.delete(uid); w.pins.add(uid); });
+  const insertPages = (pages, where) => {
+    const book = buildBook();
+    const res = addPages(book.autoPlan, work().edits, pages, where);
+    commitEdit((w) => { w.edits = res.edits; res.uids.forEach(u => w.pins.add(u)); });
+    return res.uids;
+  };
+
+  // ---------- Vista previa del libro (la hoja grande con la pestaña «Libro KDP» abierta) ----------
+  const sideTabs = document.getElementById("sideTabs");
+  const bookPosEl = document.getElementById("bookPos"), bookPosPdfEl = document.getElementById("bookPosPdf");
+  const bookPageInfoEl = document.getElementById("bookPageInfo"), bookSwapBtn = document.getElementById("bookSwap");
+  let bookPage = 0, bookDraw = 0, bookTimer = null, bookShow = null, bookUid = null; // bookUid: la página a la vista
+  const bookPickBtn = document.getElementById("bookPick"), bookDropBtn = document.getElementById("bookDrop"), bookUndoBtn = document.getElementById("bookUndo");
+  const inBook = () => document.body?.classList.contains("in-book") || false;
+  const drawBookPage = async () => {
+    const token = ++bookDraw;
+    try {
+      await ensureThinFigures(chosenFigures());
+      if (token !== bookDraw || !inBook()) return;
+      const book = buildBook();
+      if (bookShow) {
+        const at = book.plan.findIndex(p => p.special?.type === bookShow);
+        if (at >= 0) bookPage = at;
+        bookShow = null;
+      }
+      bookPage = Math.max(0, Math.min(book.count - 1, bookPage));
+      const shown = book.plan[bookPage], pinned = book.locked(bookPage);
+      bookUid = shown.uid;
+      const { sheet, svg, opts } = pageSvg(book, bookPage);
+      stage.innerHTML = sheet;
+      const lo = bookLayoutOpts(), off = lo.colorTest ? 1 : 0;
+      const pdf = bookLayout({ ...lo, mandalas: book.count + off }).findIndex(q => q.kind === "mandala" && q.index === bookPage + off) + 1;
+      bookPosEl.textContent = `Dibujo ${bookPage + 1} de ${book.count}`;
+      bookPosPdfEl.textContent = `página ${pdf} del PDF`;
+      const sc = scorable(opts) ? scoreSvg(svg, opts).score : null;
+      const weak = sc != null && sc < WEAK_SCORE;
+      bookPageInfoEl.textContent = pageLabel(opts) + (sc == null ? "" : ` · facilidad ${sc}/100`) + (weak ? (autoQuality() && !pinned ? " · floja: se rehará al crear el libro" : " · floja") : "") + (pinned ? " · 📌 fijada" : "");
+      bookPageInfoEl.style.color = weak ? "var(--state-bad)" : "";
+      // La página de soluciones depende de los misteriosos: ni se cambia ni se quita por separado
+      const special = opts.special, solutions = special?.type === "solutions";
+      bookSwapBtn.disabled = solutions || pinned;
+      bookSwapBtn.label = special?.group != null ? "Otro dibujo al azar para todo el grupo" : "Otro dibujo al azar";
+      if (bookPickBtn) bookPickBtn.disabled = !!special;
+      if (bookDropBtn) { bookDropBtn.disabled = solutions; bookDropBtn.label = special?.group != null ? "Quitar del libro todo el grupo" : "Quitar del libro esta página"; }
+      if (bookUndoBtn) bookUndoBtn.disabled = !work().past.length;
+    } catch (err) {
+      console.error("Vista previa del libro:", err);
+      bookPosEl.textContent = "No se pudo dibujar";
+      bookPosPdfEl.textContent = "";
+      stage.innerHTML = "";
+    }
+  };
+  const turnPage = (d) => {
+    const n = buildBook().count;
+    bookPage = (Math.min(bookPage, n - 1) + d + n) % n;
+    drawBookPage();
+  };
+  bookPreview = {
+    active: inBook,
+    turn: turnPage,
+    schedule() { if (inBook()) { clearTimeout(bookTimer); bookTimer = setTimeout(drawBookPage, 120); } },
+    undo: undoEdit,
+    redo: redoEdit,
+    show(type) { bookShow = type; this.schedule(); },
+  };
+  document.getElementById("bookPrev")?.addEventListener("click", () => turnPage(-1));
+  document.getElementById("bookNext")?.addEventListener("click", () => turnPage(1));
+  bookSwapBtn?.addEventListener("click", () => swapPages([bookUid]));
+  bookDropBtn?.addEventListener("click", () => dropPages([bookUid]));
+  bookUndoBtn?.addEventListener("click", undoEdit);
+  bookPickBtn?.addEventListener("click", () => openPicker(bookUid));
+  // Al tocar una página extra, la vista previa salta a ella
+  for (const [el, type] of [[bookGrowthEl, "grow"], [bookMysteryEl, "mystery"], [bookNatureEl, "nature"], [bookMuralEl, "mural"]]) {
+    el?.addEventListener("sl-change", () => bookPreview.show(type));
+  }
+  const SESSION_TAB = "mandala_tab";
+  const enterTab = (name) => {
+    try { sessionStorage.setItem(SESSION_TAB, name); } catch (_) {}
+    const was = inBook();
+    document.body?.classList.toggle("in-book", name === "libro");
+    // Cada pestaña empieza por arriba: se abría a la altura en que quedó la anterior
+    const bar = document.getElementById("sidebar");
+    if (bar) bar.scrollTop = 0;
+    if (window.matchMedia?.("(max-width: 900px)").matches) {
+      const top = document.querySelector("header").offsetHeight;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    }
+    if (was !== inBook()) render();
+  };
+  sideTabs?.addEventListener("sl-tab-show", (e) => enterTab(e.detail?.name));
+  document.getElementById("goToBook")?.addEventListener("click", () => { bookPage = 0; showTab("libro"); });
+  document.getElementById("figuresToBook")?.addEventListener("click", () => {
+    const at = buildBook().plan.findIndex(p => p.centerArt);
+    if (at >= 0) bookPage = at;
+    showTab("libro");
+  });
+  try {
+    const tab = sessionStorage.getItem(SESSION_TAB);
+    if (tab === "libro" || tab === "imagenes") customElements.whenDefined("sl-tab-group").then(() => sideTabs.updateComplete).then(() => showTab(tab));
+  } catch (_) {}
+
+  // Barajar: el mismo libro con otros dibujos. Se puede volver, con los cambios hechos a mano
+  const shuffleBack = [];
+  const shuffleBackBtn = document.getElementById("bookShuffleBack");
+  const setBookSeed = (seed) => {
+    state.seed = seed >>> 0;
+    seedInputEl.value = String(state.seed);
+    update();
+    updateBookSummary();
+    updateReviewInfo();
+    if (shuffleBackBtn) shuffleBackBtn.style.display = shuffleBack.length ? "" : "none";
+  };
+  document.getElementById("bookShuffle")?.addEventListener("click", () => { shuffleBack.push(state.seed >>> 0); setBookSeed(randomSeed32()); });
+  shuffleBackBtn?.addEventListener("click", () => { if (shuffleBack.length) setBookSeed(shuffleBack.pop()); });
+
+  // ---------- Editor de páginas ----------
+  const editorCards = new Map(); // uid → { el, key }
+  const selected = new Set();
+  let editorFilter = "todas";
+  const ed = (id) => document.getElementById(id);
+  const removedGrid = ed("removedGrid");
+  const ICON = (act, name, label) => `<sl-icon-button data-act="${act}" name="${name}" label="${label}" title="${label}"></sl-icon-button>`;
+
+  const makeCard = (uid, pg) => {
+    const el = document.createElement("div");
+    el.className = "review-card";
+    el.dataset.uid = String(uid);
+    const kind = pg.special?.type, group = pg.special?.group != null;
+    if (kind === "solutions") {
+      el.innerHTML = `<button type="button" class="thumb" data-act="open"><sl-spinner></sl-spinner></button><div class="meta"></div><p class="hint">Va siempre al final y se actualiza sola.</p>`;
+      return el;
+    }
+    el.draggable = true;
+    el.innerHTML = `<label class="pick"><input type="checkbox" data-act="select" aria-label="Seleccionar"></label>
+      <button type="button" class="thumb" data-act="open"><sl-spinner></sl-spinner></button><div class="meta"></div>
+      <div class="card-tools">${ICON("antes", "arrow-left", "Mover antes")}${ICON("luego", "arrow-right", "Mover después")}${ICON("fijar", "pin-angle", "Fijar: que nadie la cambie")}${ICON("drop", "trash", group ? "Quitar todo el grupo" : "Quitar del libro")}</div>
+      <sl-button size="small" data-act="${kind ? "swap" : "choose"}">${group ? "Otro para el grupo" : kind ? "Otro al azar" : "Elegir otro"}</sl-button>`;
+    return el;
+  };
+
+  // Lo que cambia sin volver a dibujar: número, selección y chincheta
+  const labelCard = (c, book, i) => {
+    const pinned = book.locked(i), uid = book.plan[i].uid, key = book.ovKey(i);
+    c.el.classList.toggle("pinned", pinned);
+    c.el.classList.toggle("changed", typeof uid === "string" || (book.overrides.has(key) && !work().auto.has(key)));
+    c.el.classList.toggle("selected", selected.has(uid));
+    const box = c.el.querySelector("input");
+    if (box) { box.checked = selected.has(uid); box.setAttribute("aria-label", `Seleccionar la página ${i + 1}`); }
+    c.el.querySelector(".thumb").setAttribute("aria-label", `Ver en grande la página ${i + 1}`);
+    const pin = c.el.querySelector('[data-act="fijar"]');
+    if (pin) { pin.name = pinned ? "pin-angle-fill" : "pin-angle"; pin.label = pin.title = pinned ? "Soltar: se podrá cambiar" : "Fijar: que nadie la cambie"; }
+    const swap = c.el.querySelector('sl-button[data-act="swap"]');
+    if (swap) swap.disabled = pinned;
+  };
+
+  const drawCard = (c, book, i, key) => {
+    const { svg, opts } = pageSvg(book, i);
+    c.el.querySelector(".thumb").innerHTML = svg;
+    c.m = measureOf(key, svg, opts);
+    c.label = pageLabel(opts);
+    c.measured = scorable(opts);
+    c.key = key;
+  };
+
+  const fillMeta = (c, i) => {
+    const meta = c.el.querySelector(".meta"), sc = c.m?.score ?? null, weak = sc != null && sc < WEAK_SCORE;
+    c.el.classList.toggle("weak", weak);
+    meta.textContent = `${i + 1} · ${c.label || ""}`;
+    meta.title = !c.measured ? "Página especial: la puntuación no se aplica." : c.m.issues.length ? `Puntuación ${sc}/100:\n• ${c.m.issues.join("\n• ")}` : `Puntuación ${sc}/100: sin defectos medidos.`;
+    if (sc == null) return;
+    const b = Object.assign(document.createElement("b"), { className: "score", textContent: ` · ${sc}` });
+    b.style.color = scoreColor(sc);
+    meta.append(b);
+    if (!weak) return;
+    meta.append(Object.assign(document.createElement("span"), { className: "state-tag", textContent: "Floja" }));
+    // En el móvil no hay «title» al tocar: el motivo va a la vista
+    if (c.m.issues.length) meta.append(Object.assign(document.createElement("div"), { className: "why", textContent: c.m.issues.slice(0, 2).join(" · ") }));
+  };
+
+  // Pone el editor al día: reutiliza las tarjetas y sólo dibuja las páginas que cambiaron.
+  // Devuelve false si otra edición lo interrumpió.
+  const syncEditor = async () => {
+    const token = ++reviewToken;
+    const book = buildBook(), env = envKey(book);
+    const live = new Set(book.plan.map(p => p.uid));
+    for (const u of [...selected]) if (!live.has(u)) selected.delete(u);
+    for (const [u, c] of editorCards) if (!live.has(u)) { c.el.remove(); editorCards.delete(u); }
+    book.plan.forEach((pg, i) => {
+      let c = editorCards.get(pg.uid);
+      if (!c) editorCards.set(pg.uid, c = { el: makeCard(pg.uid, pg), key: null });
+      if (reviewGrid.children[i] !== c.el) reviewGrid.insertBefore(c.el, reviewGrid.children[i] || null);
+      labelCard(c, book, i);
+      if (c.key) fillMeta(c, i);
+    });
+    updateEditorBar(book);
+    for (let i = 0; i < book.count; i++) {
+      const c = editorCards.get(book.plan[i].uid), key = pageKey(book, i, env);
+      if (c.key === key) continue;
+      await new Promise(r => setTimeout(r, 0)); // miniaturas una a una: la ventana sigue respondiendo
+      if (token !== reviewToken) return false;
+      try { drawCard(c, book, i, key); fillMeta(c, i); } catch (err) { console.error("Miniatura", i, err); }
+    }
     reviewScores.clear();
     reviewFps.clear();
+    book.plan.forEach((pg, i) => { const m = editorCards.get(pg.uid).m; reviewScores.set(i, m?.score ?? null); reviewFps.set(i, m?.fp || null); });
+    updateQualitySummary(book);
+    updateEditorBar(book);
+    return true;
+  };
+
+  const FILTERS = { todas: "Todas", flojas: "Flojas", parecidas: "Parecidas", cambiadas: "Tuyas", quitadas: "Quitadas" };
+  const updateEditorBar = (book) => {
+    const w = work(), out = removedUnits(book.autoPlan, book.edits), cards = [...reviewGrid.children];
+    const n = { todas: book.count, flojas: cards.filter(c => c.classList.contains("weak")).length, parecidas: cards.filter(c => c.classList.contains("twin")).length,
+      cambiadas: cards.filter(c => c.matches(".changed, .pinned")).length, quitadas: out.reduce((t, u) => t + u.uids.length, 0) };
+    if (editorFilter !== "todas" && !n[editorFilter]) editorFilter = "todas";
+    const box = ed("edFilters");
+    if (box) {
+      const focused = document.activeElement?.dataset?.filter;
+      box.innerHTML = Object.entries(FILTERS).filter(([k]) => k === "todas" || n[k]).map(([k, t]) =>
+        `<button type="button" class="recipe-pill" data-filter="${k}" aria-pressed="${k === editorFilter}">${t} ${n[k]}</button>`).join("");
+      if (focused) box.querySelector(`[data-filter="${focused}"]`)?.focus();
+    }
+    reviewGrid.dataset.filter = editorFilter;
+    if (removedGrid) {
+      removedGrid.style.display = editorFilter === "quitadas" ? "" : "none";
+      if (editorFilter === "quitadas") drawRemoved(book, out);
+    }
+    if (ed("edUndo")) ed("edUndo").disabled = !w.past.length;
+    if (ed("edRedo")) ed("edRedo").disabled = !w.future.length;
+    if (ed("edCount")) ed("edCount").textContent = `${plural(book.count, "dibujo", "dibujos")} · ${bookPageCount(bookLayoutOpts())} páginas en el PDF`;
+    if (ed("edSelection")) ed("edSelection").style.display = selected.size ? "" : "none";
+    if (ed("edSelCount")) ed("edSelCount").textContent = plural(selected.size, "seleccionada", "seleccionadas");
+    if (ed("edMoveTo")) ed("edMoveTo").max = book.count;
+  };
+
+  const drawRemoved = (book, out) => {
+    removedGrid.innerHTML = "";
+    for (const u of out) {
+      const pg = book.overrides.get(u.uids[0])?.page || book.autoPlan[u.uids[0]] || book.edits.added[u.uids[0]];
+      const el = document.createElement("div");
+      el.className = "review-card";
+      const opts = book.optsFor(pg, book.overrides.get(u.group != null ? `g:${u.group}` : u.uids[0]));
+      el.innerHTML = `<div class="thumb">${drawOpts(book, opts).svg}</div><div class="meta"></div><sl-button size="small" variant="primary">Devolver al libro</sl-button>`;
+      el.querySelector(".meta").textContent = pageLabel(opts) + (u.uids.length > 1 ? ` · ${u.uids.length} páginas` : "");
+      el.querySelector("sl-button").addEventListener("click", () => bringBack(u.uids));
+      removedGrid.appendChild(el);
+    }
+  };
+
+  const uidOf = (el) => { const v = el?.closest?.(".review-card")?.dataset.uid; return v == null ? null : /^\d+$/.test(v) ? Number(v) : v; };
+  let lastPicked = null;
+  const onCardClick = (e) => {
+    const act = e.target.closest?.("[data-act]")?.dataset.act, uid = uidOf(e.target);
+    if (!act || uid == null) return;
+    const book = buildBook(), i = book.plan.findIndex(p => p.uid === uid);
+    if (act === "open") { bookPage = i; reviewDialog.hide(); bookPreview.schedule(); }
+    if (act === "select") {
+      const on = !selected.has(uid);
+      // Con Mayús se marca todo el tramo desde la última
+      const from = e.shiftKey && lastPicked != null ? book.plan.findIndex(p => p.uid === lastPicked) : i;
+      for (let k = Math.min(from < 0 ? i : from, i); k <= Math.max(from, i); k++) {
+        if (book.plan[k].special?.type !== "solutions") selected[on ? "add" : "delete"](book.plan[k].uid);
+      }
+      lastPicked = uid;
+      book.plan.forEach((pg, k) => labelCard(editorCards.get(pg.uid), book, k));
+      updateEditorBar(book);
+    }
+    if (act === "antes" || act === "luego") commitEdit((w) => {
+      const next = stepPage(book.autoPlan, w.edits, uid, act === "antes" ? -1 : 1);
+      if (next === w.edits) return false;
+      w.edits = next;
+    });
+    if (act === "fijar") pinPages([uid], !book.locked(i));
+    if (act === "drop") dropPages([uid]);
+    if (act === "swap") swapPages([uid]);
+    if (act === "choose") openPicker(uid);
+  };
+
+  const moveSelection = (uids, pos) => {
+    const book = buildBook();
+    return commitEdit((w) => { w.edits = movePages(book.autoPlan, w.edits, uids, pos); });
+  };
+
+  const openReview = async () => {
+    editorFilter = "todas";
+    selected.clear();
+    await ensureThinFigures(chosenFigures());
     if (reviewQualityEl) reviewQualityEl.textContent = "Midiendo la calidad de cada página…";
     if (reviewFixBtn) reviewFixBtn.disabled = true;
     reviewDialog.show();
-    for (let i = 0; i < book.count; i++) {
-      const card = document.createElement("div");
-      card.className = "review-card";
-      card.innerHTML = `<div class="thumb"><sl-spinner></sl-spinner></div><div class="meta"></div>
-        <div class="actions">${book.plan[i].special?.type === "solutions" ? "" : `<sl-button size="small" variant="danger" outline data-act="seed"><sl-icon slot="prefix" name="trash"></sl-icon>${book.plan[i].special?.group != null ? "Cambiar todo el grupo" : "Borrar y crear otro"}</sl-button>`}${book.isClassic && bookVaryEl.checked && !book.plan[i].special ? '<sl-button size="small" data-act="comp">Otro encuadre</sl-button>' : ""}</div>`;
-      card.addEventListener("click", (e) => {
-        const act = e.target.closest("sl-button")?.dataset.act;
-        if (!act) return;
-        const key = book.ovKey(i);
-        const ov = { ...(currentOverrides().get(key) || {}) };
-        autoKeys.delete(key); // a partir de aquí, la página es un cambio a mano
-        if (act === "seed") ov.bump = (ov.bump || 0) + 1;
-        if (act === "comp") {
-          const b = buildBook();
-          const cur = b.makeOpts(i).composition;
-          const list = b.comps.length > 1 ? b.comps : Object.keys(COMP_WEIGHTS);
-          ov.composition = list[(list.indexOf(cur) + 1) % list.length];
-        }
-        currentOverrides().set(key, ov);
-        // El reemplazo se dibuja en el acto, en el mismo lugar del libro. Con él se
-        // redibujan su grupo (etapas, hojas del mural) y la página de soluciones
-        const nb = buildBook();
-        const cards = [...reviewGrid.children];
-        nb.plan.forEach((p, k) => {
-          if (k === i || nb.ovKey(k) === key || (p.special?.type === "solutions" && book.plan[i].special?.type === "mystery")) {
-            fillCard(cards[k], nb, k);
-            cards[k].animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 });
-          }
-        });
-        updateReviewInfo();
-        updateQualitySummary(nb);
-      });
-      reviewGrid.appendChild(card);
-    }
-    // Miniaturas una a una: la ventana sigue respondiendo mientras se dibujan
-    const cards = [...reviewGrid.children];
-    for (let i = 0; i < cards.length; i++) {
-      if (token !== reviewToken) return;
-      await new Promise(r => setTimeout(r, 0));
-      try { fillCard(cards[i], book, i); } catch (err) { console.error("Miniatura", i, err); }
-    }
-    updateQualitySummary(book);
     // Control de calidad automático: rehace solo las flojas y gemelas (una vez por libro)
-    if (token !== reviewToken) return;
-    if (autoQuality() && !curatedSigs.has(bookSignature(book))) {
-      if (reviewQualityEl) reviewQualityEl.innerHTML += "<br>⏳ Rehaciendo automáticamente las páginas flojas y gemelas…";
-      const res = await fixWeakPages();
-      if (token !== reviewToken || !res || !reviewQualityEl) return;
-      if (!res.targets.length) { reviewQualityEl.innerHTML = reviewQualityEl.innerHTML.replace(/<br>⏳[^<]*$/, ""); return; }
-      const a = res.after;
-      reviewQualityEl.innerHTML += `<br>✨ Control automático: ${res.changes.size} página(s) rehecha(s)` +
-        (a.mean != null ? ` · media ${Math.round(res.before.mean)} → ${Math.round(a.mean)}` : "") + ".";
+    if (!(await syncEditor()) || !autoQuality() || isCurated()) return;
+    const token = reviewToken;
+    if (reviewQualityEl) reviewQualityEl.innerHTML += " ⏳ Rehaciendo las flojas y parecidas…";
+    const res = await fixWeakPages();
+    if (token === reviewToken || !res?.changes.size || !reviewQualityEl) return;
+    reviewQualityEl.innerHTML += ` ✨ ${plural(res.changes.size, "página rehecha", "páginas rehechas")} por el control de calidad.`;
+  };
+
+  // ---------- Selector: elegir un reemplazo o añadir páginas ----------
+  const pickDialog = ed("pickDialog"), pickNew = ed("pickNew"), pickMine = ed("pickMine");
+  const PICK_COUNT = 8;
+  let pickUid = null, pickToken = 0; // pickUid null: se añaden páginas
+  const picks = new Map(); // tarjeta → página
+  const designPage = (design, from, figure = null) => ({ seed: design.seed, styleMode: design.styleMode, composition: design.composition, frameStyle: design.frameStyle,
+    petals: design.petals, complexity: Math.min(320, design.complexity), strokeScale: 1, centerArt: null, design, from, ...(figure ? { figure } : {}) });
+  const updatePickBar = () => {
+    const btn = ed("pickConfirm");
+    if (btn) { btn.disabled = !picks.size; btn.textContent = picks.size ? `Añadir ${plural(picks.size, "página", "páginas")}` : "Añadir"; }
+  };
+  const pickCard = (box, book, page) => {
+    const opts = book.optsFor(page), { svg } = drawOpts(book, opts);
+    const { score } = scoreSvg(svg, opts);
+    const el = Object.assign(document.createElement("button"), { type: "button", className: "pick-card" });
+    el.innerHTML = `<span class="thumb">${svg}</span><span class="meta">${escapeXml(pageLabel(opts))} · <b style="color:${scoreColor(score)}">${score}</b></span>`;
+    el.setAttribute("aria-pressed", "false");
+    el.addEventListener("click", () => {
+      if (pickUid != null) { replacePage(pickUid, page); pickDialog.hide(); return; }
+      if (picks.has(el)) picks.delete(el); else picks.set(el, page);
+      el.setAttribute("aria-pressed", String(picks.has(el)));
+      updatePickBar();
+    });
+    box.appendChild(el);
+  };
+  const morePicks = async () => {
+    const token = pickToken;
+    // Las ya marcadas se quedan; el resto se renueva
+    [...pickNew.children].forEach(el => { if (!picks.has(el)) el.remove(); });
+    const book = buildBook();
+    const like = pickUid != null ? book.plan.find(p => p.uid === pickUid) : book.plan.filter(p => !p.special).at(Math.floor(book.plan.filter(p => !p.special).length / 2));
+    for (const page of book.freshPages(PICK_COUNT, randomSeed32() >>> 0, like)) {
+      await new Promise(r => setTimeout(r, 0));
+      if (token !== pickToken) return;
+      pickCard(pickNew, book, page);
     }
   };
+  const openPicker = async (uid = null) => {
+    if (!pickDialog) return;
+    const token = ++pickToken;
+    pickUid = uid;
+    picks.clear();
+    pickNew.innerHTML = "";
+    pickMine.innerHTML = "";
+    const book = buildBook(), i = uid == null ? -1 : book.plan.findIndex(p => p.uid === uid);
+    pickDialog.label = uid == null ? "Añadir páginas al libro" : `Elegir otro dibujo para la página ${i + 1}`;
+    ed("pickHelp").textContent = uid == null ? "Marca todas las que quieras. El número es la facilidad para colorear." : "Toca el que quieras: sustituye a la página y queda fijado. El número es la facilidad para colorear.";
+    ed("pickFooter").style.display = uid == null ? "" : "none";
+    updatePickBar();
+    pickDialog.show();
+    await morePicks();
+    if (token !== pickToken) return;
+    // Lo tuyo: el diseño de la pestaña «Diseñar» y los favoritos
+    const active = userFigures[activeFigure], used = active && !["ninguno", "extra", undefined].includes(active.use) && state.generatorType === "classic";
+    const mine = [designPage(cleanDesign(JSON.parse(JSON.stringify(state))), "diseno", used ? { name: active.name, use: active.use } : null)];
+    try { for (const f of (await getFavorites()).slice(0, 24)) mine.push(designPage(cleanDesign(f.state), "favorito")); } catch (e) { console.warn("Favoritos no disponibles:", e); }
+    for (const page of mine) {
+      await new Promise(r => setTimeout(r, 0));
+      if (token !== pickToken) return;
+      try { pickCard(pickMine, book, page); } catch (err) { console.error("Diseño no disponible para el libro:", err); }
+    }
+  };
+  ed("pickMore")?.addEventListener("click", morePicks);
+  ed("pickConfirm")?.addEventListener("click", () => {
+    const uids = insertPages([...picks.values()], ed("pickWhere")?.value || "repartidas");
+    pickDialog.hide();
+    showToast(`${plural(uids.length, "página añadida", "páginas añadidas")} al libro.`, "success", "check-circle");
+    const at = buildBook().plan.findIndex(p => p.uid === uids[0]);
+    bookPage = at;
+    if (reviewDialog.open) editorCards.get(uids[0])?.el.scrollIntoView?.({ block: "center" });
+  });
+  pickDialog?.addEventListener("sl-after-hide", (e) => { if (e.target === pickDialog) { pickToken++; pickNew.innerHTML = ""; pickMine.innerHTML = ""; } });
 
   const reviewBtn = document.getElementById("reviewBook");
   if (reviewBtn && reviewDialog) {
     reviewBtn.addEventListener("click", openReview);
-    document.getElementById("reviewClose")?.addEventListener("click", () => reviewDialog.hide());
-    document.getElementById("reviewReset")?.addEventListener("click", () => {
-      bookOverrides = new Map();
-      curatedSigs.clear();
-      autoKeys.clear();
-      updateReviewInfo();
-      openReview();
+    reviewGrid.addEventListener("click", onCardClick);
+    ed("edFilters")?.addEventListener("click", (e) => {
+      const f = e.target.closest?.("[data-filter]")?.dataset.filter;
+      if (f) { editorFilter = f; updateEditorBar(buildBook()); }
     });
-    document.getElementById("reviewCreate")?.addEventListener("click", () => { reviewDialog.hide(); downloadBook(); });
+    ed("edUndo")?.addEventListener("click", undoEdit);
+    ed("edRedo")?.addEventListener("click", redoEdit);
+    ed("edAdd")?.addEventListener("click", () => openPicker());
+    ed("edDrop")?.addEventListener("click", () => { if (dropPages([...selected])) selected.clear(); });
+    ed("edSwap")?.addEventListener("click", () => { if (!swapPages([...selected])) showToast("Las seleccionadas están fijadas. Suéltalas para cambiarlas.", "neutral", "info-circle"); });
+    ed("edPin")?.addEventListener("click", () => { const w = work(), book = buildBook(); pinPages([...selected], ![...selected].every(u => w.pins.has(keyOfUid(book, u)))); });
+    ed("edClear")?.addEventListener("click", () => { selected.clear(); syncEditor(); });
+    const moveTo = () => {
+      const pos = parseInt(ed("edMoveTo")?.value, 10);
+      if (!(pos >= 1)) return;
+      // «Llevar a la 5»: la primera de las elegidas acaba siendo la 5
+      const rest = buildBook().plan.map(p => p.uid).filter(u => !selected.has(u));
+      const before = rest[pos - 1], order = buildBook().plan.map(p => p.uid);
+      moveSelection([...selected], before === undefined ? order.length : order.indexOf(before));
+    };
+    ed("edMove")?.addEventListener("click", moveTo);
+    ed("edMoveTo")?.addEventListener("keydown", (e) => { if (e.key === "Enter") moveTo(); });
+    // Arrastrar una tarjeta (o la selección) hasta su nuevo sitio
+    let dragging = null;
+    const clearDrop = () => reviewGrid.querySelectorAll?.(".drop-here").forEach(c => c.classList.remove("drop-here"));
+    reviewGrid.addEventListener("dragstart", (e) => {
+      const uid = uidOf(e.target);
+      if (uid == null) return;
+      dragging = selected.has(uid) ? [...selected] : [uid];
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(uid));
+    });
+    reviewGrid.addEventListener("dragover", (e) => {
+      const card = e.target.closest?.(".review-card");
+      if (!dragging || !card) return;
+      e.preventDefault();
+      if (!card.classList.contains("drop-here")) { clearDrop(); card.classList.add("drop-here"); }
+    });
+    reviewGrid.addEventListener("drop", (e) => {
+      const uid = uidOf(e.target);
+      clearDrop();
+      if (!dragging || uid == null) return;
+      e.preventDefault();
+      const moving = dragging;
+      dragging = null;
+      if (!moving.includes(uid)) moveSelection(moving, buildBook().plan.findIndex(p => p.uid === uid));
+    });
+    reviewGrid.addEventListener("dragend", () => { dragging = null; clearDrop(); });
+    ed("bookAdd")?.addEventListener("click", () => openPicker());
+    ed("reviewClose")?.addEventListener("click", () => reviewDialog.hide());
+    ed("reviewReset")?.addEventListener("click", () => {
+      if (commitEdit((w) => {
+        if (!w.overrides.size && !hasManual(w)) return false;
+        Object.assign(w, { overrides: new Map(), auto: new Set(), pins: new Set(), edits: emptyEdits() });
+      })) showToast("El libro vuelve a ser el automático. «Deshacer» recupera tu edición.", "neutral", "arrow-counterclockwise", 5000);
+    });
+    ed("reviewCreate")?.addEventListener("click", () => { reviewDialog.hide(); downloadBook(); });
     reviewFixBtn?.addEventListener("click", () => fixWeakPages());
-    reviewDialog.addEventListener("sl-after-hide", (e) => { if (e.target === reviewDialog) reviewToken++; });
+    reviewDialog.addEventListener("sl-after-hide", (e) => { if (e.target === reviewDialog) { reviewToken++; reviewAbort?.abort(); } });
   }
   // Cambiar el número de páginas o las composiciones permitidas rehace el plan
   const syncProfileUI = () => {
@@ -2916,15 +3329,15 @@ function bindUI() {
           : "Mandalas grandes centrados como base, con algunas páginas decoradas para variar; sin medios mandalas. 12–24 pétalos, floral y geométrico primero.")
       : "";
   };
-  bookProfileEl?.addEventListener("sl-change", () => { bookOverrides = new Map(); updateReviewInfo(); syncProfileUI(); });
+  bookProfileEl?.addEventListener("sl-change", () => { updateReviewInfo(); syncProfileUI(); });
   presetEl.addEventListener("sl-change", syncProfileUI);
   syncProfileUI();
-  document.querySelectorAll(".bookComp").forEach(b => b.addEventListener("sl-change", () => { bookOverrides = new Map(); updateReviewInfo(); }));
-  bookVaryEl?.addEventListener("sl-change", () => { bookOverrides = new Map(); updateReviewInfo(); updateGeneratorUI(); });
-  bookChaptersEl?.addEventListener("sl-change", () => { bookOverrides = new Map(); updateReviewInfo(); updateBookSummary(); });
-  bookDifficultyEl?.addEventListener("sl-change", () => { bookOverrides = new Map(); updateReviewInfo(); });
+  document.querySelectorAll(".bookComp").forEach(b => b.addEventListener("sl-change", () => { updateReviewInfo(); }));
+  bookVaryEl?.addEventListener("sl-change", () => { updateReviewInfo(); updateGeneratorUI(); });
+  bookChaptersEl?.addEventListener("sl-change", () => { updateReviewInfo(); updateBookSummary(); });
+  bookDifficultyEl?.addEventListener("sl-change", () => { updateReviewInfo(); });
   [bookGrowthEl, bookMysteryEl, bookNatureEl, bookMuralEl, bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-change", () => {
-    refreshMuralUI(); bookOverrides = new Map(); updateReviewInfo(); updateBookSummary();
+    refreshMuralUI(); updateReviewInfo(); updateBookSummary();
   }));
   [bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-input", () => { refreshMuralUI(); updateBookSummary(); }));
   refreshMuralUI();
@@ -2968,8 +3381,8 @@ function bindUI() {
       // Control de calidad automático: las páginas flojas o repetidas se rehacen antes
       // de dibujar el PDF (si ya se hizo en la revisión, no se repite)
       curated = await ensureCurated(progress, signal);
-      const { count, baseSeed, makeOpts, sourceLog, generatorFn } = buildBook();
-      const filename = `libro_${state.preset}_${bookCount()}mandalas_semilla${baseSeed}.pdf`;
+      const { count, baseSeed, plan, edits, makeOpts, sourceLog, generatorFn } = buildBook();
+      const filename = `libro_${state.preset}_${edits.list ? plan.filter(p => !p.special).length : bookCount()}mandalas_semilla${baseSeed}.pdf`;
       await downloadBookPdf(filename, generatorFn, count, {
         preset: state.preset,
         genOpts: makeOpts,
@@ -3001,7 +3414,7 @@ function bindUI() {
       const qa = curated?.after;
       const qaMsg = qa?.mean != null
         ? ` Control de calidad: ${curated.changes.size} página(s) rehecha(s); media ${Math.round(qa.mean)}/100` +
-          (qa.weak.length ? `, ${qa.weak.length} aún floja(s): revísalas en «Revisar páginas».` : ", ninguna floja.") +
+          (qa.weak.length ? `, ${qa.weak.length} aún floja(s): revísalas en «Editar páginas».` : ", ninguna floja.") +
           (qa.twins.length ? ` ${qa.twins.length} par(es) de páginas aún parecidas.` : "")
         : "";
       // El resumen de calidad se muestra siempre: «listo» sólo si no quedan páginas flojas ni gemelas
@@ -3046,7 +3459,7 @@ function bindUI() {
     document.querySelector('sl-tab-panel[name="libro"]')?.addEventListener("sl-change", saveBookSettings);
     // Estilos, marcos y afinado cambian el plan: los cambios hechos a mano en la revisión ya no valen
     document.querySelectorAll(".bookStyle, .bookFrame").forEach(b => b.addEventListener("sl-change", () => {
-      bookOverrides = new Map(); updateReviewInfo(); updateBookSummary();
+      updateReviewInfo(); updateBookSummary();
     }));
     bookFigureThinEl?.addEventListener("sl-change", () => { renderFigureList(); updateImmediate(); updateBookSummary(); });
     restoreBookSettings();
@@ -3073,6 +3486,20 @@ function bindUI() {
   const btnCreateNewProject = document.getElementById("btnCreateNewProject");
   const projectsListContainer = document.getElementById("projectsListContainer");
 
+  // Proyecto abierto en esta pestaña: sobrevive a una recarga. Sin esto, recargar un libro sin
+  // ilustraciones lo dejaba en «Sin guardar» y el siguiente «Guardar» creaba un duplicado.
+  const SESSION_PROJECT = "mandala_current_project";
+  const setCurrentProject = (id, name) => {
+    currentProjectId = id || null;
+    currentProjectName = name || "Sin guardar";
+    if (currentProjectNameEl) currentProjectNameEl.textContent = currentProjectName;
+    try { sessionStorage.setItem(SESSION_PROJECT, JSON.stringify({ id: currentProjectId, name: currentProjectName })); } catch (_) {}
+  };
+  try {
+    const open = JSON.parse(sessionStorage.getItem(SESSION_PROJECT) || "null");
+    if (open?.id) setCurrentProject(open.id, open.name);
+  } catch (_) {}
+
   function getProjectPayload() {
     const figuresData = userFigures.map(m => ({
       name: m.name,
@@ -3097,7 +3524,8 @@ function bindUI() {
       bookSettings: collectBookSettings(),
       userFigures: figuresData,
       activeFigure,
-      bookOverrides: Array.from(bookOverrides.entries()),
+      bookOverrides: [...work().overrides], // lo leen las versiones anteriores
+      bookEdits: { ...packEdits(work()), qc: work().qc },
     };
   }
 
@@ -3120,7 +3548,7 @@ function bindUI() {
       showToast("Los estilos se han renovado desde que guardaste este proyecto: sus páginas se han redibujado. Revísalas antes de crear el libro.", "warning", "exclamation-triangle", 12000);
     }
     if (data.state) {
-      Object.assign(state, data.state);
+      sanitizeState(Object.assign(state, data.state));
       bindUI();
     }
     if (data.bookSettings) {
@@ -3157,14 +3585,13 @@ function bindUI() {
       activeFigure = userFigures.length > 0 ? (typeof data.activeFigure === "number" ? data.activeFigure : 0) : -1;
       useFigures();
     }
-    if (Array.isArray(data.bookOverrides)) {
-      overridesSeed = state.seed >>> 0;
-      bookOverrides = new Map(data.bookOverrides);
+    if (data.bookEdits || Array.isArray(data.bookOverrides)) {
+      const w = work();
+      Object.assign(w, unpackEdits(data.bookEdits || { overrides: data.bookOverrides }, cleanDesign), { past: [], future: [], qc: data.bookEdits?.qc });
+      stamp(w);
       updateReviewInfo();
     }
-    currentProjectId = data.id || null;
-    currentProjectName = projName || data.name || (data.bookSettings?.title) || "Sin guardar";
-    if (currentProjectNameEl) currentProjectNameEl.textContent = currentProjectName;
+    setCurrentProject(data.id, projName || data.name || data.bookSettings?.title);
     updateThemeActionUI();
     updateImmediate();
     updateBookSummary();
@@ -3189,7 +3616,7 @@ function bindUI() {
         card.innerHTML = `
           <div style="flex:1; min-width:0; margin-right:8px;">
             <div style="font-weight:600; font-size:0.82rem; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${escapeXml(item.name || "Sin título")}</div>
-            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${escapeXml(bs.pages || 50)} págs · Tema: ${escapeXml(bs.theme || "Libre")} · ${dateStr}</div>
+            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${escapeXml(bs.pages || 50)} mandalas · ${escapeXml(BOOK_THEMES[bs.theme]?.name || "Sin tema")} · ${dateStr}</div>
           </div>
           <div style="display:flex; gap:4px;">
             <sl-button size="small" variant="primary" class="btn-load-proj" data-id="${escapeXml(item.id)}">Abrir</sl-button>
@@ -3232,6 +3659,7 @@ function bindUI() {
           });
           if (ok) {
             await deleteProject(id);
+            if (id === currentProjectId) setCurrentProject(null); // ya no existe: el próximo guardado será nuevo
             await renderProjectsList();
             showToast("Proyecto eliminado", "neutral", "trash");
           }
@@ -3257,9 +3685,7 @@ function bindUI() {
       const nameToSave = (hasNamedSession ? currentProjectName : explicitTitle) || "Mi Libro de Mandalas";
       try {
         const entry = await saveNamedProject(nameToSave, getProjectPayload(), currentProjectId);
-        currentProjectId = entry.id;
-        currentProjectName = entry.name;
-        if (currentProjectNameEl) currentProjectNameEl.textContent = entry.name;
+        setCurrentProject(entry.id, entry.name);
         showToast(`✓ Proyecto «${entry.name}» guardado con éxito`, "success", "check-circle");
       } catch (e) {
         showToast("Error al guardar: " + e.message, "danger", "exclamation-triangle");
@@ -3289,9 +3715,7 @@ function bindUI() {
       const name = (newProjectNameInput.value || "").trim() || (bookTitleEl?.value || "").trim() || "Nuevo Proyecto";
       try {
         const entry = await saveNamedProject(name, getProjectPayload());
-        currentProjectId = entry.id;
-        currentProjectName = entry.name;
-        if (currentProjectNameEl) currentProjectNameEl.textContent = entry.name;
+        setCurrentProject(entry.id, entry.name);
         newProjectNameInput.value = "";
         await renderProjectsList();
         showToast(`✓ Proyecto «${entry.name}» guardado`, "success", "check-circle");
@@ -3343,13 +3767,14 @@ function bindUI() {
       const saved = await loadAutoSave();
       if (saved && saved.userFigures && saved.userFigures.length > 0 && !userFigures.length) {
         const urlHasState = !!(window.location.hash || window.location.search);
-        // Los cambios de «Revisar páginas» valen para una semilla: con otra, no se aplican
-        const sameSeed = (saved.state?.seed >>> 0) === (state.seed >>> 0);
         // Los ajustes del libro no se toman de aquí: se guardan aparte en cada cambio
         // (localStorage) y son más recientes que este autoguardado
-        const payload = { ...saved, bookSettings: undefined };
-        if (urlHasState) { payload.state = undefined; if (!sameSeed) payload.bookOverrides = undefined; }
+        const payload = { ...saved, bookSettings: undefined, bookOverrides: undefined, bookEdits: undefined };
+        if (urlHasState) payload.state = undefined;
+        // El proyecto abierto en esta pestaña manda sobre el del autoguardado, que puede ser anterior
+        const open = currentProjectId ? { id: currentProjectId, name: currentProjectName } : null;
         await applyProjectPayload(payload, saved.name);
+        if (open) setCurrentProject(open.id, open.name);
         console.log("Restored previous session from autosave");
       }
     } catch(e) {
@@ -3393,10 +3818,17 @@ function bindUI() {
   window.addEventListener("keydown", (e) => {
     // Ignore if typing in an input
     if (isTyping(e)) return;
+    // En el editor de páginas y en la vista del libro, Ctrl+Z deshace la edición del libro
+    const editing = document.getElementById("reviewDialog")?.open && !document.getElementById("pickDialog")?.open;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (editing || (bookPreview?.active() && !document.querySelector("sl-dialog[open]")))) {
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); bookPreview.undo(); return; }
+      if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); bookPreview.redo(); return; }
+    }
     // Ignorar atajos si hay algún diálogo modal abierto
     if (document.querySelector("sl-dialog[open]")) return;
     // Deshacer/rehacer (los tooltips lo anunciaban pero no estaba implementado)
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !bookPreview?.active()) {
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undoBtn?.onclick?.(); return; }
       if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redoBtn?.onclick?.(); return; }
@@ -3406,6 +3838,13 @@ function bindUI() {
     if (onControl(e)) return;
 
     const key = e.key.toLowerCase();
+
+    // En el libro las flechas pasan páginas; los demás atajos cambian el diseño, que no se ve
+    if (bookPreview?.active()) {
+      if (key === "arrowright") bookPreview.turn(1);
+      else if (key === "arrowleft") bookPreview.turn(-1);
+      return;
+    }
 
     if (key === "f") {
       const svg = stage.querySelector("svg");
@@ -3427,26 +3866,7 @@ function bindUI() {
       seedInputEl.value = String(state.seed);
       update();
     } else if (key === "s" && !e.ctrlKey && !e.metaKey) {
-      // Quick save to favorites
-      const svgEl = stage.querySelector("svg");
-      const saveFavoriteQuick = async () => {
-        let thumbnail = null;
-        if (svgEl) {
-          try {
-            thumbnail = await svgStringToImageData(svgEl.outerHTML, 150, 150);
-          } catch (e) {
-            console.error("Could not create PNG thumbnail:", e);
-          }
-        }
-        try {
-          await saveToFavorites(state, thumbnail);
-          showToast("¡Guardado en favoritos!", "success", "bookmark-check");
-        } catch (e) {
-          console.error("No se pudo guardar el favorito:", e);
-          showToast("No se pudo guardar en favoritos", "danger", "x-circle");
-        }
-      };
-      saveFavoriteQuick();
+      saveFavBtn.onclick();
     }
   });
 }
@@ -3474,3 +3894,6 @@ if (savedImage) {
 
 bindUI();
 render();
+// El diseño inicial es el primer paso del historial: sin él, el primer cambio no se podía deshacer
+historyMan.push(state);
+updateUndoRedoButtons();

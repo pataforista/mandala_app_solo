@@ -1,16 +1,14 @@
 // Prueba de punta a punta: abre la app en Chromium, pide un libro de 28 mandalas, guarda el PDF
 // y comprueba el aviso final, el número de páginas y que la app no dio errores.
-// Los archivos de la app y las librerías de CDN se sirven desde la propia prueba (sin servidor).
+// Los archivos de la app se sirven desde la propia prueba (sin servidor ni red).
 //   npm run e2e            (español e inglés)
 //   node scripts/e2e-book.cjs <carpeta de salida> [es|en]
-// Requiere Playwright con Chromium (en los entornos de Claude Code ya viene instalado) y las
-// devDependencies del proyecto (npm install): Shoelace y jsPDF se sirven desde node_modules.
+// Requiere Playwright con Chromium (en los entornos de Claude Code ya viene instalado).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
-const VENDOR = path.join(ROOT, "node_modules");
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const serve = (route, file) => {
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: "no" });
   route.fulfill({ status: 200, contentType: MIME[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file), headers: { "access-control-allow-origin": "*" } });
@@ -25,8 +23,6 @@ const serve = (route, file) => {
   p.on("console", (m) => { if (m.type() === "error" && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   p.on("pageerror", (e) => errs.push("PAGEERROR " + e.message.slice(0, 200)));
   await p.route("http://app.local/**", (r) => { const u = new URL(r.request().url()); serve(r, path.join(ROOT, decodeURIComponent(u.pathname))); });
-  await p.route("https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/**", (r) => serve(r, path.join(VENDOR, "@shoelace-style/shoelace", new URL(r.request().url()).pathname.split("shoelace@2.19.1/")[1])));
-  await p.route("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", (r) => serve(r, path.join(VENDOR, "jspdf/dist/jspdf.umd.min.js")));
   await p.goto("http://app.local/index.html", { waitUntil: "load" });
   await p.waitForFunction(() => !!customElements.get("sl-button") && !!window.jspdf, null, { timeout: 30000 });
   await p.waitForTimeout(1500);
@@ -38,6 +34,22 @@ const serve = (route, file) => {
   }, lang);
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${out}/e2e_libro_${lang}.png` });
+  // La hoja grande enseña las páginas del libro: se pasan y se cambian desde ahí
+  const view = () => p.evaluate(() => ({ pos: document.getElementById("bookPos").textContent, svg: document.getElementById("stage").innerHTML }));
+  const v1 = await view();
+  await p.click("#bookNext"); await p.waitForTimeout(400);
+  const v2 = await view();
+  await p.click("#bookSwap"); await p.waitForTimeout(600);
+  const v3 = await view();
+  // Edición final: quitar una página acorta el libro, y deshacer la devuelve
+  const total = (v) => +v.pos.match(/de (\d+)/)[1];
+  await p.click("#bookDrop"); await p.waitForTimeout(500);
+  const v4 = await view();
+  await p.click("#bookUndo"); await p.waitForTimeout(500);
+  const v5 = await view();
+  await p.click("#bookDrop"); await p.waitForTimeout(500);
+  const editOk = total(v4) === total(v3) - 1 && total(v5) === total(v3) && v5.svg === v3.svg;
+  const previewOk = /^Dibujo 1 de \d+$/.test(v1.pos) && /^Dibujo 2 de /.test(v2.pos) && v1.svg !== v2.svg && v2.svg !== v3.svg && v3.pos === v2.pos;
   const t0 = Date.now();
   const dl = p.waitForEvent("download", { timeout: 240000 });
   await p.evaluate(() => document.getElementById("downloadBook").click());
@@ -54,6 +66,8 @@ const serve = (route, file) => {
   // Criterios: sin errores de la app, aviso final «Listo para KDP», sin páginas flojas, PDF real
   const last = toasts.at(-1) || "";
   const problems = [];
+  if (!previewOk) problems.push(`la vista previa del libro no pasa o no cambia páginas (${v1.pos} → ${v2.pos})`);
+  if (!editOk) problems.push(`quitar o deshacer una página no funciona (${v3.pos} → ${v4.pos} → ${v5.pos})`);
   if (errs.length) problems.push("la app dio errores en consola");
   if (!/Libro creado \((\d+) páginas\)/.test(last)) problems.push("no apareció el aviso «Libro creado»");
   if (!/Listo para KDP/.test(last)) problems.push("el aviso final no dice «Listo para KDP»");

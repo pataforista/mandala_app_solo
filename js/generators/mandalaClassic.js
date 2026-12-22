@@ -13,7 +13,7 @@ import { wantsComposition, composePage } from "./pageComposer.js";
 import { drawMedallionWeb } from "./figureFill.js";
 import { fitBandCount } from "../core/bandMetrics.js";
 import { polarKit, echoPaths } from "./styles/common.js";
-import { recintoPaths } from "./recinto.js";
+import { pageFrame, RECINTO_DOOR, RECINTO_GAP } from "./recinto.js";
 import { grammarOf } from "./styles/index.js";
 
 const TAU = Math.PI * 2;
@@ -65,7 +65,8 @@ export function generateMandalaClassic(doc, opts) {
   const marginMm = Number.isFinite(page.marginMm) ? page.marginMm : 10;
   const cx = opts.center?.x ?? opts.centerMm?.x ?? page.wMm / 2;
   const cy = opts.center?.y ?? opts.centerMm?.y ?? page.hMm / 2;
-  const R = opts.radius ?? opts.radiusMm ?? (Math.min(page.wMm, page.hMm) / 2 - marginMm - (pageBorder ? 6 : 2));
+  const R = opts.radius ?? opts.radiusMm ?? (Math.min(page.wMm, page.hMm) / 2 - marginMm
+    - (!pageBorder ? 2 : grammarOf(styleMode).recinto ? RECINTO_DOOR + (includeFrames ? RECINTO_GAP : 0) + 2.5 : 6)); // las puertas del recinto entran en la hoja
 
   const rng = mulberry32(seed >>> 0);
   const N = Math.max(4, Math.min(32, Math.round(petals)));
@@ -110,6 +111,8 @@ export function generateMandalaClassic(doc, opts) {
   const detailPB = () => new PathBuilder({ minClosedArea: minCell });
 
   // ---------- Reparto de bandas ----------
+  // Motor «Capas»: el grosor de cada anillo lo pone el usuario. layers = [{ id, w }] de dentro afuera
+  const layers = opts.layers?.length ? opts.layers : null;
   const art = opts.centerArt && opts.centerArt.href ? opts.centerArt : null;
   const artFrac = art ? Math.max(0.25, Math.min(0.6, art.scale ?? 0.42)) : 0;
   let B = outlineMode ? 3 + Math.round(cF * 1.5 + rng() * 0.6) : 4 + Math.round(cF * 2.5 + rng() * 0.8);
@@ -118,14 +121,16 @@ export function generateMandalaClassic(doc, opts) {
   else if (ST.dropBand && !opts.minBands) B = Math.max(3, B - 1);
   if (opts.minBands) B = Math.max(B, opts.minBands);
   if (opts.maxBands) B = Math.max(2, Math.min(B, opts.maxBands));
+  if (layers) B = layers.length;
   const rCoreBase = art ? R * artFrac : Math.max(R * (0.14 + rng() * 0.04), Math.min(R * 0.32, 5.5));
-  const rCore = !art && ST.core ? Math.max(rCoreBase, R * ST.core) : rCoreBase;
+  const rCore = layers ? opts.coreRadius : !art && ST.core ? Math.max(rCoreBase, R * ST.core) : rCoreBase;
   
   // Reparto de bandas: proporción áurea o estándar
   const phi = 1.618033988749895;
   const weights = Array.from({ length: B }, (_, k) => {
     let w;
-    if (ST.golden) {
+    if (layers) w = layers[k].w;
+    else if (ST.golden) {
       // Crecimiento áureo suavizado: cada banda es √φ ≈ 1,27× la anterior. Con φ entero
       // (1,618×) la banda más interna de un disco de 6 bandas quedaba en un 4 % del radio:
       // celdas de 2–3 mm imposibles de colorear (media 58 frente a 68 del resto)
@@ -139,7 +144,7 @@ export function generateMandalaClassic(doc, opts) {
     return w;
   });
   const beadSlots = new Set();
-  for (let k = 1; k < B - 2; k++) if (!beadSlots.has(k - 1) && rng() < 0.22 + spacing * 0.2) { beadSlots.add(k); weights[k] *= 0.5; }
+  if (!layers) for (let k = 1; k < B - 2; k++) if (!beadSlots.has(k - 1) && rng() < 0.22 + spacing * 0.2) { beadSlots.add(k); weights[k] *= 0.5; }
   const wSum = weights.reduce((a, b) => a + b, 0);
   const bands = [];
   let r = rCore;
@@ -158,17 +163,19 @@ export function generateMandalaClassic(doc, opts) {
   const expert = detailSimplification <= 0.3;
   // Sólo nivel adulto (simplificación 0,6). En experto una banda lisa es una corona enorme que la
   // puntuación experta penaliza (página de prueba: 11 puntos), así que no se aplica allí.
-  const respiroOn = !outlineMode && detailSimplification >= 0.55 && detailSimplification <= 0.65;
+  const respiroOn = !layers && !outlineMode && detailSimplification >= 0.55 && detailSimplification <= 0.65;
   const pickMotif = (exclude, h = Infinity) => {
     // Las cuentas (beads) se colocan aparte; voluta, roseta y antemia no se sortean porque su
     // simetría local no coincide con la radial: por eso ninguna gramática les da peso.
     const keys = Object.keys(W).filter(m => m !== exclude && (expert || !ORGANIC[m])
       && !(EX[m] && (EX[m].band === false || h < (EX[m].minH ?? 0) || h > (EX[m].maxH ?? Infinity) || (outlineMode && EX[m].outline === false)))
       && !(outlineMode && (m === "chevron" || m === "flame")));
-    let t = rng() * keys.reduce((s, m) => s + W[m], 0);
+    let t = draw() * keys.reduce((s, m) => s + W[m], 0);
     for (const m of keys) { t -= W[m]; if (t <= 0) return m; }
     return keys[0];
   };
+  // En «Capas» cada anillo sortea por su cuenta: mover un deslizador no cambia el dibujo de los demás
+  let draw = rng;
   const harmonics = (outlineMode ? [0.5, 1, 2] : [0.5, 1, 2, 3, 4, 6]).map(f => N * f).filter(n => Number.isInteger(n) && n >= 4 && n <= 128);
   const setCount = (b) => {
     const rm = (b.r0 + b.r1) / 2;
@@ -181,15 +188,16 @@ export function generateMandalaClassic(doc, opts) {
   let prev = null;
   for (const b of bands) {
     const h = b.r1 - b.r0;
+    if (layers) { draw = mulberry32(((seed >>> 0) + 0x9E3779B1 * layers[b.k].id) >>> 0); draw(); }
     if (b.k === B - 1) {
-      const drawn = grammar.silhouettes[Math.floor(rng() * grammar.silhouettes.length)];
+      const drawn = grammar.silhouettes[Math.floor(draw() * grammar.silhouettes.length)];
       // La silueta pedida (el plan del libro) vale si el motor la conoce y el estilo no la veta
       const asked = opts.silhouette && (MOTIFS_OK(opts.silhouette) || EX[opts.silhouette]?.silhouette) && !grammar.banned.includes(opts.silhouette);
       b.motif = asked ? opts.silhouette : drawn;
     }
     // Cuentas sólo en bandas de 5 mm o más: en una más estrecha cada cuenta quedaba por
     // debajo de 6 mm² y pegada a los anillos (26 % de las celdas de cuentas eran diminutas)
-    else if (beadSlots.has(b.k) && h >= 5 && !grammar.banned.includes("beads")) b.motif = "beads";
+    else if ((layers ? h < 12 && prev !== "beads" && draw() < 0.3 && bands.filter(q => q.motif === "beads").length < 2 : beadSlots.has(b.k)) && h >= 5 && !grammar.banned.includes("beads")) b.motif = "beads";
     else b.motif = pickMotif(prev, h);
     prev = b.motif;
     setCount(b);
@@ -677,39 +685,24 @@ export function generateMandalaClassic(doc, opts) {
 
   // ---------- Pintado: de afuera hacia adentro ----------
   if (pageBorder) {
-    const pb = mainPB(), m = marginMm + mainW / 2, rr = 4; // borde exterior del trazo en el margen
-    const rect = (pb, x0, y0, x1, y1, rc) => {
-      pb.moveTo(x0 + rc, y0).lineTo(x1 - rc, y0).quadTo(x1, y0, x1, y0 + rc).lineTo(x1, y1 - rc).quadTo(x1, y1, x1 - rc, y1)
-        .lineTo(x0 + rc, y1).quadTo(x0, y1, x0, y1 - rc).lineTo(x0, y0 + rc).quadTo(x0, y0, x0 + rc, y0).close();
-    };
-    if (grammar.recinto) {
-      // Recinto cuadrado con cuatro puertas en T (yantra): geometría compartida con el compositor
-      // (generators/recinto.js), dentro del mismo margen KDP que el marco redondeado.
-      const { outline, tabs, inner } = recintoPaths(page, m, { includeFrames });
-      emit(outline, mainW); emit(tabs, mainW); if (includeFrames) emit(inner, detailW);
-    } else {
-      rect(pb, m, m, page.wMm - m, page.hMm - m, rr);
-      emit(pb, mainW);
-      if (includeFrames) { const p2 = mainPB(); rect(p2, m + 2.5, m + 2.5, page.wMm - m - 2.5, page.hMm - m - 2.5, rr * 0.6); emit(p2, detailW); }
-    }
+    out.push(...pageFrame(page, marginMm + mainW / 2, { mainW, detailW, includeFrames, recinto: grammar.recinto, stroke }));
   }
 
+  const isRespiro = (b, k) => respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8;
   let kDraw = B;
   if (Number.isFinite(opts.growth)) {
-    let kMin = 2;
-    while (kMin < B && bands[kMin - 1].r1 < R * 0.5) kMin++;
-    kMin = Math.max(2, Math.min(kMin, B - 3));
-    kDraw = Math.min(B, kMin + Math.round((B - kMin) * Math.max(0, Math.min(1, opts.growth))));
+    const steps = growthSteps(bands.map(b => b.r1 / R), opts.growthStages ?? 4, bands.map((b, k) => isRespiro(b, k)));
+    kDraw = steps[Math.round(Math.max(0, Math.min(1, opts.growth)) * (steps.length - 1))];
   }
   for (let k = B - 1; k >= 0; k--) {
     const b = bands[k];
-    const extraRing = includeFrames && detail && k > 0 && b.motif !== "beads" && bands[k - 1].motif !== "beads" && (b.r1 - b.r0) > 9 && rng() < 0.35;
+    const extraRing = !layers && includeFrames && detail && k > 0 && b.motif !== "beads" && bands[k - 1].motif !== "beads" && (b.r1 - b.r0) > 9 && rng() < 0.35;
     if (k >= kDraw) continue;
     // Respiro: una banda de cada tres queda lisa (sin motivo) para descansar la vista. Sólo adulto
     // (ver respiroOn), nunca la silueta ni el núcleo. Se salta sólo el motivo: el círculo que cierra
     // la banda por dentro (disc, más abajo) se dibuja igual, porque es la línea que la separa de la
     // banda interior; sin él la banda lisa se abría hacia los huecos entre pétalos.
-    const respiro = respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8;
+    const respiro = isRespiro(b, k);
     if (respiro) b.respiro = true;
     else {
       echoing = true;
@@ -718,7 +711,7 @@ export function generateMandalaClassic(doc, opts) {
     }
     // Punto de contraste: un anillo de puntos negros en el centro de la banda, como las referencias.
     // Sólo en experto, sólo en bandas de al menos 7 mm, y con el paso mínimo de 1,2 mm.
-    if (expert && !respiro && k % 2 === 1 && b.r1 - b.r0 >= 7 && !grammar.noDots) {
+    if (expert && !respiro && k % 2 === 1 && b.r1 - b.r0 >= 7 && !grammar.noDots && b.motif !== "zarcillo") {
       const rm = (b.r0 + b.r1) / 2, arc = 2 * Math.PI * rm, dr = 0.75;
       if (arc / b.n >= 2.0 && rm > R * 0.2) {
         const dots = mainPB();
@@ -729,9 +722,11 @@ export function generateMandalaClassic(doc, opts) {
     const disc = mainPB(); circle(disc, cx, cy, b.r0); emit(disc, mainW, "#fff");
     // Silueta decorada: doble contorno en la banda exterior
     if (k === B - 1 && includeFrames && detail) {
+      const rim = b.r0 + Math.max(2.2, (b.r1 - b.r0) * 0.12);
       const innerRing = mainPB();
-      circle(innerRing, cx, cy, b.r0 + (b.r1 - b.r0) * 0.12);
-      emit(innerRing, vestW);
+      circle(innerRing, cx, cy, rim);
+      emit(innerRing, mainW, "#fff"); // tapa el arranque de los pétalos: sin relleno los cruzaba y dejaba astillas
+      const again = mainPB(); circle(again, cx, cy, b.r0); emit(again, mainW, "#fff");
       // Punteado entre los dos contornos de la silueta (conteo múltiplo de N para simetría)
       if (richDetail && (b.r1 - b.r0) > 10) {
         const dotRing = detailPB();
@@ -746,7 +741,12 @@ export function generateMandalaClassic(doc, opts) {
       }
     }
     if (extraRing) {
-      const inner = mainPB(); circle(inner, cx, cy, b.r0 - Math.max(2.4, (b.r1 - b.r0) * 0.16)); emit(inner, detailW);
+      // Aro liso entre las dos bandas: la de dentro encoge para dejarle sitio (antes el aro la cruzaba)
+      const inner = bands[k - 1], g = Math.max(2.4, (b.r1 - b.r0) * 0.16);
+      if (inner.r1 - inner.r0 - g >= 6) {
+        inner.r1 -= g;
+        const ring = mainPB(); circle(ring, cx, cy, inner.r1); emit(ring, mainW, "#fff");
+      }
     }
   }
   if (doc?.meta) {
@@ -795,7 +795,7 @@ export function generateMandalaClassic(doc, opts) {
 
 // ---------- Variantes de núcleo ----------
 // Devuelve un array de fragmentos SVG (como out.push).
-function drawCore(cx, cy, rCore, N, rng, opts) {
+export function drawCore(cx, cy, rCore, N, rng, opts) {
   const { coreVariant, detail, richDetail, mainW, detailW, vestW, minCell, stroke } = opts;
   const TAU = Math.PI * 2;
   const frags = [];
@@ -991,4 +991,31 @@ function petalShapeCore(pb, cx, cy, r0, r1, a, w, belly = 1.05, round = false) {
     pb.cubicTo(...P(r0 + h * 0.85, a + w * 0.3), ...P(r0 + h * 0.45, a + w * belly), ...P(r0, a + w));
   }
   pb.close();
+}
+
+/**
+ * «Mandala que crece»: cuántas bandas se dibujan en cada etapa.
+ *  radii: radio exterior de cada banda (0–1, de dentro afuera); blank: bandas lisas («respiro»).
+ * Reparte el crecimiento visible, no el número de bandas: contando bandas, varios anillos finos
+ * daban páginas casi iguales, y una etapa que acababa en una banda lisa repetía la anterior.
+ */
+export function growthSteps(radii, stages = 4, blank = []) {
+  const B = radii.length;
+  const inner = Array.from({ length: Math.max(0, B - 1) }, (_, i) => i + 1); // sin la última: es la etapa final
+  let options = inner.filter(k => !blank[k - 1]);
+  if (options.length < stages - 1) options = inner;
+  if (stages < 2 || options.length < stages - 1) return Array.from({ length: Math.max(1, stages) }, (_, i) => Math.max(1, B - stages + 1 + i));
+  let best = null;
+  const visit = (picked, from) => {
+    if (picked.length === stages - 1) {
+      const r = [...picked, B].map(k => radii[k - 1]);
+      let cost = 4 * Math.max(0, 0.38 - r[0]) ** 2; // la primera etapa ya debe dar para colorear
+      for (let i = 1; i < r.length; i++) cost += (r[i] - r[i - 1]) ** 2;
+      if (!best || cost < best.cost) best = { cost, steps: [...picked, B] };
+      return;
+    }
+    for (let i = from; i < options.length; i++) visit([...picked, options[i]], i + 1);
+  };
+  visit([], 0);
+  return best.steps;
 }

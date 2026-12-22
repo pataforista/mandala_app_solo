@@ -46,3 +46,35 @@ test("guardar mis imágenes deja fuera las figuras de los paquetes de la app", (
   assert.equal((app.match(/fromLibrary: true/g) || []).length, 2, "los dos cargadores de paquetes marcan sus figuras");
   assert.match(app, /userFigures\.filter\(m => !m\.fromLibrary\)/);
 });
+
+test("las descargas de página salen del mismo dibujo que la vista previa", () => {
+  const code = fs.readFileSync("js/app.js", "utf8");
+  // El PDF se generaba aparte, en un cuadrado, y era otro mandala
+  assert.match(code, /if \(layout === "classic"\) await downloadPdf\(filename, designSvg\(\), wMm, hMm\)/);
+  assert.match(code, /downloadPng\(filename, designSvg\(\)/);
+  assert.match(code, /downloadTextFile\(`mandala_[^`]*\.svg`, designSvg\(\)\)/);
+  assert.match(code, /stage\.innerHTML = svgStr/);
+});
+
+test("el estado que llega de fuera se ajusta a las opciones de la pantalla", () => {
+  const code = fs.readFileSync("js/app.js", "utf8");
+  const html = fs.readFileSync("index.html", "utf8");
+  const listOf = (name) => [...new RegExp(`${name}(?: =|:) \\[([^\\]]*)\\]`).exec(code)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]).sort();
+  const optionsOf = (id) => [...new RegExp(`<sl-select id="${id}"[\\s\\S]*?</sl-select>`).exec(html)[0].matchAll(/<sl-option value="([^"]+)"/g)].map(m => m[1]).sort();
+  // Si un selector gana una opción y la lista no, al recargar se perdería la elección
+  for (const [name, id] of [["COMPOSITIONS", "composition"], ["FRAME_STYLES", "frameStyle"], ["generatorType", "generatorType"],
+    ["previewQuality", "previewQuality"], ["layoutMode", "layoutMode"], ["layerPreset", "layerPreset"], ["structurePreset", "structurePreset"]]) {
+    assert.deepEqual(listOf(name), optionsOf(id), id);
+  }
+  assert.equal((code.match(/Object\.assign\(state, (?:data\.state|design)\)/g) || []).length,
+    (code.match(/sanitizeState\(Object\.assign\(state, (?:data\.state|design)\)\)/g) || []).length);
+});
+
+test("interfaz: cada id que busca app.js con flujo nuevo existe una sola vez en index.html", () => {
+  const html = fs.readFileSync("index.html", "utf8");
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, `ids repetidos: ${ids.filter((x, i) => ids.indexOf(x) !== i)}`);
+  for (const id of ["bookPrev", "bookNext", "bookPos", "bookPosPdf", "bookPageInfo", "bookSwap", "bookShuffle", "bookShuffleBack", "goToBook", "figuresToBook"]) {
+    assert.ok(ids.includes(id), `falta #${id}`);
+  }
+});

@@ -70,8 +70,12 @@ export class ImageProcessor {
 
       this.ctx.clearRect(0, 0, targetDim, targetDim);
 
-      const w = img.width * zoom;
-      const h = img.height * zoom;
+      // Zoom 1 = la foto cubre el cuadro por su lado corto. Sin escalarla, de una foto de móvil
+      // (4000 px) sólo se usaban los 512 px del centro; encajarla entera dejaba franjas vacías
+      // cuyos bordes se dibujaban como líneas rectas
+      const fit = targetDim / Math.max(1, Math.min(img.width, img.height));
+      const w = img.width * fit * zoom;
+      const h = img.height * fit * zoom;
       const x = (targetDim - w) / 2 + offsetX;
       const y = (targetDim - h) / 2 + offsetY;
 

@@ -8,14 +8,14 @@
   <link rel="icon" href="favicon.ico" type="image/png" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#4A5664" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/cdn/themes/light.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-  <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/cdn/shoelace.js"></script>
+  <!-- Todo se sirve desde el repositorio (npm run vendor): la app arranca sin CDN y sin conexión -->
+  <link rel="stylesheet" href="vendor/shoelace/light.css" />
+  <script type="module" src="vendor/shoelace/shoelace.js"></script>
   <!-- jsPDF va en el repositorio: sin él no se crea ningún PDF, y desde un CDN fallaba sin red -->
   <script src="vendor/jspdf-2.5.1.umd.min.js"></script>
   <style>
+    @font-face { font-family: 'Rubik'; src: url('vendor/fonts/rubik.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
+    @font-face { font-family: 'DM Sans'; src: url('vendor/fonts/dm-sans.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
     @font-face {
       font-family: 'Sekaiwo';
       src: url('assets/sekaiwo/SekaiwoRegular.ttf') format('truetype');
@@ -131,7 +131,7 @@
       padding: 24px;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 16px;
     }
 
     #stage-container {
@@ -139,8 +139,10 @@
       align-items: center;
       justify-content: center;
       background-color: var(--m3-surface-variant);
-      padding: 40px;
-      overflow: auto;
+      padding: 20px 24px 76px; /* abajo queda sitio para la tarjeta: tapaba el pie de la hoja */
+      box-sizing: border-box;
+      min-height: 0;
+      overflow: hidden;
       position: relative;
     }
 
@@ -149,7 +151,7 @@
       border-radius: 20px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
       max-width: 100%;
-      max-height: calc(100vh - 140px);
+      max-height: calc(100vh - 165px);
       height: auto;
       transition: transform 0.25s ease-out;
       transform-origin: center center;
@@ -162,7 +164,7 @@
       width: auto;
       height: auto;
       max-width: 100%;
-      max-height: calc(100vh - 150px);
+      max-height: calc(100vh - 165px);
       border-radius: 28px;
     }
 
@@ -219,12 +221,56 @@
     #bookPkgBox > :not(.bookPkg) { grid-column: 1 / -1; }
     #bookPkgBox > .bookPkg { font-size: 0.78rem; }
 
-    #sideTabs sl-tab::part(base) { padding: 10px 10px; font-size: 0.85rem; }
+    #sideTabs sl-tab::part(base) { padding: 10px 7px; font-size: 0.85rem; }
     #sideTabs sl-tab-panel::part(base) { padding: 16px 0 8px; }
 
-    #reviewGrid {
+    sl-dialog.editor { --width: min(1240px, 97vw); --body-spacing: 16px; }
+    sl-dialog.editor::part(panel) { max-height: 96vh; max-width: 97vw; }
+    .ed-bar { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 8px; padding: 10px 16px 6px; background: var(--sl-panel-background-color, #fff); border-bottom: 1px solid var(--m3-outline); }
+    .ed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .ed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ed-selection { padding: 6px 10px; border-radius: 8px; background: var(--sl-color-primary-100); }
+    .ed-move { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+    .ed-move input { width: 58px; padding: 5px 6px; border: 1px solid var(--m3-outline); border-radius: 6px; font: inherit; }
+    .recipe-pill[aria-pressed="true"], .recipe-pill[aria-pressed="true"]:hover { background: var(--m3-primary); color: #fff; border-color: var(--m3-primary); }
+    #reviewGrid[data-filter="quitadas"] { display: none; }
+    #reviewGrid[data-filter="flojas"] .review-card:not(.weak), #reviewGrid[data-filter="parecidas"] .review-card:not(.twin),
+    #reviewGrid[data-filter="cambiadas"] .review-card:not(.changed, .pinned) { display: none; }
+    .review-card { position: relative; }
+    .review-card[draggable="true"] { cursor: grab; }
+    .review-card.selected { outline: 3px solid var(--m3-primary); outline-offset: -1px; }
+    .review-card.drop-here { box-shadow: -5px 0 0 0 var(--app-accent-strong); }
+    .review-card .pick { position: absolute; top: 4px; left: 4px; z-index: 1; padding: 6px; line-height: 0; background: rgba(255,255,255,.9); border-radius: 8px; cursor: pointer; }
+    .review-card .pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--m3-primary); cursor: pointer; }
+    .card-tools { display: flex; justify-content: space-between; margin-top: auto; }
+    .card-tools sl-icon-button::part(base) { padding: 6px; min-width: 0; }
+    .card-tools sl-icon-button { min-width: 0; }
+    .view-book sl-button { flex-shrink: 0; white-space: nowrap; }
+    .meta-footer #bookPick span { display: inline; white-space: pre; }
+    @media (max-width: 600px) {
+      sl-dialog.editor { --footer-spacing: 10px; --header-spacing: 12px 16px; }
+      #reviewDialog::part(footer) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #reviewDialog > sl-button[slot="footer"] { margin: 0; }
+      .view-book { gap: 0; }
+      .meta-footer #bookPick .wide-only { display: none; }
+      .meta-footer .view-book .book-pos { min-width: 104px; }
+      .meta-footer #bookPick sl-icon { display: none; }
+      .view-book sl-icon-button { font-size: 1rem; }
+      .view-book sl-icon-button::part(base) { padding: 8px 6px; min-width: 0; }
+    }
+    .review-card.pinned [data-act="fijar"] { color: var(--app-accent-strong); }
+    @media (max-width: 380px) { body.in-book .meta-footer { padding-left: 4px; padding-right: 4px; } .meta-footer .view-book .book-pos { min-width: 92px; } }
+    .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; min-height: 60px; }
+    .pick-card { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 2px solid var(--m3-outline); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; color: inherit; text-align: center; }
+    .pick-card:hover { border-color: var(--sl-color-primary-400); }
+    .pick-card[aria-pressed="true"] { border-color: var(--app-accent-strong); box-shadow: 0 0 0 2px var(--app-accent-line); }
+    .pick-card:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
+    .pick-card .thumb svg { display: block; width: 100%; height: auto; max-height: 200px; }
+    .pick-card .meta { font-size: 0.72rem; color: var(--m3-on-surface-variant); }
+    .pick-footer { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 10px; text-align: left; }
+    #reviewGrid, #removedGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
       gap: 12px;
     }
 
@@ -276,8 +322,10 @@
 
     .meta-footer {
       position: absolute;
-      bottom: 20px;
-      right: 20px;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
       display: flex;
       gap: 16px;
       background: rgba(255, 255, 255, 0.95);
@@ -323,6 +371,7 @@
       .meta-footer {
         left: 8px;
         right: 8px;
+        transform: none;
         bottom: 6px;
         justify-content: center;
         flex-wrap: wrap;
@@ -331,7 +380,7 @@
         font-size: 0.7rem;
         gap: 2px 10px;
       }
-      .meta-footer sl-tooltip, .meta-footer .meta-paths { display: none; }
+      .meta-footer sl-tooltip.view-design { display: none; }
       /* En columna, pegados al borde: en horizontal tapaban la esquina superior de la hoja */
       #stage-zoom-controls {
         top: 8px;
@@ -425,7 +474,7 @@
       header { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
       .brand { gap: 4px; min-width: 0; }
       .brand h1 { font-size: 1.1rem; white-space: nowrap; }
-      .header-actions { gap: 4px; }
+      .header-actions { gap: 4px; flex-wrap: nowrap; }
       .header-actions sl-button::part(label) { padding-inline: 8px; }
       main { display: flex; flex-direction: column; overflow: visible; }
       #stage-container {
@@ -441,6 +490,15 @@
       }
       #sidebar sl-select, #sidebar sl-input, #sidebar sl-button { max-width: 100%; }
     }
+    /* Teléfono: título en una fila y las tres acciones en otra (antes ocupaban tres) */
+    @media (max-width: 600px) {
+      .wide-only { display: none; }
+      body.in-book header { flex-wrap: nowrap; }
+      body.in-book .header-actions { width: auto; }
+      body.in-book .view-book { width: 100%; justify-content: space-between; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      #openGallery::part(label)::first-letter { text-transform: uppercase; }
+    }
     /* El cuerpo de sl-tab-group trae overflow:auto, que anula position:sticky dentro de las pestañas */
     #sideTabs::part(body) { overflow: visible; }
     #bookActionBar {
@@ -449,13 +507,14 @@
       background: var(--m3-surface, #fff);
       border-top: 1px solid var(--m3-outline);
     }
+    /* En escritorio la barra lateral tiene 24 px de relleno: sin esto, el contenido asomaba por debajo */
+    @media (min-width: 901px) { #bookActionBar { bottom: -24px; padding-bottom: 16px; } }
     #bookActionBar .hint { margin: 0 0 6px; }
     /* Los dos botones no cabían en los 360 px de la barra lateral: «Crear libro (PDF)» se salía
        8 px. Relleno más corto y, si aun así no caben (letra grande), pasan a dos filas. */
     #bookActionBar .actions { display: flex; flex-wrap: wrap; gap: 6px; }
     #bookActionBar .actions sl-button { flex: 1 1 auto; min-width: 0; }
     #bookActionBar .actions sl-button::part(label) { padding-inline: 8px; }
-    #bookActionBar .actions sl-button::part(prefix) { padding-inline-start: 12px; }
 
     /* Modo Rápido vs Modo Estudio y Acordeones KDP */
     .mode-quick .advanced-only { display: none !important; }
@@ -469,12 +528,43 @@
     #bookUIMode::part(form-control-label) { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; }
     #bookUIMode sl-radio-button { flex: 1 1 0; min-width: 0; }
     #bookUIMode sl-radio-button::part(button) { width: 100%; }
-    .mode-hint { margin-top: 6px; }
 
-    /* Numeración de pasos: sólo cuenta los visibles (en «Rápido» no hay saltos 1, 2, 5, 6) */
+    /* Numeración de pasos: sólo cuenta los visibles (en «Lo esencial» no hay saltos 1, 2, 5, 6) */
     #bookControlGroup { counter-reset: paso; }
     .book-step-details { counter-increment: paso; }
     .step-num::before { content: counter(paso) " · "; }
+
+    /* La vista previa enseña el diseño suelto o, en la pestaña del libro, sus páginas */
+    .view-design { display: flex; }
+    sl-tooltip.view-design { display: contents; }
+    .view-book { display: none; align-items: center; gap: 6px; }
+    body.in-book .view-design { display: none !important; }
+    body.in-book .view-book { display: flex; }
+    .meta-footer .book-pos { display: block; text-align: center; min-width: 128px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    /* Ancho fijo: si dependiera del texto, las flechas se moverían bajo el cursor al pasar páginas */
+    .meta-footer #bookPageInfo { display: block; width: 270px; white-space: normal; text-align: center; line-height: 1.3; }
+    @media (max-width: 900px) { .meta-footer #bookPageInfo { display: none; } }
+    .book-pos small { display: block; font-size: 0.7rem; }
+    #stage-container.zoomed { overflow: hidden; }
+    #stage-container.zoomed #stage { cursor: grab; touch-action: none; user-select: none; }
+    #stage-container.panning #stage { cursor: grabbing; transition: none; }
+
+    /* Papel: una línea, porque lo comparten las tres pestañas */
+    #preset::part(form-control) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+    #preset::part(form-control-label) { margin: 0; }
+
+    .next-step { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--m3-outline); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    #libraryContainer > div { gap: 10px; }
+    #libraryContainer sl-button { flex: none; }
+    #medallionList { scroll-margin-top: 90px; gap: 10px 6px; flex-wrap: wrap; max-height: 300px; overflow-y: auto; padding: 8px 0 4px; }
+    @media (max-width: 900px) { #medallionList { scroll-margin-top: calc(42vh + 90px); } }
+    .with-figures { display: none; }
+    .has-figures div.with-figures { display: flex; }
+    .has-figures .with-figures:not(div) { display: block; }
+    #figuresToBook::part(base), #goToBook::part(base) { width: 100%; }
+    .review-card .thumb { border: 0; padding: 0; background: #fff; cursor: pointer; border-radius: 6px; }
+    .review-card .thumb:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
 
     /* Cabecera */
     .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -482,15 +572,15 @@
     .seed-row > div { padding-top: 26px; }
 
     /* Camino rápido en «Diseñar» */
-    .quick-start { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--app-accent-soft); border: 1px solid var(--app-accent-line); }
-    .quick-start-title { font-size: 0.8rem; font-weight: 600; color: var(--app-accent-ink); display: flex; align-items: center; gap: 6px; }
-    .quick-start-title sl-icon { color: var(--app-accent); }
+    .quick-start { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quick-start sl-button { width: 100%; }
+    .quick-start sl-button::part(label) { padding-inline: 8px; }
+    .quick-start .hint { grid-column: 1 / -1; }
     /* Botón de acento: coral profundo para que el texto blanco pase AA */
     .btn-accent::part(base) { background: var(--app-accent-strong); border-color: var(--app-accent-strong); color: #fff; }
     .btn-accent::part(base):hover { background: #A94032; border-color: #A94032; }
     .btn-accent-outline::part(base) { background: #fff; border-color: var(--app-accent-line); color: var(--app-accent-ink); }
     .btn-accent-outline::part(base):hover { background: var(--app-accent-soft); border-color: var(--app-accent); color: var(--app-accent-ink); }
-    .quick-start .hint sl-icon { vertical-align: -2px; }
     details.shortcuts summary { cursor: pointer; font-size: 0.78rem; color: var(--m3-on-surface-variant); }
     details.shortcuts .hint { margin-top: 4px; }
     @media (pointer: coarse) { details.shortcuts { display: none; } }
@@ -517,6 +607,10 @@
       padding: 6px 10px 12px;
       border-top: 1px solid var(--m3-outline);
     }
+    /* Aire entre preguntas y casillas del mismo tamaño que el resto del texto */
+    .book-step-details > *:not([slot]) + *:not([slot]) { margin-top: 10px; }
+    .book-step-details sl-checkbox { display: block; }
+    #sidebar sl-checkbox::part(label) { font-size: 0.85rem; line-height: 1.35; }
     .step-summary {
       display: flex;
       justify-content: space-between;
@@ -532,8 +626,11 @@
       align-items: center;
       gap: 6px;
       color: var(--m3-on-surface);
+      flex: none;
     }
+    .step-num { white-space: pre; margin-right: -6px; }
     .step-badge {
+      min-width: 0;
       font-size: 0.67rem;
       font-weight: 600;
       padding: 2px 7px;
@@ -577,6 +674,11 @@
     }
     .recipe-pill:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
     @media (pointer: coarse) { .recipe-pill { min-height: 32px; padding: 4px 10px; } }
+    .recipe-pill[aria-current] { background: var(--m3-primary); color: #fff; border-color: var(--m3-primary); }
+    .favorite-card { border: 1px solid var(--m3-outline); padding: 8px; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+    .favorite-thumb { border: 0; padding: 0; background: #fff; cursor: pointer; border-radius: 6px; overflow: hidden; min-height: 60px; }
+    .favorite-thumb img, .favorite-thumb svg { display: block; width: 100%; height: auto; }
+    .favorite-thumb:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
     .recipe-pill.star {
       background: var(--app-accent-soft);
       color: var(--app-accent-ink);
@@ -602,7 +704,7 @@
   <header>
     <div class="brand">
       <h1>Mandala Studio</h1>
-      <div style="display:flex; gap:2px; margin-left: 6px;">
+      <div class="view-design" style="gap:2px; margin-left: 6px;">
         <sl-tooltip content="Deshacer diseño (Ctrl+Z)">
           <sl-icon-button id="undo" name="arrow-counterclockwise" label="Deshacer"></sl-icon-button>
         </sl-tooltip>
@@ -615,18 +717,18 @@
       <sl-tooltip content="Abre los diseños que guardaste y los últimos que viste">
         <sl-button id="openGallery" variant="text" size="medium">
           <sl-icon slot="prefix" name="collection"></sl-icon>
-          Mis favoritos
+          <span class="wide-only">Mis</span> favoritos
         </sl-button>
       </sl-tooltip>
-      <sl-tooltip content="Guarda este diseño en «Mis favoritos» (tecla S)">
+      <sl-tooltip class="view-design" content="Guarda este diseño en «Mis favoritos» (tecla S)">
         <sl-button id="saveFav" variant="default" size="medium" pill>
           <sl-icon slot="prefix" name="heart"></sl-icon>
           Guardar
         </sl-button>
       </sl-tooltip>
-      <sl-dropdown placement="bottom-end">
+      <sl-dropdown class="view-design" placement="bottom-end">
         <sl-button slot="trigger" variant="primary" pill caret>
-          Descargar página
+          Descargar<span class="wide-only"> página</span>
         </sl-button>
         <sl-menu id="downloadMenu">
           <sl-menu-item id="download">SVG (vectorial, editable)</sl-menu-item>
@@ -642,8 +744,8 @@
   <main>
     <div id="sidebar" role="region" aria-label="Controles">
       <!-- Formato: lo usan la vista previa, la descarga y el libro -->
-      <div class="control-group">
-        <sl-select id="preset" label="Formato de papel" size="small" value="A4" help-text="Se usa en la vista previa, en las descargas y en el libro.">
+      <div class="paper-row">
+        <sl-select id="preset" label="Papel" size="small" value="A4" title="Se usa en la vista previa, en las descargas y en el libro">
           <sl-option value="A4">A4</sl-option>
           <sl-option value="LETTER">Carta</sl-option>
           <sl-option value="KDP_8_5x8_5">KDP 8.5×8.5 in (cuadrado)</sl-option>
@@ -661,36 +763,21 @@
         <!-- ===== Diseñar ===== -->
         <sl-tab-panel name="disenar">
           <div class="control-group">
-            <div class="seed-row">
-              <sl-input id="seed" type="number" label="Número de diseño" size="small" style="flex:1; min-width:0;" value="1" help-text="El mismo número repite el mismo dibujo."></sl-input>
-              <div style="display:flex; gap:2px;">
-                <sl-tooltip content="Número anterior (←)">
-                  <sl-icon-button id="prevSeed" name="chevron-left" label="Número de diseño anterior"></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="Número siguiente (→)">
-                  <sl-icon-button id="nextSeed" name="chevron-right" label="Número de diseño siguiente"></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="Otro diseño con los mismos ajustes (R o Espacio)">
-                  <sl-icon-button id="regen" name="dice-5" label="Otro diseño con los mismos ajustes" style="font-size: 1.5rem; color: var(--m3-primary);"></sl-icon-button>
-                </sl-tooltip>
-              </div>
-            </div>
-            <div class="quick-start">
-              <div class="quick-start-title"><sl-icon name="lightning-charge"></sl-icon> Rápido: prueba al azar hasta que te guste</div>
-              <sl-button id="magicShuffle" class="btn-accent-outline" size="medium" pill style="width: 100%;">
-                <sl-icon slot="prefix" name="shuffle"></sl-icon>
-                Sorpréndeme: cambiar todo al azar
-              </sl-button>
-              <p class="hint">El dado <sl-icon name="dice-5" aria-hidden="true"></sl-icon> cambia sólo el dibujo y conserva tus ajustes. «Sorpréndeme» cambia también estilo, pétalos, composición y marco. Si te equivocas, <b>Deshacer</b> (arriba) vuelve al anterior.</p>
-            </div>
-            <details class="shortcuts">
-              <summary>Atajos de teclado</summary>
-              <p class="hint"><b>R</b> o espacio: otro diseño · <b>←</b> <b>→</b>: número anterior/siguiente · <b>S</b>: guardar en favoritos · <b>Ctrl+Z</b> / <b>Ctrl+Y</b>: deshacer/rehacer. Funcionan con el foco fuera de los campos.</p>
-            </details>
 
-            <div class="section-title" style="margin:8px 0 0;"><sl-icon name="sliders"></sl-icon> Experimentar: lo esencial</div>
-            <p class="hint" style="margin-top:-8px;">Cada cambio se ve al instante en la vista previa. Los ajustes finos están más abajo, plegados.</p>
-            <sl-select id="coloringPreset" label="Nivel de dificultad" size="small" value="adulto" help-text="Atajo: ajusta grosor de línea y detalle de una vez. Después puedes retocarlos en «Trazo y detalle».">
+            <div class="quick-start">
+              <sl-button id="magicShuffle" class="btn-accent" size="medium" pill>
+                <sl-icon slot="prefix" name="shuffle"></sl-icon>
+                Sorpréndeme
+              </sl-button>
+              <sl-tooltip content="Conserva tus ajustes y cambia sólo el dibujo (R o Espacio)">
+                <sl-button id="regen" class="btn-accent-outline" size="medium" pill>
+                  <sl-icon slot="prefix" name="dice-5"></sl-icon>
+                  Otro dibujo
+                </sl-button>
+              </sl-tooltip>
+              <p class="hint">«Sorpréndeme» cambia también el estilo, la composición y el marco. La dificultad la eliges tú.</p>
+            </div>
+            <sl-select id="coloringPreset" label="Nivel de dificultad" size="small" value="adulto">
               <sl-option value="ninos">Niños (5-8 años) - Muy simple</sl-option>
               <sl-option value="ninos_grande">Niños grandes (9-12) - Simple</sl-option>
               <sl-option value="letra_grande">Adulto - Trazo grueso (fácil de colorear)</sl-option>
@@ -698,15 +785,6 @@
               <sl-option value="adulto">Adulto - Balanceado</sl-option>
               <sl-option value="experto">Experto - Detallado</sl-option>
               <sl-option value="zen">Zen - Minimalista</sl-option>
-            </sl-select>
-            <sl-select id="structurePreset" label="Plantilla" size="small" value="custom" help-text="Atajo: ajusta estilo, pétalos y complejidad de una vez. Vuelve a «Personalizada» en cuanto tocas uno.">
-              <sl-option value="custom">Personalizada</sl-option>
-              <sl-option value="simple">Simple</sl-option>
-              <sl-option value="balanced">Equilibrada</sl-option>
-              <sl-option value="detailed">Detallada</sl-option>
-              <sl-option value="botanical">Botánica</sl-option>
-              <sl-option value="geometric">Geométrica</sl-option>
-              <sl-option value="islamico">Islámica</sl-option>
             </sl-select>
             <sl-select id="styleMode" label="Estilo" size="small">
               <sl-option value="sashiko">Sashiko</sl-option>
@@ -736,24 +814,51 @@
               <sl-option value="esquinas">Sólo esquinas</sl-option>
               <sl-option value="recinto">Recinto cuadrado con puertas (yantra)</sl-option>
             </sl-select>
-            <sl-range id="petals" label="Pétalos" min="6" max="96" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
+            <sl-range id="petals" label="Pétalos" min="6" max="96" step="2" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
             <sl-range id="complexity" label="Complejidad" min="20" max="320" value="130" help-text="Más alto = más anillos y piezas pequeñas."></sl-range>
             <sl-checkbox id="outlineMode">
               <span style="font-weight: 600; color: var(--m3-primary);">Sólo contornos</span>
               <span class="hint" style="display:block;">Sin texturas internas: formas grandes, fáciles de colorear.</span>
             </sl-checkbox>
+            <div class="seed-row">
+              <sl-input id="seed" type="number" label="Número de diseño" size="small" style="flex:1; min-width:0;" value="1" help-text="El mismo número repite el mismo dibujo."></sl-input>
+              <div style="display:flex; gap:2px;">
+                <sl-tooltip content="Número anterior (←)">
+                  <sl-icon-button id="prevSeed" name="chevron-left" label="Número de diseño anterior"></sl-icon-button>
+                </sl-tooltip>
+                <sl-tooltip content="Número siguiente (→)">
+                  <sl-icon-button id="nextSeed" name="chevron-right" label="Número de diseño siguiente"></sl-icon-button>
+                </sl-tooltip>
+              </div>
+            </div>
+            <div class="next-step">
+              <sl-button id="goToBook" variant="primary" size="medium" pill>
+                <sl-icon slot="prefix" name="book"></sl-icon>
+                Hacer un libro con estos ajustes
+              </sl-button>
+              <p class="hint">Usa tu papel, dificultad y trazo, y varía los dibujos de página en página.</p>
+            </div>
           </div>
 
           <div class="details-group">
             <sl-details>
               <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="palette"></sl-icon> Trazo y detalle</span>
               <div class="control-group" style="padding: 12px 0;">
+            <sl-select id="structurePreset" label="Plantilla" size="small" value="custom" help-text="Atajo: ajusta estilo, pétalos y complejidad de una vez. Vuelve a «Personalizada» en cuanto tocas uno.">
+              <sl-option value="custom">Personalizada</sl-option>
+              <sl-option value="simple">Simple</sl-option>
+              <sl-option value="balanced">Equilibrada</sl-option>
+              <sl-option value="detailed">Detallada</sl-option>
+              <sl-option value="botanical">Botánica</sl-option>
+              <sl-option value="geometric">Geométrica</sl-option>
+              <sl-option value="islamico">Islámica</sl-option>
+            </sl-select>
                 <sl-range id="strokeWidth" label="Grosor de línea (mm)" min="0.1" max="2.0" step="0.05" value="0.55" help-text="Mínimo recomendado para imprimir: 0.3 mm."></sl-range>
                 <sl-range id="spacing" label="Espacio entre elementos" min="0" max="1" step="0.05" value="0.3" help-text="Más alto = más aire para colorear."></sl-range>
                 <sl-range id="densityFactor" label="Densidad de patrones" min="0.2" max="1.5" step="0.05" value="0.7" help-text="Más bajo = patrones más simples."></sl-range>
                 <sl-range id="minCellArea" label="Área mínima de celda (mm²)" min="1" max="8" step="0.5" value="3.0" help-text="Más alto = sin huecos diminutos."></sl-range>
                 <sl-range id="detailSimplification" label="Simplificación de detalles" min="0" max="1" step="0.05" value="0.5" help-text="Más alto = formas más limpias."></sl-range>
-                <sl-checkbox id="textures" checked>Texturas avanzadas</sl-checkbox>
+                <sl-checkbox id="textures" checked help-text="Se notan con la simplificación baja (nivel experto).">Texturas avanzadas</sl-checkbox>
                 <sl-checkbox id="frames" checked>Marcos interiores</sl-checkbox>
                 <sl-checkbox id="pageBorder" checked>Borde de página</sl-checkbox>
               </div>
@@ -764,8 +869,8 @@
               <div class="control-group" style="padding: 12px 0;">
                 <sl-select id="generatorType" label="Tipo de motor" size="small" value="classic" help-text="El clásico es el único con composiciones, marcos e imágenes.">
                   <sl-option value="classic">Clásico (calidad libro comercial) ★</sl-option>
-                  <sl-option value="layers">Modular (8 capas)</sl-option>
-                  <sl-option value="radial">Radial (editorial)</sl-option>
+                  <sl-option value="layers">Capas (8 anillos ajustables)</sl-option>
+                  <sl-option value="radial">Radial (flor de pétalos)</sl-option>
                 </sl-select>
                 <sl-select id="layoutMode" label="Modo lienzo" size="small" value="single">
                   <sl-option value="single">Individual</sl-option>
@@ -777,8 +882,8 @@
                   <sl-option value="medium">Media</sl-option>
                   <sl-option value="high">Alta (igual al PDF)</sl-option>
                 </sl-select>
-                <sl-range id="organic" label="Nivel orgánico" min="0" max="1" step="0.05" value="0.25"></sl-range>
-                <sl-checkbox id="kaleidoscope" checked>Simetría (caleidoscopio)</sl-checkbox>
+                <sl-range id="organic" label="Forma del pétalo" min="0" max="1" step="0.05" value="0.25" help-text="Bajo = en punta. Alto = redondeado."></sl-range>
+                <sl-checkbox id="kaleidoscope" checked help-text="Sin ella, los pétalos giran en remolino.">Simetría de espejo</sl-checkbox>
                 <sl-checkbox id="showGuides">Mostrar guías estructurales</sl-checkbox>
                 <sl-checkbox id="spiroEnabled" style="display: none;">Espirógrafo</sl-checkbox>
               </div>
@@ -787,6 +892,7 @@
         <sl-details id="layersAccordionItem">
           <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="layers"></sl-icon> Capas (8)</span>
           <div class="control-group" style="padding: 12px 0;">
+            <p class="hint">La intensidad es el grosor de cada anillo; a cero, desaparece. Si no caben todos, se omite el de menor intensidad.</p>
             <sl-select id="layerPreset" label="Perfil de capas" size="small" value="custom">
               <sl-option value="custom">Personalizado</sl-option>
               <sl-option value="equilibrado">Equilibrado</sl-option>
@@ -808,6 +914,7 @@
         <sl-details id="imageAccordionItem">
           <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="image"></sl-icon> Foto dentro del mandala</span>
           <div class="control-group" style="padding: 12px 0;">
+            <p class="hint">Repite los bordes de la foto como un caleidoscopio: la figura deja de reconocerse. Para que se reconozca, súbela en la pestaña «Imágenes».</p>
             <input type="file" id="imageUpload" accept="image/*" style="display: none;">
             <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
               <sl-button id="uploadBtn" variant="primary" size="small" pill style="flex: 1;">
@@ -831,8 +938,8 @@
             <sl-details>
               <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="file-earmark-pdf"></sl-icon> Exportar esta página</span>
               <div class="control-group" style="padding: 12px 0;">
-                <sl-select id="pageLayout" label="Distribución del PDF" value="classic" size="small">
-                  <sl-option value="classic">Clásico (1 solo)</sl-option>
+                <sl-select id="pageLayout" label="Distribución del PDF" value="classic" size="small" help-text="«Página completa» es igual que la vista previa. Las demás repiten el diseño, adaptado a cuadrados más pequeños.">
+                  <sl-option value="classic">Página completa</sl-option>
                   <sl-option value="duo">Dúo (2 mandalas)</sl-option>
                   <sl-option value="mirror">Espejo (2 simétricos)</sl-option>
                   <sl-option value="trio">Trío (3 mandalas)</sl-option>
@@ -849,6 +956,10 @@
                 </sl-button>
               </div>
             </sl-details>
+            <details class="shortcuts">
+              <summary>Atajos de teclado</summary>
+              <p class="hint"><b>R</b> o espacio: otro diseño · <b>←</b> <b>→</b>: número anterior/siguiente · <b>S</b>: guardar en favoritos · <b>Ctrl+Z</b> / <b>Ctrl+Y</b>: deshacer/rehacer. Funcionan con el foco fuera de los campos.</p>
+            </details>
           </div>
         </sl-tab-panel>
 
@@ -876,28 +987,11 @@
 
             <!-- Selector de Modo: Rápido vs Estudio -->
             <div class="book-mode-bar">
-              <sl-radio-group id="bookUIMode" value="quick" size="small" label="¿Cómo quieres trabajar?">
-                <sl-radio-button value="quick"><sl-icon slot="prefix" name="lightning-charge-fill"></sl-icon>Rápido</sl-radio-button>
-                <sl-radio-button value="advanced"><sl-icon slot="prefix" name="sliders"></sl-icon>Todas las opciones</sl-radio-button>
+              <sl-radio-group id="bookUIMode" value="quick" size="small" label="Opciones del libro">
+                <sl-radio-button value="quick"><sl-icon slot="prefix" name="lightning-charge-fill"></sl-icon>Lo esencial</sl-radio-button>
+                <sl-radio-button value="advanced"><sl-icon slot="prefix" name="sliders"></sl-icon>Todas</sl-radio-button>
               </sl-radio-group>
-              <p class="hint mode-hint quick-only">Pocas preguntas y valores recomendados para KDP. Rellena lo que quieras y pulsa <b>Crear libro (PDF)</b>.</p>
-              <p class="hint mode-hint advanced-only">Todos los pasos a la vista: ilustraciones, páginas extra, papel, reverso y control de calidad. Nada se pierde al volver a «Rápido».</p>
             </div>
-
-            <!-- Ficha Visual del Libro (Live Recipe) -->
-            <div id="bookLiveRecipe" class="recipe-card" style="margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <span style="font-size:0.74rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--m3-primary); display:flex; align-items:center; gap:5px;">
-                  <sl-icon name="journal-bookmark-fill"></sl-icon> Tu libro ahora
-                </span>
-                <span id="recipeTotalPages" style="font-size:0.72rem; font-weight:700; background:var(--sl-color-primary-100); color:var(--sl-color-primary-800); padding:2px 8px; border-radius:12px; white-space:nowrap;">50 págs</span>
-              </div>
-              <div id="recipeBadges" class="recipe-badges" style="display:flex; flex-wrap:wrap; gap:5px;" role="group" aria-label="Resumen del libro: pulsa una etiqueta para cambiarla">
-                <!-- Badges generados dinámicamente -->
-              </div>
-              <p class="hint" style="margin-top:6px;">Pulsa una etiqueta para ir al paso donde se cambia.</p>
-            </div>
-
 
             <!-- 1 · Público y tema -->
             <sl-details id="stepDetails1" class="book-step-details" open>
@@ -979,6 +1073,11 @@
               </div>
               <sl-checkbox id="bookVary" class="advanced-only" checked>Variar estilo, pétalos, composición y marco entre páginas</sl-checkbox>
               <sl-checkbox id="bookChapters" class="advanced-only" checked>Agrupar en capítulos, cada uno con su portadilla</sl-checkbox>
+              <div class="row-actions">
+                <sl-button id="bookAdd" size="small"><sl-icon slot="prefix" name="plus-lg"></sl-icon>Añadir páginas</sl-button>
+                <sl-button id="bookShuffle" size="small"><sl-icon slot="prefix" name="shuffle"></sl-icon>Barajar los dibujos</sl-button>
+                <sl-button id="bookShuffleBack" size="small" variant="text" style="display:none;">Volver a los anteriores</sl-button>
+              </div>
             </sl-details>
 
             <!-- 3 · Ilustraciones (opcional) -->
@@ -1008,7 +1107,7 @@
                   <sl-option value="0.33">1 de cada 3</sl-option>
                 </sl-select>
                 <sl-checkbox id="bookMixUses" size="small" checked>Alternar la presentación de las ilustraciones (figura rellena, corona de copias, medallón)</sl-checkbox>
-                <sl-checkbox id="bookFigureThin" size="small" help-text="Los trazos de más de ~4 mm pasan a ser dos líneas con hueco para colorear. Revisa el resultado en «Revisar páginas».">Vaciar los trazos muy gruesos de las ilustraciones</sl-checkbox>
+                <sl-checkbox id="bookFigureThin" size="small" help-text="Los trazos de más de ~4 mm pasan a ser dos líneas con hueco para colorear. Revisa el resultado en «Editar páginas».">Vaciar los trazos muy gruesos de las ilustraciones</sl-checkbox>
               </div>
               <p id="bookImagesInfo" class="hint"></p>
             </sl-details>
@@ -1085,6 +1184,20 @@
               <sl-checkbox id="bookPageNumbers" class="advanced-only">Numerar páginas</sl-checkbox>
             </sl-details>
 
+            <!-- Ficha Visual del Libro (Live Recipe) -->
+            <div id="bookLiveRecipe" class="recipe-card" style="margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.74rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--m3-primary); display:flex; align-items:center; gap:5px;">
+                  <sl-icon name="journal-bookmark-fill"></sl-icon> Tu libro ahora
+                </span>
+                <span id="recipeTotalPages" style="font-size:0.72rem; font-weight:700; background:var(--sl-color-primary-100); color:var(--sl-color-primary-800); padding:2px 8px; border-radius:12px; white-space:nowrap;">50 págs</span>
+              </div>
+              <div id="recipeBadges" class="recipe-badges" style="display:flex; flex-wrap:wrap; gap:5px;" role="group" aria-label="Resumen del libro: pulsa una etiqueta para cambiarla">
+                <!-- Badges generados dinámicamente -->
+              </div>
+              <p class="hint" style="margin-top:6px;">Pulsa una etiqueta para verla en la vista previa y cambiarla.</p>
+            </div>
+
             <!-- 6 · Revisar y crear -->
             <sl-details id="stepDetails6" class="book-step-details" open>
               <div slot="summary" class="step-summary">
@@ -1112,14 +1225,13 @@
 
             <!-- Barra fija de acciones KDP -->
             <div id="bookActionBar">
+              <sl-button id="bookRecover" size="small" style="display:none; width:100%; margin-bottom:6px;"><sl-icon slot="prefix" name="arrow-counterclockwise"></sl-icon>Recuperar mi edición anterior</sl-button>
               <div id="bookStickyInfo" class="hint" aria-live="polite"></div>
               <div class="actions">
                 <sl-button id="reviewBook" variant="primary" outline size="medium" pill>
-                  <sl-icon slot="prefix" name="grid-3x3-gap"></sl-icon>
-                  Revisar páginas
+                  Editar páginas
                 </sl-button>
                 <sl-button id="downloadBook" class="btn-accent" size="medium" pill>
-                  <sl-icon slot="prefix" name="journal-bookmark"></sl-icon>
                   Crear libro (PDF)
                 </sl-button>
               </div>
@@ -1129,112 +1241,112 @@
 
         <!-- ===== Mis imágenes ===== -->
         <sl-tab-panel name="imagenes">
-          <p id="imagesNeedClassic" class="hint" style="display:none;">Las imágenes sólo funcionan con el motor <b>Clásico</b> (Diseñar → Motor y vista previa).</p>
+          <div id="imagesNeedClassic" style="display:none;">
+            <p class="hint" style="margin-bottom:8px;">Las imágenes sólo funcionan con el motor <b>Clásico</b>, y ahora usas otro.</p>
+            <sl-button id="btnUseClassic" size="small" variant="primary">Cambiar al motor Clásico</sl-button>
+          </div>
           <div id="centerArtAccordionItem" class="control-group">
-            <p style="font-size: 0.72rem; color: var(--m3-on-surface-variant); margin: 0;">
-              Sube caricaturas, grabados o pinturas: se convierten en contorno y su interior se rellena con mandalas.
-              Para lotes grandes, recortes y ajustes por imagen usa <a href="preprocesar.html" target="_blank">preprocesar.html</a>
-              e importa aquí el paquete.
-            </p>
+            <p class="hint">Añade figuras de la biblioteca o sube las tuyas: se convierten en contorno y se rellenan de mandalas.</p>
+            <input type="file" id="medallionUpload" accept="image/*" multiple style="display: none;">
+            <input type="file" id="figurePackUpload" accept=".json,application/json" style="display: none;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <sl-button id="medallionUploadBtn" variant="primary" size="small" pill style="flex:1;">
+                <sl-icon slot="prefix" name="upload"></sl-icon> Subir mis imágenes
+              </sl-button>
+              <sl-button id="figurePackBtn" variant="default" size="small" pill style="flex:1;">
+                <sl-icon slot="prefix" name="box-arrow-in-down"></sl-icon> Abrir paquete
+              </sl-button>
+            </div>
+            <p class="hint with-figures">Elige bajo cada imagen cómo usarla y toca su miniatura para verla. Entran al libro las que tienen uso y están listas.</p>
+            <div id="medallionList" class="with-figures"></div>
+            <div class="with-figures" style="gap:6px; flex-wrap:wrap; margin:6px 0;">
+              <sl-button id="btnSetAllFigura" size="small" variant="text" style="font-size:0.72rem; font-weight:600;">Todas como figura rellena</sl-button>
+              <sl-button id="btnSetAllAnillos" size="small" variant="text" style="font-size:0.72rem;">Todas como anillos</sl-button>
+              <sl-button id="btnSetAllExtra" size="small" variant="text" style="font-size:0.72rem;">Todas como decorado de fondo</sl-button>
+              <sl-button id="btnClearFigures" size="small" variant="text" style="font-size:0.72rem; color:var(--sl-color-danger-600);">Vaciar lista</sl-button>
+            </div>
+            <sl-button id="figuresToBook" class="with-figures" variant="primary" size="medium" pill>
+              <sl-icon slot="prefix" name="book"></sl-icon>
+              Ver el libro con mis imágenes
+            </sl-button>
+            <div id="figureChecks" style="font-size:0.78rem;"></div>
             <!-- Biblioteca de paquetes prediseñados -->
-            <sl-details summary="Biblioteca incluida: añadir a mi lista" open style="font-size:0.8rem; margin-bottom:8px;">
+            <sl-details id="librarySection" summary="Biblioteca incluida" open style="font-size:0.8rem; margin-bottom:8px;">
               <div id="libraryContainer" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🦊 Animales del Bosque y Safari <small style="color:var(--m3-on-surface-variant);">(40 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Ideales para mandalas con figura rellena o medallón</div>
                   </div>
-                  <sl-button size="small" variant="primary" class="btn-load-pkg" data-id="animales" data-use="figura">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="animales" data-use="figura">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🌊 Criaturas y Arrecifes del Océano <small style="color:var(--m3-on-surface-variant);">(64 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">48 animales marinos + 16 corales y fondos de arrecife</div>
                   </div>
-                  <sl-button size="small" variant="primary" class="btn-load-pkg" data-id="marinas" data-use="figura">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="marinas" data-use="figura">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🚀 Exploración Espacial y Cosmos <small style="color:var(--m3-on-surface-variant);">(48 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">32 planetas, naves y astronautas + 16 fenómenos cósmicos</div>
                   </div>
-                  <sl-button size="small" variant="primary" class="btn-load-pkg" data-id="espacio" data-use="figura">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="espacio" data-use="figura">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🔮 Místico, Tarot y Alquimia <small style="color:var(--m3-on-surface-variant);">(48 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Árbol de la vida, tarot, unicornio, alquimia, runas y lunas</div>
                   </div>
-                  <sl-button size="small" variant="primary" class="btn-load-pkg" data-id="misticas" data-use="figura">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="misticas" data-use="figura">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🐉 Criaturas y Leyendas Mitológicas <small style="color:var(--m3-on-surface-variant);">(64 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Grifos, hidras, minotauro, fénix, pegaso, medusa, esfinge y críptidos</div>
                   </div>
-                  <sl-button size="small" variant="primary" class="btn-load-pkg" data-id="mitologia" data-use="figura">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="mitologia" data-use="figura">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🦕 Dinosaurios y Prehistoria <small style="color:var(--m3-on-surface-variant);">(32 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Para coronas de anillos y medallón</div>
                   </div>
-                  <sl-button size="small" variant="neutral" class="btn-load-pkg" data-id="dinosaurios" data-use="anillos">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="dinosaurios" data-use="anillos">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">✨ Animales con texturas y místicos <small style="color:var(--m3-on-surface-variant);">(41 figuras)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Animales detallados para colorear</div>
                   </div>
-                  <sl-button size="small" variant="neutral" class="btn-load-pkg" data-id="zentangle" data-use="anillos">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="zentangle" data-use="anillos">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🌿 Adornos de Naturaleza <small style="color:var(--m3-on-surface-variant);">(104 adornos)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Hojas y flores para decorar fondos</div>
                   </div>
-                  <sl-button size="small" variant="neutral" class="btn-load-pkg" data-id="naturaleza" data-use="extra">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="naturaleza" data-use="extra">Añadir</sl-button>
                 </div>
                 <div style="border:1px solid var(--m3-outline); border-radius:8px; padding:8px; background:var(--m3-surface); display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="font-weight:600;">🎈 Adornos Infantiles <small style="color:var(--m3-on-surface-variant);">(78 adornos)</small></div>
                     <div style="font-size:0.72rem; color:var(--m3-on-surface-variant);">Motivos alegres para libros de niños</div>
                   </div>
-                  <sl-button size="small" variant="neutral" class="btn-load-pkg" data-id="infantiles" data-use="extra">Cargar</sl-button>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="infantiles" data-use="extra">Añadir</sl-button>
                 </div>
               </div>
             </sl-details>
-            <input type="file" id="medallionUpload" accept="image/*" multiple style="display: none;">
-            <input type="file" id="figurePackUpload" accept=".json,application/json" style="display: none;">
-            <div style="display:flex; gap:8px;">
-              <sl-button id="medallionUploadBtn" variant="primary" size="small" pill style="flex:1;">
-                <sl-icon slot="prefix" name="upload"></sl-icon> Subir mis imágenes
-              </sl-button>
-              <sl-button id="figurePackBtn" variant="default" size="small" pill style="flex:1;">
-                <sl-icon slot="prefix" name="box-arrow-in-down"></sl-icon> Abrir paquete .json
-              </sl-button>
-            </div>
-            <div id="medallionList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0;">
-              <sl-button id="btnSetAllFigura" size="small" variant="text" style="font-size:0.72rem; font-weight:600;">Todas como figura rellena</sl-button>
-              <sl-button id="btnSetAllAnillos" size="small" variant="text" style="font-size:0.72rem;">Todas como anillos</sl-button>
-              <sl-button id="btnSetAllExtra" size="small" variant="text" style="font-size:0.72rem;">Todas como decorado de fondo</sl-button>
-              <sl-button id="btnClearFigures" size="small" variant="text" style="font-size:0.72rem; color:var(--sl-color-danger-600);">Vaciar lista</sl-button>
-            </div>
-            <div id="figureChecks" style="font-size:0.78rem;"></div>
             <details style="font-size:0.8rem;">
               <summary style="cursor:pointer;"><b>Requisitos y herramientas alternativas</b></summary>
               <div id="figureRequirements"></div>
             </details>
-            <sl-button id="figurePackExport" variant="text" size="small">Guardar mis imágenes procesadas (paquete .json)</sl-button>
-            <p style="font-size: 0.72rem; color: var(--m3-on-surface-variant); margin: 0;">
-              Nada se aplica solo: bajo cada imagen elige su uso (figura rellena, anillos o medallón).
-              Clic en la miniatura para verla en la vista previa. Sólo las imágenes con uso elegido entran al libro.
-            </p>
-            <sl-checkbox id="figureFillInside" checked>Rellenar el interior con mandalas</sl-checkbox>
-            <sl-checkbox id="figureFillOutside" checked>Decorar el fondo alrededor</sl-checkbox>
-            <sl-range id="figureDensity" label="Densidad del relleno (menos = más fácil de colorear)" min="0" max="1" step="0.05" value="0.3"></sl-range>
-            <sl-range id="centerArtScale" label="Tamaño del medallón" min="0.3" max="0.55" step="0.01" value="0.42"></sl-range>
+            <sl-button id="figurePackExport" class="with-figures" variant="text" size="small">Guardar mis imágenes procesadas (paquete .json)</sl-button>
+            <sl-checkbox id="figureFillInside" class="with-figures" checked>Rellenar el interior con mandalas</sl-checkbox>
+            <sl-checkbox id="figureFillOutside" class="with-figures" checked>Decorar el fondo alrededor</sl-checkbox>
+            <sl-range id="figureDensity" class="with-figures" label="Densidad del relleno (menos = más fácil de colorear)" min="0" max="1" step="0.05" value="0.3"></sl-range>
+            <sl-range id="centerArtScale" class="with-figures" label="Tamaño del medallón" min="0.3" max="0.55" step="0.01" value="0.42"></sl-range>
             <sl-details summary="Ajustes de conversión de mis imágenes (avanzado)">
             <div class="control-group">
             <p class="hint">Sólo afectan a las imágenes que subes tú. Cambia uno y vuelve a subir la imagen si el contorno no te convence.</p>
@@ -1253,8 +1365,8 @@
             </div>
             </sl-details>
             <p style="font-size: 0.72rem; color: var(--m3-on-surface-variant); margin: 0;">
-              ¿Fotos antiguas con fondo oscuro o marcos? En <a href="preprocesar.html" target="_blank">preprocesar.html</a>
-              haz clic sobre el fondo para borrarlo y recorta textos.
+              ¿Fotos antiguas con fondo oscuro o marcos? En el <a href="preprocesar.html" target="_blank">preparador de imágenes</a>
+              haz clic sobre el fondo para borrarlo, recorta textos y guarda el paquete; luego ábrelo aquí.
             </p>
             <p style="font-size: 0.72rem; color: var(--m3-on-surface-variant); margin: 0;">
               Para vender el libro usa sólo obras de <b>dominio público</b> o tuyas. Personajes actuales
@@ -1282,24 +1394,34 @@
       <div id="stage"></div>
       
       <div class="meta-footer">
-        <span>Diseño nº <b id="seedText">—</b></span>
-        <span class="meta-paths">Trazos: <b id="pathsText">—</b></span>
-        <span>Facilidad para colorear: <span><b id="commercialScore">—</b>/100 <span id="commercialScoreLabel"></span></span></span>
-        <sl-tooltip>
-          <div slot="content">Facilidad para colorear: verde ≥ 80 (buena), naranja 60–79, rojo &lt; 60 (zonas demasiado pequeñas o líneas finas).<br>Trazos: piezas de dibujo del SVG; más trazos = más detalle y archivo más pesado.</div>
-          <sl-icon name="info-circle" label="Qué significan estos números" tabindex="0"></sl-icon>
+        <span class="view-design">Diseño nº <b id="seedText">—</b></span>
+        <span class="view-design">Facilidad para colorear: <span><b id="commercialScore">—</b>/100 <span id="commercialScoreLabel"></span></span></span>
+        <sl-tooltip class="view-design">
+          <div slot="content">Verde ≥ 80: buena. Naranja 60–79: regular. Rojo &lt; 60: zonas demasiado pequeñas o líneas finas.<br>Este dibujo tiene <b id="pathsText" style="color:inherit;">—</b> trazos.</div>
+          <sl-icon name="info-circle" label="Qué significa este número" tabindex="0"></sl-icon>
         </sl-tooltip>
+        <div class="view-book" role="group" aria-label="Páginas del libro">
+          <sl-icon-button id="bookPrev" name="chevron-left" label="Dibujo anterior"></sl-icon-button>
+          <span class="book-pos" aria-live="polite"><b id="bookPos">—</b> <small id="bookPosPdf"></small></span>
+          <sl-icon-button id="bookNext" name="chevron-right" label="Dibujo siguiente"></sl-icon-button>
+          <span id="bookPageInfo" class="wide-only"></span>
+          <sl-button id="bookPick" size="small" pill title="Elegir otro dibujo entre varios"><sl-icon slot="prefix" name="grid-3x3-gap"></sl-icon>Elegir<span class="wide-only"> otro</span></sl-button>
+          <sl-icon-button id="bookSwap" name="dice-5" label="Otro dibujo al azar"></sl-icon-button>
+          <sl-icon-button id="bookDrop" name="trash" label="Quitar del libro esta página"></sl-icon-button>
+          <sl-icon-button id="bookUndo" name="arrow-counterclockwise" label="Deshacer el último cambio del libro" disabled></sl-icon-button>
+        </div>
       </div>
     </div>
   </main>
 
   <!-- Gallery Drawer -->
-  <sl-drawer label="Mis Favoritos" id="galleryDrawer" style="--size: 400px;">
+  <sl-drawer label="Mis favoritos" id="galleryDrawer" style="--size: 400px;">
     <div style="padding: 12px; display: flex; flex-direction: column; gap: 16px;">
       <div id="galleryContainer" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <!-- Favoritos -->
       </div>
       <sl-divider></sl-divider>
+      <div class="hint" style="font-weight:600;">Últimos diseños que viste</div>
       <div id="recentContainer" style="display: flex; flex-wrap: wrap; gap: 8px;">
         <!-- Recientes -->
       </div>
@@ -1307,28 +1429,59 @@
     <sl-button slot="footer" variant="primary" id="closeGallery">Cerrar</sl-button>
   </sl-drawer>
 
-  <!-- Revisión del libro: cambiar las páginas que no sirven antes de crear el PDF -->
-  <sl-dialog id="reviewDialog" label="Revisar páginas del libro" style="--width: min(1100px, 96vw);">
-    <p class="hint" style="margin-bottom:6px;">
-      Revisa cada página: <b>Borrar y crear otro</b> la cambia por un mandala nuevo; <b>Otro encuadre</b> cambia su composición.
-      Etiqueta roja <b>Floja</b> = difícil de colorear (dice por qué); borde ámbar punteado = casi igual a otra.
-    </p>
-    <details class="hint" style="margin-bottom:12px;"><summary style="cursor:pointer;">Cómo se puntúa y qué hace cada botón</summary><p class="hint">
-      Cada página muestra su <b>facilidad para colorear</b> (0–100; las rojas dicen por qué):
-      verde ≥ 80, naranja 60–79, <span style="color:var(--state-bad)">rojo &lt; 60 = floja</span>.
-      Las páginas <span style="color:var(--state-warn)">gemelas</span> (casi iguales a otra del libro) llevan borde naranja punteado.
-      <b>Rehacer flojas y gemelas</b> prueba varios diseños nuevos para cada una y se queda con el mejor que no repita otra página.
-      Con el <b>control de calidad automático</b> activado, esto ocurre solo al abrir la revisión y al crear el PDF.
-      ¿Una página se ve mal? Pulsa <b>Borrar y crear otro</b>: se descarta y aparece al instante un mandala nuevo en su lugar.
-      <b>Otro encuadre</b> cambia la composición de esa página.
-      Los cambios se aplican al crear el libro y se mantienen mientras no cambies el número de diseño.
-    </p></details>
-    <p id="reviewQuality" class="hint" style="margin-bottom:12px;"></p>
+  <!-- Edición final: qué páginas se quitan, cuáles se ponen y en qué orden -->
+  <sl-dialog id="reviewDialog" class="editor" label="Editar las páginas del libro">
+    <div class="ed-bar">
+      <div class="ed-row">
+        <div id="edFilters" class="ed-group" role="group" aria-label="Qué páginas mostrar"></div>
+        <div class="ed-group">
+          <sl-icon-button id="edUndo" name="arrow-counterclockwise" label="Deshacer (Ctrl+Z)" title="Deshacer (Ctrl+Z)" disabled></sl-icon-button>
+          <sl-icon-button id="edRedo" name="arrow-clockwise" label="Rehacer (Ctrl+Y)" title="Rehacer (Ctrl+Y)" disabled></sl-icon-button>
+          <sl-button id="edAdd" size="small" variant="primary"><sl-icon slot="prefix" name="plus-lg"></sl-icon>Añadir páginas</sl-button>
+        </div>
+      </div>
+      <div id="edSelection" class="ed-row ed-selection" style="display:none;">
+        <b id="edSelCount" aria-live="polite"></b>
+        <div class="ed-group">
+          <sl-button id="edDrop" size="small" variant="danger" outline>Quitar</sl-button>
+          <sl-button id="edSwap" size="small">Cambiar al azar</sl-button>
+          <sl-button id="edPin" size="small">Fijar / soltar</sl-button>
+          <label class="ed-move">Llevar a la <input id="edMoveTo" type="number" min="1" value="1"></label>
+          <sl-button id="edMove" size="small">Mover</sl-button>
+          <sl-button id="edClear" size="small" variant="text">Cancelar</sl-button>
+        </div>
+      </div>
+      <p class="hint"><span id="edCount" aria-live="polite"></span> · <span id="reviewQuality"></span></p>
+    </div>
+    <details class="hint" style="margin:0 0 12px;"><summary style="cursor:pointer;">Cómo se edita</summary>
+      <p class="hint" style="margin-top:6px;"><b>Elegir otro</b> propone ocho dibujos y tus favoritos. La papelera quita la página; la recuperas en «Quitadas».
+      Arrastra una tarjeta, o usa las flechas, para cambiarla de sitio. La chincheta la <b>fija</b>: ni «Cambiar al azar» ni el control de calidad la tocan.
+      Marca varias casillas para quitarlas o moverlas a la vez (con Mayús, un tramo entero).
+      El número es la facilidad para colorear: por debajo de 60 la página es <b>floja</b>; borde punteado, se parece mucho a otra.</p>
+    </details>
     <div id="reviewGrid"></div>
-    <sl-button slot="footer" id="reviewReset" variant="text">Deshacer todos los cambios</sl-button>
-    <sl-button slot="footer" id="reviewFixWeak" variant="warning" outline disabled>Rehacer flojas y gemelas</sl-button>
+    <div id="removedGrid" style="display:none;"></div>
+    <sl-button slot="footer" id="reviewReset" variant="text">Volver al automático</sl-button>
+    <sl-button slot="footer" id="reviewFixWeak" disabled>Rehacer flojas y parecidas</sl-button>
+    <sl-button slot="footer" id="reviewClose">Listo</sl-button>
     <sl-button slot="footer" id="reviewCreate" class="btn-accent">Crear libro (PDF)</sl-button>
-    <sl-button slot="footer" id="reviewClose" variant="primary">Listo</sl-button>
+  </sl-dialog>
+
+  <!-- Elegir un reemplazo o añadir páginas -->
+  <sl-dialog id="pickDialog" class="editor" label="Añadir páginas al libro">
+    <p id="pickHelp" class="hint" style="margin-bottom:10px;"></p>
+    <div class="ed-row"><b>Mandalas nuevos</b><sl-button id="pickMore" size="small"><sl-icon slot="prefix" name="dice-5"></sl-icon>Ver otros</sl-button></div>
+    <div id="pickNew" class="pick-grid"></div>
+    <div class="ed-row" style="margin-top:16px;"><b>Tu diseño y tus favoritos</b></div>
+    <div id="pickMine" class="pick-grid"></div>
+    <div slot="footer" id="pickFooter" class="pick-footer">
+      <sl-select id="pickWhere" size="small" value="repartidas" label="Dónde" placement="top">
+        <sl-option value="repartidas">Repartidas por el libro</sl-option>
+        <sl-option value="inicio">Al principio</sl-option>
+        <sl-option value="fin">Al final</sl-option>
+      </sl-select>
+      <sl-button id="pickConfirm" variant="primary" disabled>Añadir</sl-button>
+    </div>
   </sl-dialog>
 
   <!-- Modal de Proyectos de Libro -->

@@ -167,7 +167,7 @@ export function checkFigure(fig, use, meta = {}) {
   // huecos sueltos que parecen defectos de impresión. Esas figuras quedan fuera siempre.
   if (use !== "extra") {
     if (m.solidFrac > 0.02 || m.inkFrac > 0.5) add("error", `Zonas negras macizas (${Math.round(Math.max(m.solidFrac, m.inkFrac > 0.5 ? m.inkFrac : 0) * 100)} % de la figura): en el libro saldrán como manchas.`, "Usa el tipo «Dibujo / grabado», sube «Simplificar» o elige otra imagen.", TOOLS.detail);
-    else if (m.solidFrac > 0.01) add("warn", "Algunos trazos muy gruesos: quedarán como bandas negras.", "Sube «Simplificar» o revisa la página en «Revisar páginas».", TOOLS.detail);
+    else if (m.solidFrac > 0.01) add("warn", "Algunos trazos muy gruesos: quedarán como bandas negras.", "Sube «Simplificar» o revisa la página en «Editar páginas».", TOOLS.detail);
     else add("ok", "Sin manchas negras.");
   }
 
@@ -234,7 +234,6 @@ export const REQUIREMENTS_HTML = `
 export const CHECKLIST_CSS = `
 .chk-head { margin: 4px 0; font-size: .82rem; font-weight: 600; }
 .chk { list-style: none; padding: 0; margin: 0; font-size: .78rem; display: grid; gap: 3px; }
-.chk-fix { margin: 2px 0 0 1.4em; opacity: .85; }
-.chk-fix span { opacity: .75; }
+.chk-fix { margin: 2px 0 0 1.4em; }
 .req { margin: 6px 0; padding-left: 1.2em; font-size: .85rem; display: grid; gap: 2px; }
 .req-tools { font-size: .8rem; margin: 6px 0 0; }`;

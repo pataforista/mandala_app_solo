@@ -12,7 +12,7 @@ import { mulberry32 } from "../core/prng.js";
 import { PathBuilder } from "../core/pathBuilder.js";
 import { drawFigure, drawRingGaps } from "./figureFill.js";
 import { enclosingCircle } from "../core/geometry.js";
-import { recintoPaths } from "./recinto.js";
+import { recintoPaths, RECINTO_DOOR } from "./recinto.js";
 
 const TAU = Math.PI * 2;
 
@@ -157,9 +157,9 @@ export function composePage(doc, opts, drawMandala) {
     inset = 3;
   } else if (style === "recinto") {
     // Recinto cuadrado con cuatro puertas en T (el mismo dibujo que el del yantra)
-    const { outline, tabs, inner } = recintoPaths(page, m, { includeFrames });
-    emit(frameItems, outline, mainW); emit(frameItems, tabs, mainW); if (includeFrames) emit(frameItems, inner, detailW);
-    inset = 2;
+    const { outline, inner } = recintoPaths(page, m, { includeFrames });
+    emit(frameItems, outline, mainW); if (includeFrames) emit(frameItems, inner, detailW);
+    inset = RECINTO_DOOR + (includeFrames ? 2.5 : 0);
   } else if (style === "cordon") {
     // Dos líneas de trazo fino separadas 3 mm, con un rombo cada 3 mm entre ambas (como un cordón)
     const pb = new PathBuilder(); rect(pb, m, m, page.wMm - m, page.hMm - m, 2); emit(frameItems, pb, mainW);
@@ -203,17 +203,21 @@ export function composePage(doc, opts, drawMandala) {
     pb.close(); emit(frameItems, pb, mainW);
     inset = bump + 1;
   } else if (style === "esquinas") {
-    // Sólo ornamentos en las cuatro esquinas: una L con una voluta y un punto. La hoja queda abierta.
-    const L = 13, cs = [[m + 1, m + 1, 1, 1], [page.wMm - m - 1, m + 1, -1, 1], [page.wMm - m - 1, page.hMm - m - 1, -1, -1], [m + 1, page.hMm - m - 1, 1, -1]];
-    const pb = new PathBuilder(), dots = new PathBuilder();
-    for (const [x, y, sx, sy] of cs) {
-      pb.moveTo(x, y + sy * L).lineTo(x, y).lineTo(x + sx * L, y);
-      // Voluta: un cuarto de vuelta hacia dentro desde el extremo de cada brazo
-      pb.moveTo(x + sx * L, y).quadTo(x + sx * (L - 3), y + sy * 1.2, x + sx * (L - 3), y + sy * 3.6);
-      pb.moveTo(x, y + sy * L).quadTo(x + sx * 1.2, y + sy * (L - 3), x + sx * 3.6, y + sy * (L - 3));
-      dots.moveTo(x + sx * 4.5, y + sy * 4.5).lineTo(x + sx * 5.1, y + sy * 4.5 + 0.6).lineTo(x + sx * 5.7, y + sy * 4.5).lineTo(x + sx * 5.1, y + sy * 4.5 - 0.6).close();
+    // Sólo ornamentos en las cuatro esquinas: un cuarto de flor cerrado. La hoja queda abierta.
+    const L = 15, r0 = 5, cs = [[m, m, 0], [page.wMm - m, m, 1], [page.wMm - m, page.hMm - m, 2], [m, page.hMm - m, 3]];
+    const pb = new PathBuilder(), veins = new PathBuilder();
+    for (const [x, y, q] of cs) {
+      const at = (r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)], a0 = (q * Math.PI) / 2, st = Math.PI / 6, kq = 1 / Math.cos(st / 2);
+      pb.moveTo(x, y).lineTo(...at(r0, a0));
+      for (let i = 0; i < 3; i++) pb.quadTo(...at(r0 * kq, a0 + (i + 0.5) * st), ...at(r0, a0 + (i + 1) * st));
+      pb.close();
+      for (let i = 0; i < 3; i++) {
+        const a = a0 + i * st, mid = a + st / 2; // pétalo: dos lados y punta
+        pb.moveTo(...at(r0, a)).lineTo(...at(L * 0.72, a)).quadTo(...at(L * 0.9, a + st * 0.12), ...at(L, mid)).quadTo(...at(L * 0.9, a + st * 0.88), ...at(L * 0.72, a + st)).lineTo(...at(r0, a + st));
+        veins.moveTo(...at(r0 + 2.2, mid)).lineTo(...at(L * 0.72, mid));
+      }
     }
-    emit(frameItems, pb, mainW); emit(frameItems, dots, detailW, stroke);
+    emit(frameItems, pb, mainW); emit(frameItems, veins, detailW);
     inset = 2;
   } else if (style === "feston") {
     // Festones hacia afuera sobre un rectángulo interior; nunca salen del margen
@@ -440,7 +444,10 @@ export function composePage(doc, opts, drawMandala) {
       const patternKind = opts.background && PATTERN_THEMES.includes(opts.background)
         ? opts.background
         : PATTERN_THEMES[Math.floor(rng() * PATTERN_THEMES.length)];
-      fillPattern = { kind: patternKind, cx: acx, cy: acy, halo: 0, variant: rng() };
+      // Los rayos del «sol» convergen: sin nada en medio, el centro era una mancha negra
+      const hub = patternKind === "sol" ? maxR * 0.3 : 0;
+      fillPattern = { kind: patternKind, cx: acx, cy: acy, halo: hub && hub + gap, variant: rng() };
+      if (hub) content.push(...sub(acx, acy, hub, miniOpts(0, hub)));
       clip = true;
       break;
     }
