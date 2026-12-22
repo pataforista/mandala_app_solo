@@ -35,3 +35,13 @@ Las pruebas fallan si falta alguno de los dos.
 El service worker guardaba respuestas redirigidas: en alojamientos que redirigen `index.html` a `/` (Cloudflare Pages) la app no
 abría sin conexión. Corregido y probado, también al actualizar desde la versión con Workbox. Barrido de 307 estados de los
 controles sin errores.
+
+## Tercer repaso
+
+| Fallo | Corrección |
+|---|---|
+| «Mandala que crece»: las etapas podían ser páginas idénticas (la banda añadida era un «respiro» liso) o casi iguales. | `growthSteps()` reparte el crecimiento visible y nunca acaba una etapa en una banda lisa. Los libros con esta secuencia cambian en esas páginas. |
+| Los cambios de «Revisar páginas» se perdían al recargar. | Se guardan en la pestaña y se recuperan si el libro es el mismo. |
+| Selectores y botones de cada imagen sin nombre para lectores de pantalla. | `aria-label` con el número de imagen. |
+
+Medido sin fallos: margen real del PDF 6,7 mm (KDP exige 6,4), PDF sin fuentes sin incrustar, carga en 1,3 s con la CPU a un cuarto.

@@ -694,12 +694,11 @@ export function generateMandalaClassic(doc, opts) {
     }
   }
 
+  const isRespiro = (b, k) => respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8;
   let kDraw = B;
   if (Number.isFinite(opts.growth)) {
-    let kMin = 2;
-    while (kMin < B && bands[kMin - 1].r1 < R * 0.5) kMin++;
-    kMin = Math.max(2, Math.min(kMin, B - 3));
-    kDraw = Math.min(B, kMin + Math.round((B - kMin) * Math.max(0, Math.min(1, opts.growth))));
+    const steps = growthSteps(bands.map(b => b.r1 / R), opts.growthStages ?? 4, bands.map((b, k) => isRespiro(b, k)));
+    kDraw = steps[Math.round(Math.max(0, Math.min(1, opts.growth)) * (steps.length - 1))];
   }
   for (let k = B - 1; k >= 0; k--) {
     const b = bands[k];
@@ -709,7 +708,7 @@ export function generateMandalaClassic(doc, opts) {
     // (ver respiroOn), nunca la silueta ni el núcleo. Se salta sólo el motivo: el círculo que cierra
     // la banda por dentro (disc, más abajo) se dibuja igual, porque es la línea que la separa de la
     // banda interior; sin él la banda lisa se abría hacia los huecos entre pétalos.
-    const respiro = respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8;
+    const respiro = isRespiro(b, k);
     if (respiro) b.respiro = true;
     else {
       echoing = true;
@@ -991,4 +990,31 @@ function petalShapeCore(pb, cx, cy, r0, r1, a, w, belly = 1.05, round = false) {
     pb.cubicTo(...P(r0 + h * 0.85, a + w * 0.3), ...P(r0 + h * 0.45, a + w * belly), ...P(r0, a + w));
   }
   pb.close();
+}
+
+/**
+ * «Mandala que crece»: cuántas bandas se dibujan en cada etapa.
+ *  radii: radio exterior de cada banda (0–1, de dentro afuera); blank: bandas lisas («respiro»).
+ * Reparte el crecimiento visible, no el número de bandas: contando bandas, varios anillos finos
+ * daban páginas casi iguales, y una etapa que acababa en una banda lisa repetía la anterior.
+ */
+export function growthSteps(radii, stages = 4, blank = []) {
+  const B = radii.length;
+  const inner = Array.from({ length: Math.max(0, B - 1) }, (_, i) => i + 1); // sin la última: es la etapa final
+  let options = inner.filter(k => !blank[k - 1]);
+  if (options.length < stages - 1) options = inner;
+  if (stages < 2 || options.length < stages - 1) return Array.from({ length: Math.max(1, stages) }, (_, i) => Math.max(1, B - stages + 1 + i));
+  let best = null;
+  const visit = (picked, from) => {
+    if (picked.length === stages - 1) {
+      const r = [...picked, B].map(k => radii[k - 1]);
+      let cost = 4 * Math.max(0, 0.38 - r[0]) ** 2; // la primera etapa ya debe dar para colorear
+      for (let i = 1; i < r.length; i++) cost += (r[i] - r[i - 1]) ** 2;
+      if (!best || cost < best.cost) best = { cost, steps: [...picked, B] };
+      return;
+    }
+    for (let i = from; i < options.length; i++) visit([...picked, options[i]], i + 1);
+  };
+  visit([], 0);
+  return best.steps;
 }

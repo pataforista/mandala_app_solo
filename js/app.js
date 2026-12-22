@@ -853,6 +853,7 @@ function renderFigureList() {
     const del = document.createElement("button");
     del.textContent = "×";
     del.title = "Quitar";
+    del.setAttribute("aria-label", `Quitar la imagen ${i + 1}`);
     del.style.cssText = "position:absolute;top:-6px;right:16px;width:18px;height:18px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer;";
     del.onclick = () => {
       userFigures.splice(i, 1);
@@ -862,7 +863,7 @@ function renderFigureList() {
     };
     // Uso elegido a mano para esta imagen (también decide si entra en el libro)
     const sel = document.createElement("select");
-    sel.title = "Uso de esta imagen";
+    sel.setAttribute("aria-label", `Uso de la imagen ${i + 1}`);
     sel.style.cssText = "width:96px;font-size:11px;padding:2px;border-radius:6px;";
     for (const [v, t] of FIGURE_USES) sel.add(new Option(t, v, false, (m.use || "ninguno") === v));
     sel.onchange = () => { m.use = sel.value; activeFigure = i; renderFigureList(); update(); document.dispatchEvent(new Event("figures-changed")); };
@@ -2497,7 +2498,30 @@ function bindUI() {
 
   // Cambios hechos por el control de calidad automático (el resto son a mano)
   const autoKeys = new Set();
+  // Los cambios de «Revisar páginas» se guardan en la pestaña: recargar los borraba sin avisar.
+  // Valen sólo para el mismo libro (misma firma: semilla, formato, plan y ajustes).
+  const SESSION_OVERRIDES = "mandala_book_overrides";
+  let overridesReady = false; // hasta restaurar los ajustes no se escribe nada
+  const saveOverrides = () => {
+    if (!overridesReady) return;
+    try {
+      const list = [...currentOverrides()];
+      if (list.length) sessionStorage.setItem(SESSION_OVERRIDES, JSON.stringify({ sig: bookSignature(buildBook()), list, auto: [...autoKeys] }));
+      else sessionStorage.removeItem(SESSION_OVERRIDES);
+    } catch (_) {}
+  };
+  const restoreOverrides = () => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SESSION_OVERRIDES) || "null");
+      if (!saved?.list?.length || saved.sig !== bookSignature(buildBook())) return;
+      bookOverrides = new Map(saved.list);
+      saved.auto?.forEach(k => autoKeys.add(k));
+      updateReviewInfo();
+    } catch (_) {}
+  };
+
   const updateReviewInfo = () => {
+    saveOverrides();
     if (!reviewInfo) return;
     const keys = [...currentOverrides().keys()];
     const auto = keys.filter(k => autoKeys.has(k)).length, manual = keys.length - auto;
@@ -3261,6 +3285,9 @@ function bindUI() {
     } catch(e) {
       console.warn("Could not restore autosave:", e);
     }
+    // Después de las imágenes: también forman parte del plan del libro
+    restoreOverrides();
+    overridesReady = true;
   })();
 
     // Helper to detect if user is typing in any text control (including Shoelace web components)

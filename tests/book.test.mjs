@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { inflateSync } from "node:zlib";
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
-import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
+import { generateMandalaClassic, growthSteps } from "../js/generators/mandalaClassic.js";
+import { levelToGeneratorOpts } from "../js/core/levels.js";
 import { COMPOSITIONS, FRAME_STYLES, fitOf } from "../js/generators/pageComposer.js";
 import { planBook, shuffleBag, BOOK_STYLES, bestSellerProfile, BOOK_THEMES, PRODUCT_PROFILES, BESTSELLER_STYLE_W } from "../js/core/bookPlan.js";
 import { kdpGutterMm, kdpSafeMarginMm, bookLayout, kdpChecklist, kdpCoverDimensions } from "../js/core/kdp.js";
@@ -471,6 +472,20 @@ test("plan con páginas sorprendentes: cuenta exacta, grupos juntos y dificultad
   assert.ok(cx[0] <= 45 && cx[cx.length - 1] >= 150);
   // Determinista
   assert.deepEqual(addSpecialPages(planBook({ count: 30, seed: 8, difficulty: "progresiva" }), { seed: 8, ...sp, difficulty: "progresiva" }), plan);
+});
+
+test("mandala que crece: cada etapa se ve distinta de la anterior", () => {
+  // Una etapa no acaba en una banda lisa (repetía la página anterior) ni suma sólo un anillo fino
+  assert.deepEqual(growthSteps([0.2, 0.4, 0.44, 0.6, 0.8, 1], 4, [false, false, false, true, false, false]), [2, 3, 5, 6]);
+  assert.equal(growthSteps([0.3, 0.5, 1], 4).length, 4);
+  for (const styleMode of ["floral", "geometric", "sashiko"]) for (let seed = 1; seed <= 15; seed++) {
+    const pages = [0, 1, 2, 3].map(stage => {
+      const d = createDoc({ preset: "KDP_8_5x11", seed, marginMm: 12 });
+      generateSpecialPage(d, { ...BASE, ...levelToGeneratorOpts("adulto"), seed, petals: 16, styleMode, special: { type: "grow", stage, of: 4 } });
+      return d.body.filter(x => x.startsWith("<path")).join("").length;
+    });
+    for (let i = 1; i < 4; i++) assert.ok(pages[i] - pages[i - 1] > 700, `${styleMode} ${seed}: etapas ${i} y ${i + 1} casi iguales (${pages})`);
+  }
 });
 
 test("mandala que crece: cada etapa añade anillos y conserva exactamente los interiores", () => {
