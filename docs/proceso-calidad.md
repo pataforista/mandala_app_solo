@@ -5,12 +5,12 @@ Detalles técnicos y reglas de KDP: [`libro-kdp.md`](libro-kdp.md).
 
 ## El flujo en una línea
 
-**Formato → Nivel → Libro KDP → Revisar páginas (puntuación) → Crear PDF → Print Previewer de KDP → copia física.**
+**Formato → Nivel → Libro KDP → Revisar todas (puntuación) → Crear PDF → Print Previewer de KDP → copia física.**
 
 Las tres puertas de calidad son la revisión de páginas en la app, el Print Previewer de KDP y
 una copia impresa. Ninguna de las tres sustituye a las otras.
 
-## Paso 1 · Formato de papel (barra superior)
+## Paso 1 · Formato de papel (arriba del panel, «Papel»)
 
 - Elige un tamaño `KDP_…`. 8.5×11 in es el más común en mandalas; 8.5×8.5 para diseños a página completa.
 - El mismo tamaño debe elegirse después en KDP («trim size»). Si no coinciden, KDP rechaza el archivo.
@@ -41,7 +41,7 @@ No bajes el trazo de 0,8 mm en un libro para adultos: en papel de KDP una línea
 
 ## Paso 4 · Revisar páginas antes de crear (puerta de calidad 1)
 
-Pulsa **Revisar páginas antes de crear**. Cada miniatura muestra su puntuación:
+Pasa las páginas en la vista previa de la pestaña **Libro KDP** y pulsa **Revisar todas**. Cada miniatura muestra su puntuación:
 
 - Arriba aparece la **media del libro** y la lista de páginas flojas (< 60).
 - **Control de calidad automático** (casilla activada por defecto): al abrir la revisión y al crear

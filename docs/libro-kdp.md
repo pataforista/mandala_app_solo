@@ -24,7 +24,8 @@ Misma semilla ⇒ mismo libro (reproducible).
 
 ### Revisar páginas antes de crear el PDF
 
-El sorteo no siempre acierta. En la pestaña **Libro KDP → Revisar páginas antes de crear** se ven
+El sorteo no siempre acierta. La pestaña **Libro KDP** enseña las páginas reales del libro: pásalas con las flechas y
+pulsa **Cambiar** en la que no te guste. En **Revisar todas** se ven
 todas las páginas en miniatura; en cada una:
 
 - **Borrar y crear otro**: descarta la página y dibuja al instante un mandala nuevo en su lugar

@@ -69,3 +69,12 @@ test("el estado que llega de fuera se ajusta a las opciones de la pantalla", () 
   assert.equal((code.match(/Object\.assign\(state, (?:data\.state|design)\)/g) || []).length,
     (code.match(/sanitizeState\(Object\.assign\(state, (?:data\.state|design)\)\)/g) || []).length);
 });
+
+test("interfaz: cada id que busca app.js con flujo nuevo existe una sola vez en index.html", () => {
+  const html = fs.readFileSync("index.html", "utf8");
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, `ids repetidos: ${ids.filter((x, i) => ids.indexOf(x) !== i)}`);
+  for (const id of ["bookPrev", "bookNext", "bookPos", "bookPosPdf", "bookPageInfo", "bookSwap", "bookShuffle", "bookShuffleBack", "goToBook", "figuresToBook"]) {
+    assert.ok(ids.includes(id), `falta #${id}`);
+  }
+});

@@ -34,6 +34,14 @@ const serve = (route, file) => {
   }, lang);
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${out}/e2e_libro_${lang}.png` });
+  // La hoja grande enseña las páginas del libro: se pasan y se cambian desde ahí
+  const view = () => p.evaluate(() => ({ pos: document.getElementById("bookPos").textContent, svg: document.getElementById("stage").innerHTML }));
+  const v1 = await view();
+  await p.click("#bookNext"); await p.waitForTimeout(400);
+  const v2 = await view();
+  await p.click("#bookSwap"); await p.waitForTimeout(600);
+  const v3 = await view();
+  const previewOk = /^Dibujo 1 de \d+$/.test(v1.pos) && /^Dibujo 2 de /.test(v2.pos) && v1.svg !== v2.svg && v2.svg !== v3.svg && v3.pos === v2.pos;
   const t0 = Date.now();
   const dl = p.waitForEvent("download", { timeout: 240000 });
   await p.evaluate(() => document.getElementById("downloadBook").click());
@@ -50,6 +58,7 @@ const serve = (route, file) => {
   // Criterios: sin errores de la app, aviso final «Listo para KDP», sin páginas flojas, PDF real
   const last = toasts.at(-1) || "";
   const problems = [];
+  if (!previewOk) problems.push(`la vista previa del libro no pasa o no cambia páginas (${v1.pos} → ${v2.pos})`);
   if (errs.length) problems.push("la app dio errores en consola");
   if (!/Libro creado \((\d+) páginas\)/.test(last)) problems.push("no apareció el aviso «Libro creado»");
   if (!/Listo para KDP/.test(last)) problems.push("el aviso final no dice «Listo para KDP»");

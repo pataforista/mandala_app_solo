@@ -110,6 +110,10 @@ let activeFigure = 0;
 let currentProjectId = null;
 let currentProjectName = "Sin guardar";
 let listenersBound = false;
+// Vista previa del libro: la define bindUI. Con la pestaña «Libro KDP» abierta, la hoja
+// enseña las páginas del libro en vez del diseño suelto: { active(), schedule(), show(tipo) }
+let bookPreview = null;
+const showTab = (name) => document.getElementById("sideTabs")?.show?.(name);
 
 const stage = document.getElementById("stage");
   // Controles de zoom interactivo para inspección de trazos
@@ -118,9 +122,39 @@ const stage = document.getElementById("stage");
   const btnZoomIn = document.getElementById("btnZoomIn");
   const btnZoomOut = document.getElementById("btnZoomOut");
   const btnZoomReset = document.getElementById("btnZoomReset");
+  // Con zoom, la hoja se arrastra: antes las esquinas ampliadas quedaban fuera del alcance
+  const stageBox = document.getElementById("stage-container");
+  let panX = 0, panY = 0, panFrom = null;
+  const placeStage = () => {
+    if (stage) stage.style.transform = stageZoom === 1.0 ? "none" : `${panX || panY ? `translate(${panX}px, ${panY}px) ` : ""}scale(${stageZoom})`;
+  };
+  const clampPan = () => {
+    // Nunca más allá del borde de la hoja: medio ancho ampliado
+    const mx = (stage?.offsetWidth || 0) * stageZoom / 2, my = (stage?.offsetHeight || 0) * stageZoom / 2;
+    panX = Math.max(-mx, Math.min(mx, panX));
+    panY = Math.max(-my, Math.min(my, panY));
+  };
+  stage?.addEventListener("pointerdown", (e) => {
+    if (stageZoom <= 1 || e.button) return;
+    panFrom = { x: e.clientX - panX, y: e.clientY - panY };
+    stage.setPointerCapture?.(e.pointerId);
+    stageBox?.classList.add("panning");
+  });
+  stage?.addEventListener("pointermove", (e) => {
+    if (!panFrom) return;
+    panX = e.clientX - panFrom.x;
+    panY = e.clientY - panFrom.y;
+    clampPan();
+    placeStage();
+  });
+  const endPan = () => { panFrom = null; stageBox?.classList.remove("panning"); };
+  ["pointerup", "pointercancel"].forEach(t => stage?.addEventListener(t, endPan));
   const applyStageZoom = (val) => {
     stageZoom = Math.min(3.0, Math.max(0.5, Math.round(val * 100) / 100));
-    if (stage) stage.style.transform = stageZoom === 1.0 ? "none" : `scale(${stageZoom})`;
+    if (stageZoom <= 1) { panX = 0; panY = 0; }
+    clampPan();
+    placeStage();
+    stageBox?.classList.toggle("zoomed", stageZoom > 1);
     if (zoomLevelText) zoomLevelText.textContent = `${Math.round(stageZoom * 100)}%`;
   };
   btnZoomIn?.addEventListener("click", () => applyStageZoom(stageZoom + 0.25));
@@ -706,6 +740,8 @@ function render() {
   prepareActiveThin();
   refreshRangeLabels();
   updateGeneratorUI();
+  updateUndoRedoButtons();
+  if (bookPreview?.active()) { bookPreview.schedule(); return; }
   seedText.textContent = String(state.seed >>> 0);
 
   const svgStr = designSvg({ quality: state.previewQuality, guides: state.showGuides });
@@ -746,6 +782,7 @@ function updateUndoRedoButtons() {
 function loadDesign(design) {
   sanitizeState(Object.assign(state, design));
   bindUI();
+  showTab("disenar"); // un favorito abierto desde el libro no se veía
   update();
 }
 
@@ -825,7 +862,7 @@ function renderFigureChecks() {
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   box.innerHTML = `<div style="font-weight:600;margin-top:6px;">Imagen ${userFigures.indexOf(m) + 1}</div>
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
-      <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
+      <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
     ${checklistHtml(figureStatus(m), m.use || "ninguno")}`;
   const refresh = () => { renderFigureList(); document.dispatchEvent(new Event("figures-changed")); };
@@ -860,6 +897,7 @@ function renderFigureList() {
       activeFigure = Math.min(activeFigure, Math.max(0, userFigures.length - 1));
       renderFigureList();
       update();
+      document.dispatchEvent(new Event("figures-changed")); // el contador y el libro no se enteraban
     };
     // Uso elegido a mano para esta imagen (también decide si entra en el libro)
     const sel = document.createElement("select");
@@ -1342,6 +1380,8 @@ function bindUI() {
   // Subir o importar NO cambia la página: cada imagen entra como "No usar" hasta que
   // se elige su uso a mano (un paquete conserva el uso elegido en preprocesar.html)
   const updateFiguresBadge = () => {
+    // Usos, relleno y exportación sólo sirven con imágenes: sin ellas no se muestran
+    document.getElementById("centerArtAccordionItem")?.classList.toggle("has-figures", userFigures.length > 0);
     const badge = document.getElementById("figuresCountBadge");
     if (badge) {
       if (userFigures.length > 0) {
@@ -1352,6 +1392,8 @@ function bindUI() {
       }
     }
   };
+
+  document.addEventListener("figures-changed", updateFiguresBadge);
 
   const useFigures = () => {
     updateFiguresBadge();
@@ -1472,8 +1514,10 @@ function bindUI() {
         // pasaba a otro uso, y el autoguardado repetía el fallo al reabrir la app.
         activeFigure = Math.max(0, userFigures.length - figs.length);
         useFigures();
+        // La lista queda arriba: se lleva la vista hasta ella y no hay que buscarla
+        requestAnimationFrame(() => document.getElementById("medallionList")?.scrollIntoView?.({ block: "start" }));
         btn.variant = "success";
-        setTimeout(() => { btn.variant = "neutral"; }, 2000);
+        setTimeout(() => { btn.variant = "default"; }, 2000);
         showToast(`✓ Se cargaron ${figs.length} figuras de «${pkg.name}»`, "success", "check-circle");
       } catch (err) {
         console.error("Error al cargar biblioteca:", err);
@@ -1888,7 +1932,7 @@ function bindUI() {
       setBookUIMode(bookUIModeEl.value);
     });
   }
-  // Abre el paso; sólo pasa a «Todas las opciones» si ese paso está oculto en «Rápido»
+  // Abre el paso; sólo pasa a «Todas» si ese paso está oculto en «Lo esencial»
   const openBookStep = (stepNumber) => {
     const details = document.getElementById(`stepDetails${stepNumber}`);
     if (details?.classList.contains("advanced-step") && bookUIModeEl && bookUIModeEl.value !== "advanced") {
@@ -2315,14 +2359,14 @@ function bindUI() {
     const recipeBadgesEl = document.getElementById("recipeBadges");
     if (recipeBadgesEl) {
       recipeBadgesEl.innerHTML = "";
-      const addPill = (label, icon, stepNum, extraClass = "") => {
+      const addPill = (label, icon, stepNum, extraClass = "", show = null) => {
         const pill = document.createElement("button");
         pill.type = "button";
         pill.className = `recipe-pill ${extraClass}`.trim();
         pill.innerHTML = `<sl-icon name="${icon}" aria-hidden="true"></sl-icon> ${escapeXml(label)}`;
         pill.title = "Cambiar";
         pill.setAttribute("aria-label", `${label}: cambiar`);
-        pill.addEventListener("click", () => openBookStep(stepNum));
+        pill.addEventListener("click", () => { openBookStep(stepNum); if (show) bookPreview?.show(show); });
         recipeBadgesEl.appendChild(pill);
       };
 
@@ -2336,21 +2380,22 @@ function bindUI() {
         addPill(`${chosen.length} ilustraciones`, "image", 3);
       }
       if (sp.mystery) {
-        addPill(`${sp.mystery} misteriosos`, "star-fill", 4, "star");
+        addPill(`${sp.mystery} misteriosos`, "star-fill", 4, "star", "mystery");
       }
       if (sp.mural) {
-        addPill(`Mural ${sp.mural.cols}×${sp.mural.rows}`, "grid-1x2", 4);
+        addPill(`Mural ${sp.mural.cols}×${sp.mural.rows}`, "grid-1x2", 4, "", "mural");
       }
       if (sp.growth) {
-        addPill(`Mandala que crece (${sp.growth * 4} págs)`, "arrow-up-right-circle", 4);
+        addPill(`Mandala que crece (${sp.growth * 4} págs)`, "arrow-up-right-circle", 4, "", "grow");
       }
       if (sp.nature) {
-        addPill("Naturaleza", "flower1", 4);
+        addPill("Naturaleza", "flower1", 4, "", "nature");
       }
       const backText = backMode() === "negro" ? "Reverso negro" : (backMode() === "ninguno" ? "Doble cara" : "Reverso blanco");
       addPill(backText, "shield-check", 5);
       addPill("Medidas de portada", "palette", 6);
     }
+    bookPreview?.schedule();
   };
 
   // ---------- Plan del libro (compartido por la revisión y la descarga) ----------
@@ -2522,6 +2567,7 @@ function bindUI() {
 
   const updateReviewInfo = () => {
     saveOverrides();
+    bookPreview?.schedule();
     if (!reviewInfo) return;
     const keys = [...currentOverrides().keys()];
     const auto = keys.filter(k => autoKeys.has(k)).length, manual = keys.length - auto;
@@ -2535,7 +2581,8 @@ function bindUI() {
     const o = book.makeOpts(i);
     const doc = createDoc({ preset: state.preset, seed: o.seed, marginMm: bookMargin(bookPageCount(bookLayoutOpts())) });
     book.generatorFn(doc, o);
-    return { svg: renderDocToSvgString(doc).replace(/width="[^"]+mm" height="[^"]+mm"/, ""), opts: o };
+    const sheet = renderDocToSvgString(doc); // con medidas en mm: la vista previa grande
+    return { svg: sheet.replace(/width="[^"]+mm" height="[^"]+mm"/, ""), sheet, opts: o };
   };
 
   // ---------- Control de calidad por página ----------
@@ -2601,6 +2648,10 @@ function bindUI() {
   // De cada par gemelo se rehace la página posterior (si no es de un grupo; si lo es, la otra)
   const twinTargets = (book, twins) => curatorTwinTargets(twins, (k) => book.plan[k].special?.group == null);
 
+  const pageLabel = (opts) => opts.special
+    ? `✨ ${specialLabel(opts.special)}`
+    : `${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
+
   const fillCard = (card, book, i) => {
     const { svg, opts } = pageSvg(book, i);
     const changed = currentOverrides().has(book.ovKey(i));
@@ -2612,10 +2663,7 @@ function bindUI() {
     reviewFps.set(i, fpOf(svg, opts));
     card.classList.toggle("weak", sc != null && sc < WEAK_SCORE);
     const meta = card.querySelector(".meta");
-    meta.textContent =
-      opts.special
-        ? `${i + 1} · ✨ ${specialLabel(opts.special)}`
-        : `${i + 1} · ${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
+    meta.textContent = `${i + 1} · ${pageLabel(opts)}`;
     if (sc != null) {
       const b = document.createElement("b");
       b.className = "score";
@@ -2742,6 +2790,127 @@ function bindUI() {
     return res;
   };
 
+  // Otro dibujo ("seed") u otro encuadre ("comp") para una página; devuelve su clave
+  const changePage = (book, i, act) => {
+    const key = book.ovKey(i);
+    const ov = { ...(currentOverrides().get(key) || {}) };
+    autoKeys.delete(key); // a partir de aquí, la página es un cambio a mano
+    if (act === "seed") ov.bump = (ov.bump || 0) + 1;
+    if (act === "comp") {
+      const b = buildBook();
+      const cur = b.makeOpts(i).composition;
+      const list = b.comps.length > 1 ? b.comps : Object.keys(COMP_WEIGHTS);
+      ov.composition = list[(list.indexOf(cur) + 1) % list.length];
+    }
+    currentOverrides().set(key, ov);
+    return key;
+  };
+
+  // ---------- Vista previa del libro (la hoja grande con la pestaña «Libro KDP» abierta) ----------
+  const sideTabs = document.getElementById("sideTabs");
+  const bookPosEl = document.getElementById("bookPos"), bookPosPdfEl = document.getElementById("bookPosPdf");
+  const bookPageInfoEl = document.getElementById("bookPageInfo"), bookSwapBtn = document.getElementById("bookSwap");
+  let bookPage = 0, bookDraw = 0, bookTimer = null, bookShow = null;
+  const inBook = () => document.body?.classList.contains("in-book") || false;
+  const drawBookPage = async () => {
+    const token = ++bookDraw;
+    try {
+      await ensureThinFigures(chosenFigures());
+      if (token !== bookDraw || !inBook()) return;
+      const book = buildBook();
+      if (bookShow) {
+        const at = book.plan.findIndex(p => p.special?.type === bookShow);
+        if (at >= 0) bookPage = at;
+        bookShow = null;
+      }
+      bookPage = Math.max(0, Math.min(book.count - 1, bookPage));
+      const { sheet, svg, opts } = pageSvg(book, bookPage);
+      stage.innerHTML = sheet;
+      const lo = bookLayoutOpts(), off = lo.colorTest ? 1 : 0;
+      const pdf = bookLayout({ ...lo, mandalas: book.count + off }).findIndex(q => q.kind === "mandala" && q.index === bookPage + off) + 1;
+      bookPosEl.textContent = `Dibujo ${bookPage + 1} de ${book.count}`;
+      bookPosPdfEl.textContent = `página ${pdf} del PDF`;
+      const sc = scorable(opts) ? scoreSvg(svg, opts).score : null;
+      const weak = sc != null && sc < WEAK_SCORE;
+      bookPageInfoEl.textContent = pageLabel(opts) + (sc == null ? "" : ` · facilidad ${sc}/100`) + (weak ? (autoQuality() ? " · floja: se rehará al crear el libro" : " · floja") : "");
+      bookPageInfoEl.style.color = weak ? "var(--state-bad)" : "";
+      // La página de soluciones depende de los misteriosos: no se cambia por separado
+      bookSwapBtn.disabled = opts.special?.type === "solutions";
+      bookSwapBtn.title = opts.special?.group != null ? "Pone otro dibujo en todas las páginas de este grupo" : "Pone otro dibujo en esta página";
+    } catch (err) {
+      console.error("Vista previa del libro:", err);
+      bookPosEl.textContent = "No se pudo dibujar";
+      bookPosPdfEl.textContent = "";
+      stage.innerHTML = "";
+    }
+  };
+  const turnPage = (d) => {
+    const n = buildBook().count;
+    bookPage = (Math.min(bookPage, n - 1) + d + n) % n;
+    drawBookPage();
+  };
+  bookPreview = {
+    active: inBook,
+    turn: turnPage,
+    schedule() { if (inBook()) { clearTimeout(bookTimer); bookTimer = setTimeout(drawBookPage, 120); } },
+    show(type) { bookShow = type; this.schedule(); },
+  };
+  document.getElementById("bookPrev")?.addEventListener("click", () => turnPage(-1));
+  document.getElementById("bookNext")?.addEventListener("click", () => turnPage(1));
+  bookSwapBtn?.addEventListener("click", () => { changePage(buildBook(), bookPage, "seed"); updateReviewInfo(); });
+  // Al tocar una página extra, la vista previa salta a ella
+  for (const [el, type] of [[bookGrowthEl, "grow"], [bookMysteryEl, "mystery"], [bookNatureEl, "nature"], [bookMuralEl, "mural"]]) {
+    el?.addEventListener("sl-change", () => bookPreview.show(type));
+  }
+  const SESSION_TAB = "mandala_tab";
+  const enterTab = (name) => {
+    try { sessionStorage.setItem(SESSION_TAB, name); } catch (_) {}
+    const was = inBook();
+    document.body?.classList.toggle("in-book", name === "libro");
+    // Cada pestaña empieza por arriba: se abría a la altura en que quedó la anterior
+    const bar = document.getElementById("sidebar");
+    if (bar) bar.scrollTop = 0;
+    if (window.matchMedia?.("(max-width: 900px)").matches) {
+      const top = document.querySelector("header").offsetHeight;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    }
+    if (was !== inBook()) render();
+  };
+  sideTabs?.addEventListener("sl-tab-show", (e) => enterTab(e.detail?.name));
+  document.getElementById("goToBook")?.addEventListener("click", () => { bookPage = 0; showTab("libro"); });
+  document.getElementById("figuresToBook")?.addEventListener("click", () => {
+    const at = buildBook().plan.findIndex(p => p.centerArt);
+    if (at >= 0) bookPage = at;
+    showTab("libro");
+  });
+  try {
+    const tab = sessionStorage.getItem(SESSION_TAB);
+    if (tab === "libro" || tab === "imagenes") customElements.whenDefined("sl-tab-group").then(() => sideTabs.updateComplete).then(() => showTab(tab));
+  } catch (_) {}
+
+  // Barajar: el mismo libro con otros dibujos. Se puede volver, con los cambios hechos a mano
+  const shuffleBack = [];
+  const shuffleBackBtn = document.getElementById("bookShuffleBack");
+  const setBookSeed = (seed) => {
+    state.seed = seed >>> 0;
+    seedInputEl.value = String(state.seed);
+    update();
+    updateReviewInfo();
+    updateBookSummary();
+    if (shuffleBackBtn) shuffleBackBtn.style.display = shuffleBack.length ? "" : "none";
+  };
+  document.getElementById("bookShuffle")?.addEventListener("click", () => {
+    shuffleBack.push({ seed: state.seed >>> 0, overrides: new Map(currentOverrides()) });
+    setBookSeed(randomSeed32());
+  });
+  shuffleBackBtn?.addEventListener("click", () => {
+    const prev = shuffleBack.pop();
+    if (!prev) return;
+    bookOverrides = prev.overrides;
+    overridesSeed = prev.seed;
+    setBookSeed(prev.seed);
+  });
+
   const openReview = async () => {
     const token = ++reviewToken;
     await ensureThinFigures(chosenFigures());
@@ -2755,22 +2924,13 @@ function bindUI() {
     for (let i = 0; i < book.count; i++) {
       const card = document.createElement("div");
       card.className = "review-card";
-      card.innerHTML = `<div class="thumb"><sl-spinner></sl-spinner></div><div class="meta"></div>
+      card.innerHTML = `<button type="button" class="thumb" aria-label="Ver en grande la página ${i + 1}"><sl-spinner></sl-spinner></button><div class="meta"></div>
         <div class="actions">${book.plan[i].special?.type === "solutions" ? "" : `<sl-button size="small" variant="danger" outline data-act="seed"><sl-icon slot="prefix" name="trash"></sl-icon>${book.plan[i].special?.group != null ? "Cambiar todo el grupo" : "Borrar y crear otro"}</sl-button>`}${book.isClassic && bookVaryEl.checked && !book.plan[i].special ? '<sl-button size="small" data-act="comp">Otro encuadre</sl-button>' : ""}</div>`;
       card.addEventListener("click", (e) => {
+        if (e.target.closest(".thumb")) { bookPage = i; reviewDialog.hide(); bookPreview.schedule(); return; }
         const act = e.target.closest("sl-button")?.dataset.act;
         if (!act) return;
-        const key = book.ovKey(i);
-        const ov = { ...(currentOverrides().get(key) || {}) };
-        autoKeys.delete(key); // a partir de aquí, la página es un cambio a mano
-        if (act === "seed") ov.bump = (ov.bump || 0) + 1;
-        if (act === "comp") {
-          const b = buildBook();
-          const cur = b.makeOpts(i).composition;
-          const list = b.comps.length > 1 ? b.comps : Object.keys(COMP_WEIGHTS);
-          ov.composition = list[(list.indexOf(cur) + 1) % list.length];
-        }
-        currentOverrides().set(key, ov);
+        const key = changePage(book, i, act);
         // El reemplazo se dibuja en el acto, en el mismo lugar del libro. Con él se
         // redibujan su grupo (etapas, hojas del mural) y la página de soluciones
         const nb = buildBook();
@@ -2919,7 +3079,7 @@ function bindUI() {
       const qa = curated?.after;
       const qaMsg = qa?.mean != null
         ? ` Control de calidad: ${curated.changes.size} página(s) rehecha(s); media ${Math.round(qa.mean)}/100` +
-          (qa.weak.length ? `, ${qa.weak.length} aún floja(s): revísalas en «Revisar páginas».` : ", ninguna floja.") +
+          (qa.weak.length ? `, ${qa.weak.length} aún floja(s): revísalas en «Revisar todas».` : ", ninguna floja.") +
           (qa.twins.length ? ` ${qa.twins.length} par(es) de páginas aún parecidas.` : "")
         : "";
       // El resumen de calidad se muestra siempre: «listo» sólo si no quedan páginas flojas ni gemelas
@@ -3329,7 +3489,7 @@ function bindUI() {
     // Ignorar atajos si hay algún diálogo modal abierto
     if (document.querySelector("sl-dialog[open]")) return;
     // Deshacer/rehacer (los tooltips lo anunciaban pero no estaba implementado)
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !bookPreview?.active()) {
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undoBtn?.onclick?.(); return; }
       if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redoBtn?.onclick?.(); return; }
@@ -3339,6 +3499,13 @@ function bindUI() {
     if (onControl(e)) return;
 
     const key = e.key.toLowerCase();
+
+    // En el libro las flechas pasan páginas; los demás atajos cambian el diseño, que no se ve
+    if (bookPreview?.active()) {
+      if (key === "arrowright") bookPreview.turn(1);
+      else if (key === "arrowleft") bookPreview.turn(-1);
+      return;
+    }
 
     if (key === "f") {
       const svg = stage.querySelector("svg");

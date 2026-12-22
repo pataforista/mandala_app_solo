@@ -45,3 +45,13 @@ controles sin errores.
 | Selectores y botones de cada imagen sin nombre para lectores de pantalla. | `aria-label` con el número de imagen. |
 
 Medido sin fallos: margen real del PDF 6,7 mm (KDP exige 6,4), PDF sin fuentes sin incrustar, carga en 1,3 s con la CPU a un cuarto.
+
+## Interfaz y flujo
+
+- **Libro KDP:** la hoja grande enseña las páginas reales del libro (`bookPreview` en `js/app.js`), con flechas, «Cambiar» y salto a la
+  página extra que se acaba de tocar. Comprobado contra el PDF en cuatro páginas: sin diferencias.
+- **Libro KDP:** «Barajar los dibujos» se puede revertir; una miniatura de «Revisar todas» abre esa página en grande.
+- **Diseñar:** «Sorpréndeme» y «Otro dibujo» arriba; «Plantilla» pasa a «Trazo y detalle»; botón directo al libro.
+- **Imágenes:** la lista propia va antes que la biblioteca; los controles que necesitan imágenes no salen sin ellas.
+- **Vista previa:** la tarjeta inferior ya no tapa la hoja; con zoom, el dibujo se arrastra.
+- La pestaña abierta se conserva al recargar y cada pestaña empieza por arriba.

@@ -234,7 +234,6 @@ export const REQUIREMENTS_HTML = `
 export const CHECKLIST_CSS = `
 .chk-head { margin: 4px 0; font-size: .82rem; font-weight: 600; }
 .chk { list-style: none; padding: 0; margin: 0; font-size: .78rem; display: grid; gap: 3px; }
-.chk-fix { margin: 2px 0 0 1.4em; opacity: .85; }
-.chk-fix span { opacity: .75; }
+.chk-fix { margin: 2px 0 0 1.4em; }
 .req { margin: 6px 0; padding-left: 1.2em; font-size: .85rem; display: grid; gap: 2px; }
 .req-tools { font-size: .8rem; margin: 6px 0 0; }`;
