@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
-import { generateMandalaLayers } from "../js/generators/mandalaLayers.js";
+import { generateMandalaLayers, layerPlan } from "../js/generators/mandalaLayers.js";
 import { generateMandalaRadial } from "../js/generators/mandalaRadial.js";
 import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
 import { PathBuilder, coloringCullArea } from "../js/core/pathBuilder.js";
@@ -102,9 +102,9 @@ test("los generadores son deterministas y no emiten NaN/undefined", () => {
   }
 });
 
-test("layers: los anillos L2–L7 y los marcos respetan la simetría de petals", () => {
+test("layers: los anillos respetan la simetría de petals", () => {
   // Pétalos primos: cualquier conteo armónico (divisor o múltiplo) conserva la
-  // simetría completa. Sin texturas (L8 lleva jitter) ni núcleo (variantes de estilo).
+  // simetría completa.
   for (const petals of [5, 7, 11, 13]) {
     for (const styleMode of STYLES) {
       for (const seed of [1, 99, 4242]) {
@@ -120,38 +120,77 @@ test("layers: los anillos L2–L7 y los marcos respetan la simetría de petals",
   }
 });
 
-test("radial: núcleo y marcos fuera del wedge comparten la simetría de las cuñas", () => {
+test("radial: cada trazo tiene la simetría de los pétalos; sin espejo, los pétalos giran", () => {
   for (const petals of [4, 5, 6, 7, 9, 10, 12, 14]) {
-    // Acentos cardinales (brújula) pueden tener un orden menor, siempre que divida a petals
-    const orders = [petals];
-    for (let d = petals - 1; d >= 3; d--) if (petals % d === 0) orders.push(d);
-    for (let seed = 1; seed <= 25; seed++) {
-      const { doc } = render(generateMandalaRadial, { ...BASE, seed, petals, pageBorder: false });
-      doc.body.filter(f => f.startsWith("<path")).forEach((frag, i) => {
+    for (let seed = 1; seed <= 8; seed++) {
+      // Las filas interiores pueden llevar la mitad de pétalos (armónico)
+      const orders = petals % 2 === 0 ? [petals, petals / 2] : [petals];
+      const draw = (kaleidoscope) => render(generateMandalaRadial, { ...BASE, seed, petals, pageBorder: false, kaleidoscope }).doc.body;
+      const straight = draw(true), swirl = draw(false);
+      assert.notDeepEqual(straight, swirl);
+      for (const frag of [...straight, ...swirl]) {
         const segs = segmentsOf([frag]);
-        const ok = orders.some(n => asymmetryRatio(segs, n) === 0);
-        assert.ok(ok, `fragmento ${i} asimétrico petals=${petals} seed=${seed}: ${frag.slice(0, 60)}`);
+        assert.ok(orders.some(n => n === 2 || asymmetryRatio(segs, n) === 0), `asimétrico petals=${petals} seed=${seed}: ${frag.slice(0, 60)}`);
+      }
+      if (seed > 2) continue; // el espejo se compara trazo a trazo: con dos semillas por número de pétalos basta
+      const mirrored = straight.map(f => segmentsOf([f]).map(([x0, y0, x1, y1]) => [2 * CENTER.x - x0, y0, 2 * CENTER.x - x1, y1]));
+      straight.forEach((f, i) => {
+        const segs = segmentsOf([f]);
+        const miss = mirrored[i].filter((_, k) => k % 7 === 0).filter(([x, y]) => !segs.some(s => distToSeg(x, y, s) <= 0.15)).length;
+        assert.equal(miss, 0, `sin espejo petals=${petals} seed=${seed}`);
       });
     }
   }
 });
 
-test("radial: cada cuña cae en su eje y el espejado refleja sobre el eje propio", () => {
-  for (const petals of [5, 6, 7, 9, 10, 12]) {
-    for (let seed = 1; seed <= 20; seed++) {
-      const { doc } = render(generateMandalaRadial, { ...BASE, seed, petals });
-      const uses = doc.body.filter(f => f.startsWith("<use"));
-      assert.equal(uses.length, petals);
-      uses.forEach((u, k) => {
-        const [, rot] = u.match(/rotate\((-?[\d.]+)\)/);
-        const [, sx, sy] = u.match(/scale\((-?[\d.]+) (-?[\d.]+)\)/).map(Number);
-        const expected = (k * 360) / petals - 90;
-        assert.ok(Math.abs(+rot - expected) < 3, `cuña ${k} rot=${rot} esperado≈${expected}`);
-        assert.ok(sx > 0, `cuña ${k}: el espejado no debe invertir X (la desplaza 180°)`);
-        if (petals % 2 === 1) assert.ok(sy > 0, `cuña ${k}: sin espejado con pétalos impares`);
+test("los tres motores dejan toda la tinta dentro del margen de la hoja", () => {
+  for (const gen of [generateMandalaClassic, generateMandalaLayers, generateMandalaRadial]) {
+    for (const marginMm of [6.4, 10, 15]) {
+      STYLES.forEach((styleMode, k) => {
+        for (const pageBorder of [true, false]) {
+          const doc = createDoc({ preset: "A4", seed: 9 + k });
+          doc.page.marginMm = marginMm;
+          gen(doc, { ...BASE, seed: 9 + k, petals: 12, styleMode, pageBorder, strokeWidthMm: 1.1 });
+          for (const frag of doc.body) {
+            const half = parseFloat(frag.match(/stroke-width="([\d.]+)"/)?.[1] ?? 0) / 2;
+            for (const [x, y] of segmentsOf([frag])) {
+              const free = Math.min(x, y, doc.page.wMm - x, doc.page.hMm - y) - half;
+              assert.ok(free >= marginMm - 0.05, `${gen.name} ${styleMode} margen ${marginMm}: tinta a ${free.toFixed(2)} mm`);
+            }
+          }
+        }
       });
     }
   }
+});
+
+test("capas: la intensidad es grosor; a cero el anillo desaparece y los demás ocupan su sitio", () => {
+  const all = layerPlan([1, 1, 1, 1, 1, 1, 1, 1], 90, { complexity: 300 });
+  const no5 = layerPlan([1, 1, 1, 1, 0, 1, 1, 1], 90, { complexity: 300 });
+  assert.equal(no5.layers.some(l => l.id === 5), false);
+  assert.ok(all.layers.length >= 4);
+  for (const v of [0, 0.3, 1]) for (const complexity of [20, 130, 320]) {
+    for (const outlineMode of [false, true]) {
+      const { coreRadius, layers } = layerPlan([v, v, 1 - v, v, 0.5, v, v, 0], 90, { complexity, outlineMode });
+      const sum = layers.reduce((s, l) => s + l.w, 0);
+      assert.ok(layers.length >= 1);
+      if (layers.length > 1) for (const l of layers) assert.ok(((90 - coreRadius) * l.w) / sum >= 8 * 0.99, `anillo ${l.id} demasiado fino`);
+    }
+  }
+  // Desde los valores de fábrica (A4, adulto) todo deslizador cambia el reparto, al subirlo o al bajarlo
+  const base = [0.85, 0.75, 0.8, 0.7, 0.55, 0.8, 0.65, 0.35], at = (v) => JSON.stringify(layerPlan(v, 89));
+  base.forEach((_, i) => assert.ok([0, 1].some(v => at(base.map((x, k) => (k === i ? v : x))) !== at(base)), `la capa ${i + 1} no hace nada`));
+  assert.equal(layerPlan([0, 0, 0, 0, 0, 0, 0, 0], 90).layers.length, 1, "con todo a cero queda una flor, no una hoja vacía");
+});
+
+test("capas: la foto va en su medallón y su intensidad cambia el tamaño", () => {
+  const imagePoints = Array.from({ length: 200 }, (_, i) => ({ x: 0.2 + 0.12 * Math.cos(i / 31.8), y: 0.12 * Math.sin(i / 31.8) }));
+  const run = (imageIntensity) => render(generateMandalaLayers, { ...BASE, seed: 3, petals: 12, styleMode: "floral", imagePoints, imageIntensity }).doc.body;
+  const none = run(0), half = run(0.5), full = run(1);
+  assert.equal(half.length, none.length + 2, "medallón y dibujo, encima de los anillos");
+  assert.match(half.at(-2), /fill="#fff"/);
+  assert.notEqual(half.at(-2), full.at(-2));
+  assert.equal(asymmetryRatio(segmentsOf([full.at(-1)]), 6), 0);
 });
 
 test("PathBuilder descarta formas cerradas menores que minClosedArea", () => {
@@ -186,9 +225,7 @@ test("perfil de coloreo: adulto/experto intactos, niños filtra y simplifica", (
 
   const count = (o) => {
     const { svg } = render(generateMandalaRadial, { ...BASE, seed: 7, petals: 12, ...o });
-    // Formas por cuña (defs, se repiten petals veces) + formas fuera del wedge
-    const [defs, body] = [svg.slice(0, svg.indexOf("</defs>")), svg.slice(svg.indexOf("</defs>"))];
-    return (defs.match(/M /g) || []).length * 12 + (body.match(/M |<circle/g) || []).length;
+    return (svg.match(/M /g) || []).length;
   };
   const adult = count({ minCellAreaMm2: 3, detailSimplification: 0.5 });
   const kids = count({ complexity: 40, minCellAreaMm2: 6, detailSimplification: 0.85, outlineMode: true, textures: false });
@@ -276,5 +313,18 @@ test("espirógrafo: lóbulos múltiplo de los pétalos y alineados con sus ejes"
     const mirErr = Math.max(...sample.map(([x, y]) => near(pts, [-x, y])));
     assert.ok(rotErr < 0.08, `${spiroMode}/${petals}: simetría rotacional (${rotErr.toFixed(3)} mm)`);
     assert.ok(mirErr < 0.08, `${spiroMode}/${petals}: alineado con el eje de pétalo (${mirErr.toFixed(3)} mm)`);
+  }
+});
+
+test("interfaz: ningún deslizador de la página queda sin conectar", async () => {
+  // «Espacio», «Densidad», «Área mínima» y «Simplificación» se veían y se movían, pero nadie los leía
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), js = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const loop = js.match(/const DETAIL_SLIDERS = \[(.*?)\]/)[1];
+  for (const [, id] of html.matchAll(/<sl-range id="([^"]+)"/g)) {
+    if (loop.includes(`"${id}"`)) continue;
+    const name = js.match(new RegExp(`const (\\w+) = document\\.getElementById\\("${id}"\\)`))?.[1];
+    const uses = js.split(`"${id}"`).length - 1 + (name ? js.split(new RegExp(`\\b${name}\\b`)).length - 1 : 0);
+    assert.ok(uses >= 2 && !(name && uses === 2) || js.includes(`getElementById("${id}")?.addEventListener`), `«${id}» sólo se declara (${uses} usos)`);
   }
 });

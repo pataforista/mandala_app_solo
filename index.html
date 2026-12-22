@@ -858,7 +858,7 @@
                 <sl-range id="densityFactor" label="Densidad de patrones" min="0.2" max="1.5" step="0.05" value="0.7" help-text="Más bajo = patrones más simples."></sl-range>
                 <sl-range id="minCellArea" label="Área mínima de celda (mm²)" min="1" max="8" step="0.5" value="3.0" help-text="Más alto = sin huecos diminutos."></sl-range>
                 <sl-range id="detailSimplification" label="Simplificación de detalles" min="0" max="1" step="0.05" value="0.5" help-text="Más alto = formas más limpias."></sl-range>
-                <sl-checkbox id="textures" checked>Texturas avanzadas</sl-checkbox>
+                <sl-checkbox id="textures" checked help-text="Se notan con la simplificación baja (nivel experto).">Texturas avanzadas</sl-checkbox>
                 <sl-checkbox id="frames" checked>Marcos interiores</sl-checkbox>
                 <sl-checkbox id="pageBorder" checked>Borde de página</sl-checkbox>
               </div>
@@ -869,8 +869,8 @@
               <div class="control-group" style="padding: 12px 0;">
                 <sl-select id="generatorType" label="Tipo de motor" size="small" value="classic" help-text="El clásico es el único con composiciones, marcos e imágenes.">
                   <sl-option value="classic">Clásico (calidad libro comercial) ★</sl-option>
-                  <sl-option value="layers">Modular (8 capas)</sl-option>
-                  <sl-option value="radial">Radial (editorial)</sl-option>
+                  <sl-option value="layers">Capas (8 anillos ajustables)</sl-option>
+                  <sl-option value="radial">Radial (flor de pétalos)</sl-option>
                 </sl-select>
                 <sl-select id="layoutMode" label="Modo lienzo" size="small" value="single">
                   <sl-option value="single">Individual</sl-option>
@@ -882,8 +882,8 @@
                   <sl-option value="medium">Media</sl-option>
                   <sl-option value="high">Alta (igual al PDF)</sl-option>
                 </sl-select>
-                <sl-range id="organic" label="Nivel orgánico" min="0" max="1" step="0.05" value="0.25"></sl-range>
-                <sl-checkbox id="kaleidoscope" checked>Simetría (caleidoscopio)</sl-checkbox>
+                <sl-range id="organic" label="Forma del pétalo" min="0" max="1" step="0.05" value="0.25" help-text="Bajo = en punta. Alto = redondeado."></sl-range>
+                <sl-checkbox id="kaleidoscope" checked help-text="Sin ella, los pétalos giran en remolino.">Simetría de espejo</sl-checkbox>
                 <sl-checkbox id="showGuides">Mostrar guías estructurales</sl-checkbox>
                 <sl-checkbox id="spiroEnabled" style="display: none;">Espirógrafo</sl-checkbox>
               </div>
@@ -892,6 +892,7 @@
         <sl-details id="layersAccordionItem">
           <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="layers"></sl-icon> Capas (8)</span>
           <div class="control-group" style="padding: 12px 0;">
+            <p class="hint">La intensidad es el grosor de cada anillo; a cero, desaparece. Si no caben todos, se omite el de menor intensidad.</p>
             <sl-select id="layerPreset" label="Perfil de capas" size="small" value="custom">
               <sl-option value="custom">Personalizado</sl-option>
               <sl-option value="equilibrado">Equilibrado</sl-option>

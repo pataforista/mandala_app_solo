@@ -175,10 +175,8 @@ const framesEl = document.getElementById("frames");
 const pageBorderEl = document.getElementById("pageBorder");
 
 // Phase 5: Coloring Book Controls
-const spacingEl = document.getElementById("spacing");
-const densityFactorEl = document.getElementById("densityFactor");
-const minCellAreaEl = document.getElementById("minCellArea");
-const detailSimplificationEl = document.getElementById("detailSimplification");
+// Deslizadores de «Trazo y detalle» que se llaman igual que su ajuste
+const DETAIL_SLIDERS = ["spacing", "densityFactor", "minCellArea", "detailSimplification"];
 
 // New coloring book features
 const coloringPresetEl = document.getElementById("coloringPreset");
@@ -558,11 +556,13 @@ function updateGeneratorUI() {
   if (centerArtAccordionItem) centerArtAccordionItem.style.display = isClassic ? "flex" : "none";
   const needClassic = document.getElementById("imagesNeedClassic"); // aviso con botón para cambiar de motor
   if (needClassic) needClassic.style.display = isClassic ? "none" : "block";
-  // Controles que el motor clásico ignora: ocultarlos evita mover sliders sin efecto
-  if (organicEl) organicEl.style.display = isClassic ? "none" : "block";
-  if (kaleidoscopeEl) kaleidoscopeEl.style.display = isClassic ? "none" : "block";
+  // Controles que sólo atiende el motor radial: ocultarlos evita mover sliders sin efecto
+  if (organicEl) organicEl.style.display = isRadial ? "block" : "none";
+  if (kaleidoscopeEl) kaleidoscopeEl.style.display = isRadial ? "block" : "none";
   const compBox = document.getElementById("bookCompBox");
   if (compBox) compBox.style.display = document.getElementById("bookVary")?.checked !== false ? "grid" : "none";
+  // En el clásico el espacio separa lo que rodea al mandala: centrado no hay nada que separar
+  document.getElementById("spacing").style.display = isClassic && state.composition === "centro" ? "none" : "block";
   if (compositionEl) compositionEl.style.display = isClassic ? "block" : "none";
   if (frameStyleEl) frameStyleEl.style.display = isClassic ? "block" : "none";
   
@@ -646,12 +646,9 @@ function runGenerator(doc, opts, s = state) {
     generateMandalaRadial(doc, {
       ...opts,
       spiroEnabled: s.spiroEnabled,
-      alternation: 0.3,
-      harmony: 0.5,
-      taper: 0.2,
       spiroR: 60,
       spiror: 25,
-      spiroDistance: 30,
+      spiroDistance: 14,
       spiroResolution: 500,
       spiroMode: "hypo"
     });
@@ -999,6 +996,7 @@ function bindUI() {
   organicEl.value = String(state.organic);
 
   strokeWidthEl.value = String(state.strokeWidth);
+  for (const id of DETAIL_SLIDERS) document.getElementById(id).value = String(state[id]);
   framesEl.checked = state.frames;
   pageBorderEl.checked = state.pageBorder;
   kaleidoscopeEl.checked = state.kaleidoscope;
@@ -1212,6 +1210,17 @@ function bindUI() {
     debouncedRender();
   });
   strokeWidthEl.addEventListener("sl-change", updateImmediate);
+
+  for (const id of DETAIL_SLIDERS) {
+    const el = document.getElementById(id);
+    el.addEventListener("sl-input", () => {
+      state[id] = clampFloat(el.value, ...STATE_RANGES[id]);
+      state.structurePreset = "custom";
+      structurePresetEl.value = "custom";
+      debouncedRender();
+    });
+    el.addEventListener("sl-change", updateImmediate);
+  }
 
   framesEl.addEventListener("sl-change", () => {
     state.frames = framesEl.checked;
