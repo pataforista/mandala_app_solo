@@ -22,24 +22,35 @@ El modo libro planifica ahora cada página antes de dibujarla (`js/core/bookPlan
 
 Misma semilla ⇒ mismo libro (reproducible).
 
-### Revisar páginas antes de crear el PDF
+### Edición final: qué páginas se quitan y cuáles se ponen
 
-El sorteo no siempre acierta. La pestaña **Libro KDP** enseña las páginas reales del libro: pásalas con las flechas y
-pulsa **Cambiar** en la que no te guste. En **Revisar todas** se ven
-todas las páginas en miniatura; en cada una:
+La pestaña **Libro KDP** enseña las páginas reales del libro. Bajo la hoja grande puedes **elegir otro**
+dibujo, pedir uno al azar (dado), **quitar** la página o deshacer. **Editar páginas** abre el libro entero:
 
-- **Borrar y crear otro**: descarta la página y dibuja al instante un mandala nuevo en su lugar
-  (mismo encuadre, otra semilla).
-- **Otro encuadre**: pasa a la siguiente composición permitida.
+| Quiero… | Cómo |
+|---|---|
+| Quitar páginas | Papelera de la tarjeta, o marca varias casillas y **Quitar**. Se recuperan en el filtro **Quitadas** |
+| Cambiar una por otra concreta | **Elegir otro**: ocho propuestas nuevas, tu diseño actual y tus favoritos |
+| Añadir | **Añadir páginas**: mandalas nuevos, tu diseño o favoritos; repartidas, al principio o al final |
+| Reordenar | Arrastrar, flechas, o **Llevar a la…** con varias marcadas |
+| Proteger | **Chincheta**: ni «Cambiar al azar» ni el control de calidad la tocan |
+| Volver atrás | Deshacer y rehacer (Ctrl+Z, Ctrl+Y) o **Volver al automático** |
 
-Cada miniatura muestra su **puntuación para colorear** (la de `commercialMetrics.js`, medida sobre
-la página tal como irá al PDF) y arriba aparece la media del libro. Las páginas por debajo de 60 se
-marcan en rojo con su motivo; **Rehacer páginas flojas** prueba hasta 4 diseños nuevos para cada
-una y se queda con el mejor. Las páginas especiales (misteriosos, naturaleza, soluciones) no se
-puntúan, y las de un grupo (mandala que crece, mural) se cambian a mano con «Cambiar todo el grupo».
+Reglas que la app mantiene sola:
 
-Los cambios se guardan mientras no cambies la semilla, las composiciones permitidas o la dificultad,
-y se aplican al pulsar «Crear libro».
+- Un mandala que crece y un mural se quitan y se mueven enteros.
+- Las soluciones van al final y desaparecen si quitas todos los misteriosos; misteriosos y capítulos se renumeran.
+- Lo que eliges o añades a mano queda fijado.
+- El total de páginas, el margen y los números del PDF salen del libro editado.
+- Un favorito hecho con una foto se añade sin ella: la foto no se guarda con el favorito.
+
+La edición se guarda en el navegador y en el proyecto. Cada edición pertenece a una semilla y a unos ajustes de
+reparto (número de mandalas, estilos, dificultad…). Si cambias alguno, el libro se rehace y aparece
+**Recuperar mi edición anterior**. El código está en `js/core/bookEdits.js`.
+
+Cada tarjeta muestra su **puntuación para colorear** (`commercialMetrics.js`, medida sobre la página del PDF).
+Por debajo de 60 la página es floja. **Rehacer flojas y parecidas** prueba diseños nuevos y se queda con el mejor.
+Misteriosos, naturaleza y soluciones no se puntúan.
 
 ### «Qué diseños pueden salir: Automático según el formato» (por defecto)
 

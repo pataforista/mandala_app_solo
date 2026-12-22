@@ -41,6 +41,14 @@ const serve = (route, file) => {
   const v2 = await view();
   await p.click("#bookSwap"); await p.waitForTimeout(600);
   const v3 = await view();
+  // Edición final: quitar una página acorta el libro, y deshacer la devuelve
+  const total = (v) => +v.pos.match(/de (\d+)/)[1];
+  await p.click("#bookDrop"); await p.waitForTimeout(500);
+  const v4 = await view();
+  await p.click("#bookUndo"); await p.waitForTimeout(500);
+  const v5 = await view();
+  await p.click("#bookDrop"); await p.waitForTimeout(500);
+  const editOk = total(v4) === total(v3) - 1 && total(v5) === total(v3) && v5.svg === v3.svg;
   const previewOk = /^Dibujo 1 de \d+$/.test(v1.pos) && /^Dibujo 2 de /.test(v2.pos) && v1.svg !== v2.svg && v2.svg !== v3.svg && v3.pos === v2.pos;
   const t0 = Date.now();
   const dl = p.waitForEvent("download", { timeout: 240000 });
@@ -59,6 +67,7 @@ const serve = (route, file) => {
   const last = toasts.at(-1) || "";
   const problems = [];
   if (!previewOk) problems.push(`la vista previa del libro no pasa o no cambia páginas (${v1.pos} → ${v2.pos})`);
+  if (!editOk) problems.push(`quitar o deshacer una página no funciona (${v3.pos} → ${v4.pos} → ${v5.pos})`);
   if (errs.length) problems.push("la app dio errores en consola");
   if (!/Libro creado \((\d+) páginas\)/.test(last)) problems.push("no apareció el aviso «Libro creado»");
   if (!/Listo para KDP/.test(last)) problems.push("el aviso final no dice «Listo para KDP»");

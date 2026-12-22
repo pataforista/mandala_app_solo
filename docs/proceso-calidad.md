@@ -5,7 +5,7 @@ Detalles técnicos y reglas de KDP: [`libro-kdp.md`](libro-kdp.md).
 
 ## El flujo en una línea
 
-**Formato → Nivel → Libro KDP → Revisar todas (puntuación) → Crear PDF → Print Previewer de KDP → copia física.**
+**Formato → Nivel → Libro KDP → Editar páginas (puntuación) → Crear PDF → Print Previewer de KDP → copia física.**
 
 Las tres puertas de calidad son la revisión de páginas en la app, el Print Previewer de KDP y
 una copia impresa. Ninguna de las tres sustituye a las otras.
@@ -41,23 +41,23 @@ No bajes el trazo de 0,8 mm en un libro para adultos: en papel de KDP una línea
 
 ## Paso 4 · Revisar páginas antes de crear (puerta de calidad 1)
 
-Pasa las páginas en la vista previa de la pestaña **Libro KDP** y pulsa **Revisar todas**. Cada miniatura muestra su puntuación:
+Pasa las páginas en la vista previa de la pestaña **Libro KDP** y pulsa **Editar páginas**. Cada miniatura muestra su puntuación:
 
-- Arriba aparece la **media del libro** y la lista de páginas flojas (< 60).
+- Arriba aparece la **media del libro** y cuántas páginas son flojas (< 60); el filtro **Flojas** las reúne.
 - **Control de calidad automático** (casilla activada por defecto): al abrir la revisión y al crear
   el PDF, cada página roja o gemela se rehace sola. Se prueban hasta 8 diseños nuevos: los 4 primeros
   cambian semilla, silueta y estructura; los 4 últimos además cambian el encuadre por uno más limpio
   de los permitidos (centrado, fondo decorado, gigante). Gana el mejor que no repita otra página.
   Las páginas naranja (60–69) se pulen con 3 diseños más.
-  **Rehacer flojas y gemelas** lanza la misma búsqueda a mano.
+  **Rehacer flojas y parecidas** lanza la misma búsqueda a mano.
 - Después mira las miniaturas con tus ojos. La puntuación mide celdas pequeñas, huecos estrechos y
   trazos finos; **no** mide belleza, equilibrio visual ni si dos páginas se parecen demasiado.
-  Usa **Borrar y crear otro** u **Otro encuadre** en lo que no te guste.
+  Usa **Elegir otro** o la papelera en lo que no te guste.
 - Las páginas especiales (misteriosos, naturaleza, soluciones) no se puntúan: revísalas a ojo.
 
-Debajo aparece la línea **Variedad**: los pares de páginas **gemelas**, que se ven casi iguales
+Al lado aparece cuántos pares hay de páginas parecidas: los pares de páginas **gemelas**, que se ven casi iguales
 al hojear, en cualquier lugar del libro. Se marcan con borde naranja punteado y una nota
-(«≈ gemela de la pág. 38 (90 %)»). Rehazlas con el botón o con **Borrar y crear otro**, que cambia
+(«≈ se parece a la 38 (90 %)»). Rehazlas con el botón o con el dado de la vista grande, que cambia
 también la forma exterior y la estructura.
 
 **Criterio para continuar:** ninguna página roja, media ≥ 70 y sin páginas gemelas.

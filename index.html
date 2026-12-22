@@ -224,9 +224,53 @@
     #sideTabs sl-tab::part(base) { padding: 10px 7px; font-size: 0.85rem; }
     #sideTabs sl-tab-panel::part(base) { padding: 16px 0 8px; }
 
-    #reviewGrid {
+    sl-dialog.editor { --width: min(1240px, 97vw); --body-spacing: 16px; }
+    sl-dialog.editor::part(panel) { max-height: 96vh; max-width: 97vw; }
+    .ed-bar { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 8px; padding: 10px 16px 6px; background: var(--sl-panel-background-color, #fff); border-bottom: 1px solid var(--m3-outline); }
+    .ed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .ed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ed-selection { padding: 6px 10px; border-radius: 8px; background: var(--sl-color-primary-100); }
+    .ed-move { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+    .ed-move input { width: 58px; padding: 5px 6px; border: 1px solid var(--m3-outline); border-radius: 6px; font: inherit; }
+    .recipe-pill[aria-pressed="true"], .recipe-pill[aria-pressed="true"]:hover { background: var(--m3-primary); color: #fff; border-color: var(--m3-primary); }
+    #reviewGrid[data-filter="quitadas"] { display: none; }
+    #reviewGrid[data-filter="flojas"] .review-card:not(.weak), #reviewGrid[data-filter="parecidas"] .review-card:not(.twin),
+    #reviewGrid[data-filter="cambiadas"] .review-card:not(.changed, .pinned) { display: none; }
+    .review-card { position: relative; }
+    .review-card[draggable="true"] { cursor: grab; }
+    .review-card.selected { outline: 3px solid var(--m3-primary); outline-offset: -1px; }
+    .review-card.drop-here { box-shadow: -5px 0 0 0 var(--app-accent-strong); }
+    .review-card .pick { position: absolute; top: 4px; left: 4px; z-index: 1; padding: 6px; line-height: 0; background: rgba(255,255,255,.9); border-radius: 8px; cursor: pointer; }
+    .review-card .pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--m3-primary); cursor: pointer; }
+    .card-tools { display: flex; justify-content: space-between; margin-top: auto; }
+    .card-tools sl-icon-button::part(base) { padding: 6px; min-width: 0; }
+    .card-tools sl-icon-button { min-width: 0; }
+    .view-book sl-button { flex-shrink: 0; white-space: nowrap; }
+    .meta-footer #bookPick span { display: inline; white-space: pre; }
+    @media (max-width: 600px) {
+      sl-dialog.editor { --footer-spacing: 10px; --header-spacing: 12px 16px; }
+      #reviewDialog::part(footer) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #reviewDialog > sl-button[slot="footer"] { margin: 0; }
+      .view-book { gap: 0; }
+      .meta-footer #bookPick .wide-only { display: none; }
+      .meta-footer .view-book .book-pos { min-width: 104px; }
+      .meta-footer #bookPick sl-icon { display: none; }
+      .view-book sl-icon-button { font-size: 1rem; }
+      .view-book sl-icon-button::part(base) { padding: 8px 6px; min-width: 0; }
+    }
+    .review-card.pinned [data-act="fijar"] { color: var(--app-accent-strong); }
+    @media (max-width: 380px) { body.in-book .meta-footer { padding-left: 4px; padding-right: 4px; } .meta-footer .view-book .book-pos { min-width: 92px; } }
+    .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; min-height: 60px; }
+    .pick-card { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 2px solid var(--m3-outline); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; color: inherit; text-align: center; }
+    .pick-card:hover { border-color: var(--sl-color-primary-400); }
+    .pick-card[aria-pressed="true"] { border-color: var(--app-accent-strong); box-shadow: 0 0 0 2px var(--app-accent-line); }
+    .pick-card:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
+    .pick-card .thumb svg { display: block; width: 100%; height: auto; max-height: 200px; }
+    .pick-card .meta { font-size: 0.72rem; color: var(--m3-on-surface-variant); }
+    .pick-footer { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 10px; text-align: left; }
+    #reviewGrid, #removedGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
       gap: 12px;
     }
 
@@ -1029,6 +1073,7 @@
               <sl-checkbox id="bookVary" class="advanced-only" checked>Variar estilo, pétalos, composición y marco entre páginas</sl-checkbox>
               <sl-checkbox id="bookChapters" class="advanced-only" checked>Agrupar en capítulos, cada uno con su portadilla</sl-checkbox>
               <div class="row-actions">
+                <sl-button id="bookAdd" size="small"><sl-icon slot="prefix" name="plus-lg"></sl-icon>Añadir páginas</sl-button>
                 <sl-button id="bookShuffle" size="small"><sl-icon slot="prefix" name="shuffle"></sl-icon>Barajar los dibujos</sl-button>
                 <sl-button id="bookShuffleBack" size="small" variant="text" style="display:none;">Volver a los anteriores</sl-button>
               </div>
@@ -1061,7 +1106,7 @@
                   <sl-option value="0.33">1 de cada 3</sl-option>
                 </sl-select>
                 <sl-checkbox id="bookMixUses" size="small" checked>Alternar la presentación de las ilustraciones (figura rellena, corona de copias, medallón)</sl-checkbox>
-                <sl-checkbox id="bookFigureThin" size="small" help-text="Los trazos de más de ~4 mm pasan a ser dos líneas con hueco para colorear. Revisa el resultado en «Revisar todas».">Vaciar los trazos muy gruesos de las ilustraciones</sl-checkbox>
+                <sl-checkbox id="bookFigureThin" size="small" help-text="Los trazos de más de ~4 mm pasan a ser dos líneas con hueco para colorear. Revisa el resultado en «Editar páginas».">Vaciar los trazos muy gruesos de las ilustraciones</sl-checkbox>
               </div>
               <p id="bookImagesInfo" class="hint"></p>
             </sl-details>
@@ -1179,10 +1224,11 @@
 
             <!-- Barra fija de acciones KDP -->
             <div id="bookActionBar">
+              <sl-button id="bookRecover" size="small" style="display:none; width:100%; margin-bottom:6px;"><sl-icon slot="prefix" name="arrow-counterclockwise"></sl-icon>Recuperar mi edición anterior</sl-button>
               <div id="bookStickyInfo" class="hint" aria-live="polite"></div>
               <div class="actions">
                 <sl-button id="reviewBook" variant="primary" outline size="medium" pill>
-                  Revisar todas
+                  Editar páginas
                 </sl-button>
                 <sl-button id="downloadBook" class="btn-accent" size="medium" pill>
                   Crear libro (PDF)
@@ -1358,7 +1404,10 @@
           <span class="book-pos" aria-live="polite"><b id="bookPos">—</b> <small id="bookPosPdf"></small></span>
           <sl-icon-button id="bookNext" name="chevron-right" label="Dibujo siguiente"></sl-icon-button>
           <span id="bookPageInfo" class="wide-only"></span>
-          <sl-button id="bookSwap" size="small" pill><sl-icon slot="prefix" name="dice-5"></sl-icon>Cambiar</sl-button>
+          <sl-button id="bookPick" size="small" pill title="Elegir otro dibujo entre varios"><sl-icon slot="prefix" name="grid-3x3-gap"></sl-icon>Elegir<span class="wide-only"> otro</span></sl-button>
+          <sl-icon-button id="bookSwap" name="dice-5" label="Otro dibujo al azar"></sl-icon-button>
+          <sl-icon-button id="bookDrop" name="trash" label="Quitar del libro esta página"></sl-icon-button>
+          <sl-icon-button id="bookUndo" name="arrow-counterclockwise" label="Deshacer el último cambio del libro" disabled></sl-icon-button>
         </div>
       </div>
     </div>
@@ -1379,28 +1428,59 @@
     <sl-button slot="footer" variant="primary" id="closeGallery">Cerrar</sl-button>
   </sl-drawer>
 
-  <!-- Revisión del libro: cambiar las páginas que no sirven antes de crear el PDF -->
-  <sl-dialog id="reviewDialog" label="Revisar páginas del libro" style="--width: min(1100px, 96vw);">
-    <p class="hint" style="margin-bottom:6px;">
-      Revisa cada página: <b>Borrar y crear otro</b> la cambia por un mandala nuevo; <b>Otro encuadre</b> cambia su composición.
-      Etiqueta roja <b>Floja</b> = difícil de colorear (dice por qué); borde ámbar punteado = casi igual a otra.
-    </p>
-    <details class="hint" style="margin-bottom:12px;"><summary style="cursor:pointer;">Cómo se puntúa y qué hace cada botón</summary><p class="hint">
-      Cada página muestra su <b>facilidad para colorear</b> (0–100; las rojas dicen por qué):
-      verde ≥ 80, naranja 60–79, <span style="color:var(--state-bad)">rojo &lt; 60 = floja</span>.
-      Las páginas <span style="color:var(--state-warn)">gemelas</span> (casi iguales a otra del libro) llevan borde naranja punteado.
-      <b>Rehacer flojas y gemelas</b> prueba varios diseños nuevos para cada una y se queda con el mejor que no repita otra página.
-      Con el <b>control de calidad automático</b> activado, esto ocurre solo al abrir la revisión y al crear el PDF.
-      ¿Una página se ve mal? Pulsa <b>Borrar y crear otro</b>: se descarta y aparece al instante un mandala nuevo en su lugar.
-      <b>Otro encuadre</b> cambia la composición de esa página.
-      Los cambios se aplican al crear el libro y se mantienen mientras no cambies el número de diseño.
-    </p></details>
-    <p id="reviewQuality" class="hint" style="margin-bottom:12px;"></p>
+  <!-- Edición final: qué páginas se quitan, cuáles se ponen y en qué orden -->
+  <sl-dialog id="reviewDialog" class="editor" label="Editar las páginas del libro">
+    <div class="ed-bar">
+      <div class="ed-row">
+        <div id="edFilters" class="ed-group" role="group" aria-label="Qué páginas mostrar"></div>
+        <div class="ed-group">
+          <sl-icon-button id="edUndo" name="arrow-counterclockwise" label="Deshacer (Ctrl+Z)" title="Deshacer (Ctrl+Z)" disabled></sl-icon-button>
+          <sl-icon-button id="edRedo" name="arrow-clockwise" label="Rehacer (Ctrl+Y)" title="Rehacer (Ctrl+Y)" disabled></sl-icon-button>
+          <sl-button id="edAdd" size="small" variant="primary"><sl-icon slot="prefix" name="plus-lg"></sl-icon>Añadir páginas</sl-button>
+        </div>
+      </div>
+      <div id="edSelection" class="ed-row ed-selection" style="display:none;">
+        <b id="edSelCount" aria-live="polite"></b>
+        <div class="ed-group">
+          <sl-button id="edDrop" size="small" variant="danger" outline>Quitar</sl-button>
+          <sl-button id="edSwap" size="small">Cambiar al azar</sl-button>
+          <sl-button id="edPin" size="small">Fijar / soltar</sl-button>
+          <label class="ed-move">Llevar a la <input id="edMoveTo" type="number" min="1" value="1"></label>
+          <sl-button id="edMove" size="small">Mover</sl-button>
+          <sl-button id="edClear" size="small" variant="text">Cancelar</sl-button>
+        </div>
+      </div>
+      <p class="hint"><span id="edCount" aria-live="polite"></span> · <span id="reviewQuality"></span></p>
+    </div>
+    <details class="hint" style="margin:0 0 12px;"><summary style="cursor:pointer;">Cómo se edita</summary>
+      <p class="hint" style="margin-top:6px;"><b>Elegir otro</b> propone ocho dibujos y tus favoritos. La papelera quita la página; la recuperas en «Quitadas».
+      Arrastra una tarjeta, o usa las flechas, para cambiarla de sitio. La chincheta la <b>fija</b>: ni «Cambiar al azar» ni el control de calidad la tocan.
+      Marca varias casillas para quitarlas o moverlas a la vez (con Mayús, un tramo entero).
+      El número es la facilidad para colorear: por debajo de 60 la página es <b>floja</b>; borde punteado, se parece mucho a otra.</p>
+    </details>
     <div id="reviewGrid"></div>
-    <sl-button slot="footer" id="reviewReset" variant="text">Deshacer todos los cambios</sl-button>
-    <sl-button slot="footer" id="reviewFixWeak" variant="warning" outline disabled>Rehacer flojas y gemelas</sl-button>
+    <div id="removedGrid" style="display:none;"></div>
+    <sl-button slot="footer" id="reviewReset" variant="text">Volver al automático</sl-button>
+    <sl-button slot="footer" id="reviewFixWeak" disabled>Rehacer flojas y parecidas</sl-button>
+    <sl-button slot="footer" id="reviewClose">Listo</sl-button>
     <sl-button slot="footer" id="reviewCreate" class="btn-accent">Crear libro (PDF)</sl-button>
-    <sl-button slot="footer" id="reviewClose" variant="primary">Listo</sl-button>
+  </sl-dialog>
+
+  <!-- Elegir un reemplazo o añadir páginas -->
+  <sl-dialog id="pickDialog" class="editor" label="Añadir páginas al libro">
+    <p id="pickHelp" class="hint" style="margin-bottom:10px;"></p>
+    <div class="ed-row"><b>Mandalas nuevos</b><sl-button id="pickMore" size="small"><sl-icon slot="prefix" name="dice-5"></sl-icon>Ver otros</sl-button></div>
+    <div id="pickNew" class="pick-grid"></div>
+    <div class="ed-row" style="margin-top:16px;"><b>Tu diseño y tus favoritos</b></div>
+    <div id="pickMine" class="pick-grid"></div>
+    <div slot="footer" id="pickFooter" class="pick-footer">
+      <sl-select id="pickWhere" size="small" value="repartidas" label="Dónde" placement="top">
+        <sl-option value="repartidas">Repartidas por el libro</sl-option>
+        <sl-option value="inicio">Al principio</sl-option>
+        <sl-option value="fin">Al final</sl-option>
+      </sl-select>
+      <sl-button id="pickConfirm" variant="primary" disabled>Añadir</sl-button>
+    </div>
   </sl-dialog>
 
   <!-- Modal de Proyectos de Libro -->

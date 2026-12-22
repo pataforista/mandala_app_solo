@@ -167,7 +167,7 @@ export function checkFigure(fig, use, meta = {}) {
   // huecos sueltos que parecen defectos de impresión. Esas figuras quedan fuera siempre.
   if (use !== "extra") {
     if (m.solidFrac > 0.02 || m.inkFrac > 0.5) add("error", `Zonas negras macizas (${Math.round(Math.max(m.solidFrac, m.inkFrac > 0.5 ? m.inkFrac : 0) * 100)} % de la figura): en el libro saldrán como manchas.`, "Usa el tipo «Dibujo / grabado», sube «Simplificar» o elige otra imagen.", TOOLS.detail);
-    else if (m.solidFrac > 0.01) add("warn", "Algunos trazos muy gruesos: quedarán como bandas negras.", "Sube «Simplificar» o revisa la página en «Revisar páginas».", TOOLS.detail);
+    else if (m.solidFrac > 0.01) add("warn", "Algunos trazos muy gruesos: quedarán como bandas negras.", "Sube «Simplificar» o revisa la página en «Editar páginas».", TOOLS.detail);
     else add("ok", "Sin manchas negras.");
   }
 
