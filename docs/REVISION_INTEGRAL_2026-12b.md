@@ -29,3 +29,9 @@ Las pruebas fallan si falta alguno de los dos.
 - Safari y Android reales: sin probar (sólo Chromium).
 - Las distribuciones dúo, trío y collage adaptan el diseño a cuadrados: no son copia exacta de la vista previa (la app lo dice).
 - Los motores «Radial» y «Modular» siguen por debajo del clásico en facilidad para colorear.
+
+## Repaso final
+
+El service worker guardaba respuestas redirigidas: en alojamientos que redirigen `index.html` a `/` (Cloudflare Pages) la app no
+abría sin conexión. Corregido y probado, también al actualizar desde la versión con Workbox. Barrido de 307 estados de los
+controles sin errores.

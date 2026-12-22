@@ -3252,7 +3252,10 @@ function bindUI() {
         // (localStorage) y son más recientes que este autoguardado
         const payload = { ...saved, bookSettings: undefined };
         if (urlHasState) { payload.state = undefined; if (!sameSeed) payload.bookOverrides = undefined; }
+        // El proyecto abierto en esta pestaña manda sobre el del autoguardado, que puede ser anterior
+        const open = currentProjectId ? { id: currentProjectId, name: currentProjectName } : null;
         await applyProjectPayload(payload, saved.name);
+        if (open) setCurrentProject(open.id, open.name);
         console.log("Restored previous session from autosave");
       }
     } catch(e) {

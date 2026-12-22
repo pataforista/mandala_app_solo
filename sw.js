@@ -12,7 +12,7 @@ const PRECACHE = [
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
   { url: 'index.html', revision: '6f5f673997' },
-  { url: 'js/app.js', revision: 'eb014ae848' },
+  { url: 'js/app.js', revision: '1260b94707' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },
   { url: 'js/core/bookPlan.js', revision: '44fae27ad7' },
@@ -134,10 +134,20 @@ const CACHE = 'mandala-app-v1';
 const PACKAGES = 'figure-packages';
 const NETWORK_TIMEOUT_MS = 4000;
 
+// Algunos alojamientos (Cloudflare Pages) redirigen index.html a «/» y x.html a «/x». El navegador
+// no acepta una copia redirigida al abrir una página: se guarda sólo el contenido.
+async function plain(res) {
+  return res.redirected ? new Response(await res.blob(), { status: res.status, headers: { 'Content-Type': res.headers.get('Content-Type') || '' } }) : res;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(PRECACHE.map(e => new Request(e.url, { cache: 'no-cache' })));
+    await Promise.all(PRECACHE.map(async (e) => {
+      const res = await fetch(e.url, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`${e.url}: HTTP ${res.status}`);
+      await cache.put(e.url, await plain(res));
+    }));
     await self.skipWaiting();
   })());
 });
@@ -158,9 +168,11 @@ self.addEventListener('activate', (event) => {
 
 // La copia guardada, sin mirar los parámetros (el diseño va en la URL: index.html?seed=…)
 async function cached(request) {
-  const url = new URL(request.url);
-  const isRoot = request.mode === 'navigate' && url.pathname === new URL(self.registration.scope).pathname;
-  return caches.match(isRoot ? 'index.html' : request, { ignoreSearch: true });
+  const hit = await caches.match(request, { ignoreSearch: true });
+  if (hit || request.mode !== 'navigate') return hit;
+  const { pathname } = new URL(request.url);
+  // «/» es index.html y «/preprocesar» es preprocesar.html
+  return caches.match(pathname === new URL(self.registration.scope).pathname ? 'index.html' : `${pathname}.html`);
 }
 
 async function networkFirst(event) {
@@ -177,7 +189,7 @@ async function networkFirst(event) {
   const slow = new Promise(resolve => setTimeout(() => resolve(saved), NETWORK_TIMEOUT_MS));
   const fresh = network.then(async (res) => {
     if (!res.ok) return res.status >= 500 ? saved : res;
-    if (!new URL(request.url).search) {
+    if (!new URL(request.url).search && !res.redirected && res.type === 'basic') {
       const copy = res.clone();
       event.waitUntil(caches.open(CACHE).then(c => c.put(request, copy)).catch(() => {}));
     }

@@ -19,3 +19,9 @@ test("sw.js: guarda todos los archivos de la app y no depende de otros servidore
   const urls = precacheEntries(sw).map(e => e.url);
   for (const f of ["js/app.js", "js/core/imageWorker.js", "vendor/shoelace/shoelace.js", "vendor/fonts/rubik.woff2"]) assert.ok(urls.includes(f), f);
 });
+
+test("sw.js: no guarda respuestas redirigidas (Cloudflare Pages), que romperían la app sin conexión", () => {
+  const sw = fs.readFileSync("sw.js", "utf8");
+  assert.match(sw, /cache\.put\(e\.url, await plain\(res\)\)/);
+  assert.ok(!/\.addAll\(/.test(sw), "addAll guarda las respuestas tal cual, redirigidas incluidas");
+});
