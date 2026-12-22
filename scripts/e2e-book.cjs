@@ -1,16 +1,14 @@
 // Prueba de punta a punta: abre la app en Chromium, pide un libro de 28 mandalas, guarda el PDF
 // y comprueba el aviso final, el número de páginas y que la app no dio errores.
-// Los archivos de la app y las librerías de CDN se sirven desde la propia prueba (sin servidor).
+// Los archivos de la app se sirven desde la propia prueba (sin servidor ni red).
 //   npm run e2e            (español e inglés)
 //   node scripts/e2e-book.cjs <carpeta de salida> [es|en]
-// Requiere Playwright con Chromium (en los entornos de Claude Code ya viene instalado) y las
-// devDependencies del proyecto (npm install): Shoelace y jsPDF se sirven desde node_modules.
+// Requiere Playwright con Chromium (en los entornos de Claude Code ya viene instalado).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
-const VENDOR = path.join(ROOT, "node_modules");
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const serve = (route, file) => {
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: "no" });
   route.fulfill({ status: 200, contentType: MIME[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file), headers: { "access-control-allow-origin": "*" } });
@@ -25,8 +23,6 @@ const serve = (route, file) => {
   p.on("console", (m) => { if (m.type() === "error" && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   p.on("pageerror", (e) => errs.push("PAGEERROR " + e.message.slice(0, 200)));
   await p.route("http://app.local/**", (r) => { const u = new URL(r.request().url()); serve(r, path.join(ROOT, decodeURIComponent(u.pathname))); });
-  await p.route("https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/**", (r) => serve(r, path.join(VENDOR, "@shoelace-style/shoelace", new URL(r.request().url()).pathname.split("shoelace@2.19.1/")[1])));
-  await p.route("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", (r) => serve(r, path.join(VENDOR, "jspdf/dist/jspdf.umd.min.js")));
   await p.goto("http://app.local/index.html", { waitUntil: "load" });
   await p.waitForFunction(() => !!customElements.get("sl-button") && !!window.jspdf, null, { timeout: 30000 });
   await p.waitForTimeout(1500);

@@ -8,14 +8,14 @@
   <link rel="icon" href="favicon.ico" type="image/png" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#4A5664" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/cdn/themes/light.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-  <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.19.1/cdn/shoelace.js"></script>
+  <!-- Todo se sirve desde el repositorio (npm run vendor): la app arranca sin CDN y sin conexión -->
+  <link rel="stylesheet" href="vendor/shoelace/light.css" />
+  <script type="module" src="vendor/shoelace/shoelace.js"></script>
   <!-- jsPDF va en el repositorio: sin él no se crea ningún PDF, y desde un CDN fallaba sin red -->
   <script src="vendor/jspdf-2.5.1.umd.min.js"></script>
   <style>
+    @font-face { font-family: 'Rubik'; src: url('vendor/fonts/rubik.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
+    @font-face { font-family: 'DM Sans'; src: url('vendor/fonts/dm-sans.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
     @font-face {
       font-family: 'Sekaiwo';
       src: url('assets/sekaiwo/SekaiwoRegular.ttf') format('truetype');
@@ -425,7 +425,7 @@
       header { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
       .brand { gap: 4px; min-width: 0; }
       .brand h1 { font-size: 1.1rem; white-space: nowrap; }
-      .header-actions { gap: 4px; }
+      .header-actions { gap: 4px; flex-wrap: nowrap; }
       .header-actions sl-button::part(label) { padding-inline: 8px; }
       main { display: flex; flex-direction: column; overflow: visible; }
       #stage-container {
@@ -441,6 +441,12 @@
       }
       #sidebar sl-select, #sidebar sl-input, #sidebar sl-button { max-width: 100%; }
     }
+    /* Teléfono: título en una fila y las tres acciones en otra (antes ocupaban tres) */
+    @media (max-width: 600px) {
+      .wide-only { display: none; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      #openGallery::part(label)::first-letter { text-transform: uppercase; }
+    }
     /* El cuerpo de sl-tab-group trae overflow:auto, que anula position:sticky dentro de las pestañas */
     #sideTabs::part(body) { overflow: visible; }
     #bookActionBar {
@@ -449,13 +455,15 @@
       background: var(--m3-surface, #fff);
       border-top: 1px solid var(--m3-outline);
     }
+    /* En escritorio la barra lateral tiene 24 px de relleno: sin esto, el contenido asomaba por debajo */
+    @media (min-width: 901px) { #bookActionBar { bottom: -24px; padding-bottom: 16px; } }
     #bookActionBar .hint { margin: 0 0 6px; }
     /* Los dos botones no cabían en los 360 px de la barra lateral: «Crear libro (PDF)» se salía
        8 px. Relleno más corto y, si aun así no caben (letra grande), pasan a dos filas. */
     #bookActionBar .actions { display: flex; flex-wrap: wrap; gap: 6px; }
     #bookActionBar .actions sl-button { flex: 1 1 auto; min-width: 0; }
     #bookActionBar .actions sl-button::part(label) { padding-inline: 8px; }
-    #bookActionBar .actions sl-button::part(prefix) { padding-inline-start: 12px; }
+    #bookActionBar .actions sl-button::part(prefix) { display: none; }
 
     /* Modo Rápido vs Modo Estudio y Acordeones KDP */
     .mode-quick .advanced-only { display: none !important; }
@@ -532,8 +540,11 @@
       align-items: center;
       gap: 6px;
       color: var(--m3-on-surface);
+      flex: none;
     }
+    .step-num { white-space: pre; margin-right: -6px; }
     .step-badge {
+      min-width: 0;
       font-size: 0.67rem;
       font-weight: 600;
       padding: 2px 7px;
@@ -577,6 +588,11 @@
     }
     .recipe-pill:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
     @media (pointer: coarse) { .recipe-pill { min-height: 32px; padding: 4px 10px; } }
+    .recipe-pill[aria-current] { background: var(--m3-primary); color: #fff; border-color: var(--m3-primary); }
+    .favorite-card { border: 1px solid var(--m3-outline); padding: 8px; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+    .favorite-thumb { border: 0; padding: 0; background: #fff; cursor: pointer; border-radius: 6px; overflow: hidden; min-height: 60px; }
+    .favorite-thumb img, .favorite-thumb svg { display: block; width: 100%; height: auto; }
+    .favorite-thumb:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
     .recipe-pill.star {
       background: var(--app-accent-soft);
       color: var(--app-accent-ink);
@@ -615,7 +631,7 @@
       <sl-tooltip content="Abre los diseños que guardaste y los últimos que viste">
         <sl-button id="openGallery" variant="text" size="medium">
           <sl-icon slot="prefix" name="collection"></sl-icon>
-          Mis favoritos
+          <span class="wide-only">Mis</span> favoritos
         </sl-button>
       </sl-tooltip>
       <sl-tooltip content="Guarda este diseño en «Mis favoritos» (tecla S)">
@@ -626,7 +642,7 @@
       </sl-tooltip>
       <sl-dropdown placement="bottom-end">
         <sl-button slot="trigger" variant="primary" pill caret>
-          Descargar página
+          Descargar<span class="wide-only"> página</span>
         </sl-button>
         <sl-menu id="downloadMenu">
           <sl-menu-item id="download">SVG (vectorial, editable)</sl-menu-item>
@@ -679,9 +695,9 @@
               <div class="quick-start-title"><sl-icon name="lightning-charge"></sl-icon> Rápido: prueba al azar hasta que te guste</div>
               <sl-button id="magicShuffle" class="btn-accent-outline" size="medium" pill style="width: 100%;">
                 <sl-icon slot="prefix" name="shuffle"></sl-icon>
-                Sorpréndeme: cambiar todo al azar
+                Sorpréndeme
               </sl-button>
-              <p class="hint">El dado <sl-icon name="dice-5" aria-hidden="true"></sl-icon> cambia sólo el dibujo y conserva tus ajustes. «Sorpréndeme» cambia también estilo, pétalos, composición y marco. Si te equivocas, <b>Deshacer</b> (arriba) vuelve al anterior.</p>
+              <p class="hint">El dado <sl-icon name="dice-5" aria-hidden="true"></sl-icon> cambia sólo el dibujo y conserva tus ajustes. «Sorpréndeme» cambia también estilo, pétalos, composición y marco, y respeta tu nivel de dificultad. Si te equivocas, <b>Deshacer</b> (arriba) vuelve al anterior.</p>
             </div>
             <details class="shortcuts">
               <summary>Atajos de teclado</summary>
@@ -736,7 +752,7 @@
               <sl-option value="esquinas">Sólo esquinas</sl-option>
               <sl-option value="recinto">Recinto cuadrado con puertas (yantra)</sl-option>
             </sl-select>
-            <sl-range id="petals" label="Pétalos" min="6" max="96" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
+            <sl-range id="petals" label="Pétalos" min="6" max="96" step="2" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
             <sl-range id="complexity" label="Complejidad" min="20" max="320" value="130" help-text="Más alto = más anillos y piezas pequeñas."></sl-range>
             <sl-checkbox id="outlineMode">
               <span style="font-weight: 600; color: var(--m3-primary);">Sólo contornos</span>
@@ -808,6 +824,7 @@
         <sl-details id="imageAccordionItem">
           <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="image"></sl-icon> Foto dentro del mandala</span>
           <div class="control-group" style="padding: 12px 0;">
+            <p class="hint">Repite los bordes de la foto como un caleidoscopio: la figura deja de reconocerse. Para que se reconozca, súbela en la pestaña «Imágenes».</p>
             <input type="file" id="imageUpload" accept="image/*" style="display: none;">
             <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
               <sl-button id="uploadBtn" variant="primary" size="small" pill style="flex: 1;">
@@ -831,8 +848,8 @@
             <sl-details>
               <span slot="summary" class="section-title" style="margin:0;"><sl-icon name="file-earmark-pdf"></sl-icon> Exportar esta página</span>
               <div class="control-group" style="padding: 12px 0;">
-                <sl-select id="pageLayout" label="Distribución del PDF" value="classic" size="small">
-                  <sl-option value="classic">Clásico (1 solo)</sl-option>
+                <sl-select id="pageLayout" label="Distribución del PDF" value="classic" size="small" help-text="«Página completa» es igual que la vista previa. Las demás repiten el diseño, adaptado a cuadrados más pequeños.">
+                  <sl-option value="classic">Página completa</sl-option>
                   <sl-option value="duo">Dúo (2 mandalas)</sl-option>
                   <sl-option value="mirror">Espejo (2 simétricos)</sl-option>
                   <sl-option value="trio">Trío (3 mandalas)</sl-option>
@@ -1129,7 +1146,10 @@
 
         <!-- ===== Mis imágenes ===== -->
         <sl-tab-panel name="imagenes">
-          <p id="imagesNeedClassic" class="hint" style="display:none;">Las imágenes sólo funcionan con el motor <b>Clásico</b> (Diseñar → Motor y vista previa).</p>
+          <div id="imagesNeedClassic" style="display:none;">
+            <p class="hint" style="margin-bottom:8px;">Las imágenes sólo funcionan con el motor <b>Clásico</b>, y ahora usas otro.</p>
+            <sl-button id="btnUseClassic" size="small" variant="primary">Cambiar al motor Clásico</sl-button>
+          </div>
           <div id="centerArtAccordionItem" class="control-group">
             <p style="font-size: 0.72rem; color: var(--m3-on-surface-variant); margin: 0;">
               Sube caricaturas, grabados o pinturas: se convierten en contorno y su interior se rellena con mandalas.
@@ -1294,12 +1314,13 @@
   </main>
 
   <!-- Gallery Drawer -->
-  <sl-drawer label="Mis Favoritos" id="galleryDrawer" style="--size: 400px;">
+  <sl-drawer label="Mis favoritos" id="galleryDrawer" style="--size: 400px;">
     <div style="padding: 12px; display: flex; flex-direction: column; gap: 16px;">
       <div id="galleryContainer" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <!-- Favoritos -->
       </div>
       <sl-divider></sl-divider>
+      <div class="hint" style="font-weight:600;">Últimos diseños que viste</div>
       <div id="recentContainer" style="display: flex; flex-wrap: wrap; gap: 8px;">
         <!-- Recientes -->
       </div>

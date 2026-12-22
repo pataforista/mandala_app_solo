@@ -5,7 +5,6 @@ import { bookLayout } from "./kdp.js";
 import { encodeGrayPng, rgbaToGray } from "./grayPng.js";
 import { mulberry32 } from "./prng.js";
 
-const RENDER_PX_PER_MM = 300 / 25.4; // 300 DPI: estándar de imprenta para libros
 
 // Traducciones para las páginas internas del libro
 export const BOOK_TEXTS = {
@@ -58,14 +57,7 @@ export async function svgStringToImageData(svgString, widthPx, heightPx) {
  * baja la resolución hasta que quepa y devuelve los DPI realmente usados.
  */
 export async function downloadPng(filename, svgString, widthMm, heightMm, dpi = 300) {
-  let usedDpi = dpi;
-  let wPx = Math.ceil(widthMm * usedDpi / 25.4);
-  let hPx = Math.ceil(heightMm * usedDpi / 25.4);
-  while (!canvasWorks(wPx, hPx) && usedDpi > 72) {
-    usedDpi = Math.max(72, Math.floor(usedDpi * 0.75));
-    wPx = Math.ceil(widthMm * usedDpi / 25.4);
-    hPx = Math.ceil(heightMm * usedDpi / 25.4);
-  }
+  const { dpi: usedDpi, wPx, hPx } = fittingCanvas(widthMm, heightMm, dpi);
   // Tamaño explícito en píxeles: un SVG con width="100%" no tiene tamaño propio como imagen
   const sized = svgString.replace(/<svg\b([^>]*)>/, (m, attrs) => {
     const clean = attrs.replace(/\s(width|height)="[^"]*"/g, "");
@@ -80,35 +72,24 @@ export async function downloadPng(filename, svgString, widthMm, heightMm, dpi = 
 }
 
 /**
- * Simple PDF export - convert SVG to image and embed in PDF
+ * PDF de una página con el SVG a tamaño completo, en grises y sin transparencias (como el libro).
  */
-export async function downloadPdf(filename, svgString, widthMm, heightMm) {
-  try {
-    // Check if jsPDF is loaded
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      throw new Error("jsPDF no está cargado correctamente");
-    }
-
-    const wPx = Math.ceil(widthMm * RENDER_PX_PER_MM);
-    const hPx = Math.ceil(heightMm * RENDER_PX_PER_MM);
-
-    // Convert SVG to image data
-    const imageData = await svgStringToImageData(svgString, wPx, hPx);
-
-    // Create PDF
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({
-      orientation: widthMm > heightMm ? "landscape" : "portrait",
-      unit: "mm",
-      format: [widthMm, heightMm]
-    });
-
-    doc.addImage(imageData, "PNG", 0, 0, widthMm, heightMm);
-    doc.save(filename);
-  } catch (error) {
-    console.error("PDF download failed:", error);
-    throw error;
-  }
+export async function downloadPdf(filename, svgString, widthMm, heightMm, dpi = 300) {
+  if (!window.jspdf || !window.jspdf.jsPDF) throw new Error("jsPDF no está cargado correctamente");
+  const { dpi: usedDpi, wPx, hPx } = fittingCanvas(widthMm, heightMm, dpi);
+  const canvas = await svgToCanvas(svgString, wPx, hPx);
+  const png = await canvasToGrayPng(canvas);
+  canvas.width = canvas.height = 0;
+  const pdf = new window.jspdf.jsPDF({
+    orientation: widthMm > heightMm ? "landscape" : "portrait",
+    unit: "mm",
+    format: [widthMm, heightMm],
+    compress: true,
+    putOnlyUsedFonts: true,
+  });
+  pdf.addImage(png, "PNG", 0, 0, widthMm, heightMm, undefined, "NONE");
+  pdf.save(filename);
+  return usedDpi;
 }
 
 /**
@@ -230,9 +211,13 @@ export async function downloadBatchPdf(filename, states, generateFn, widthMm, he
     let contentPage = 0;
 
     const report = async (label) => {
-      if (!onProgress) return;
-      onProgress(rendered, states.length, label);
+      onProgress?.(rendered, states.length, label);
       await yieldUI();
+      if (signal?.aborted) {
+        const err = new Error("Descarga cancelada por el usuario");
+        err.name = "AbortError";
+        throw err;
+      }
     };
 
     // === Cover page ===
@@ -451,6 +436,14 @@ function blankCanvas(widthPx, heightPx) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true }); // lienzo por CPU: no depende de la GPU
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, widthPx, heightPx);
   return canvas;
+}
+
+/** Lienzo para widthMm×heightMm a la mayor resolución (≤ dpi) que admite este equipo. */
+function fittingCanvas(widthMm, heightMm, dpi) {
+  const size = (d) => ({ dpi: d, wPx: Math.ceil(widthMm * d / 25.4), hPx: Math.ceil(heightMm * d / 25.4) });
+  let fit = size(dpi);
+  while (!canvasWorks(fit.wPx, fit.hPx) && fit.dpi > 72) fit = size(Math.max(72, Math.floor(fit.dpi * 0.75)));
+  return fit;
 }
 
 /** ¿Puede el navegador dibujar en un lienzo de w×h? (Safari devuelve un lienzo vacío si no.) */

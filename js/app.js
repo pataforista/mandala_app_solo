@@ -1,8 +1,8 @@
 import { getStateFromURL, setStateToURL, randomSeed32 } from "./core/urlState.js";
-import { createDoc } from "./core/svgDoc.js";
+import { createDoc, presets as PAGE_PRESETS } from "./core/svgDoc.js";
 import { renderDocToSvgString } from "./core/svgRender.js";
 import { downloadTextFile, downloadPng, downloadPdf, downloadBatchPdf, downloadBookPdf, bookPageCount, flattenSvgElement, svgStringToImageData } from "./core/export.js";
-import { mulberry32, pick, rFloat, rInt } from "./core/prng.js";
+import { mulberry32, pick, rFloat } from "./core/prng.js";
 import { generateMandalaLayers } from "./generators/mandalaLayers.js";
 import { generateMandalaRadial } from "./generators/mandalaRadial.js";
 import { generateMandalaClassic } from "./generators/mandalaClassic.js";
@@ -95,6 +95,10 @@ export function showConfirm(message, { title = "Confirmar acción", confirmLabel
   });
 }
 
+// «Sorpréndeme»: diseños que prueba como mucho y puntuación con la que se conforma
+const SHUFFLE_TRIES = 5;
+const SHUFFLE_GOOD = 80;
+
 const historyMan = new StateHistory();
 const imgProc = new ImageProcessor();
 let currentImage = null;
@@ -174,6 +178,9 @@ if (btnCancelProgress) {
     }
   });
 }
+// Mientras se exporta, Esc o un clic fuera no cierran el aviso: la exportación seguía sin que se
+// viera ni se pudiera cancelar. Para pararla está «Cancelar».
+progressDialog?.addEventListener("sl-request-close", (e) => { if (activeExportAbortController) e.preventDefault(); });
 const progressStatus = document.getElementById("progressStatus");
 const progressBar = document.getElementById("progressBar");
 
@@ -324,7 +331,7 @@ const STRUCTURE_PRESETS = {
     frames: true, pageBorder: true,
   },
   yantra: {
-    petals: 9, complexity: 140, organic: 0.1, strokeWidth: 0.55,
+    petals: 10, complexity: 140, organic: 0.1, strokeWidth: 0.55,
     styleMode: "yantra", layer1Intensity: 0.95, layer2Intensity: 0.9, layer3Intensity: 0.9,
     layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.85, layer8Intensity: 0.4,
     frames: true, pageBorder: true,
@@ -341,31 +348,48 @@ const STRUCTURE_PRESETS = {
 
 const recentSeeds = [];
 
+// Pétalos que se dibujan: siempre pares, en la vista previa, las descargas y el libro
+const evenPetals = (n) => Math.max(6, Math.round(n / 2) * 2);
+
 // El selector «Nivel de dificultad» arranca en «Adulto»: los valores iniciales deben ser
 // los de ese nivel. Antes se partía de trazo 0,55 mm y celda mínima 3 mm², y el nivel
 // sólo se aplicaba al cambiarlo, así que un libro nuevo salía con línea fina sin avisar.
 Object.assign(DEFAULTS, COLORING_PRESETS[DEFAULTS.coloringPreset]);
 const state = getStateFromURL(DEFAULTS);
-// Un enlace o estado viejo puede traer una composición que ya no existe en el selector
-const VALID_COMPOSITIONS = ["centro", "fondo", "constelacion", "esquinas", "gigante", "medio"];
-if (!VALID_COMPOSITIONS.includes(state.composition)) state.composition = "centro";
 
-if (typeof state.frames === "string") state.frames = state.frames === "true";
-if (typeof state.pageBorder === "string") state.pageBorder = state.pageBorder === "true";
-if (typeof state.kaleidoscope === "string") state.kaleidoscope = state.kaleidoscope === "true";
-if (typeof state.textures === "string") state.textures = state.textures === "true";
-if (typeof state.spiroEnabled === "string") state.spiroEnabled = state.spiroEnabled === "true";
-if (typeof state.outlineMode === "string") state.outlineMode = state.outlineMode === "true";
-if (typeof state.pngDpi === "string") state.pngDpi = parseInt(state.pngDpi, 10);
-if (!state.pngDpi) state.pngDpi = 300;
-if (!state.previewQuality) state.previewQuality = "high";
-if (!state.layoutMode) state.layoutMode = "single";
-if (!state.layerPreset) state.layerPreset = "custom";
-if (!state.generatorType) state.generatorType = "classic";
-if (!state.structurePreset || !STRUCTURE_PRESETS[state.structurePreset]) state.structurePreset = "custom";
-if (!state.coloringPreset || !COLORING_PRESETS[state.coloringPreset]) state.coloringPreset = "adulto";
-
-if (state.styleMode === "hashiko") state.styleMode = "sashiko";
+// Un enlace, un favorito o un proyecto (de otra versión, o editado a mano) puede traer valores
+// que los controles no admiten: 99999 pétalos, un papel que no existe… Se ajustan a lo que la
+// app sabe dibujar para que la pantalla y el dibujo digan siempre lo mismo.
+const STATE_RANGES = {
+  petals: [6, 96], complexity: [20, 320], organic: [0, 1], strokeWidth: [0.1, 5], spacing: [0, 1], densityFactor: [0.2, 1.5],
+  minCellArea: [1, 8], detailSimplification: [0, 1], centerArtScale: [0.3, 0.55], figureDensity: [0, 1],
+  imageThreshold: [10, 240], imageZoom: [0.1, 3], imageScale: [0.5, 2.5], imageOffsetX: [-100, 100], imageOffsetY: [-100, 100], imageIntensity: [0, 1],
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => [`layer${n}Intensity`, [0, 1]])),
+};
+const COMPOSITIONS = ["centro", "fondo", "constelacion", "esquinas", "gigante", "medio"];
+const FRAME_STYLES = ["redondeado", "doble", "feston", "ninguno", "cordon", "ondas", "gotas", "esquinas", "recinto"];
+const STATE_CHOICES = {
+  preset: Object.keys(PAGE_PRESETS), styleMode: BOOK_STYLES, composition: COMPOSITIONS, frameStyle: FRAME_STYLES,
+  generatorType: ["classic", "layers", "radial"], previewQuality: ["low", "medium", "high"], layoutMode: ["single", "grid2x2", "grid3x3"],
+  pngDpi: [150, 300, 600], layerPreset: ["custom", "equilibrado", "centro", "borde", "alterno"],
+  // Las plantillas sin opción en el selector (azteca, yantra, céltico) lo dejarían en blanco
+  structurePreset: ["custom", "simple", "balanced", "detailed", "botanical", "geometric", "islamico"],
+  coloringPreset: Object.keys(COLORING_PRESETS), centerArt: ["ninguno", "figura", "medallon"],
+};
+function sanitizeState(s) {
+  if (s.styleMode === "hashiko") s.styleMode = "sashiko";
+  s.pngDpi = Number(s.pngDpi);
+  for (const [k, [min, max]] of Object.entries(STATE_RANGES)) {
+    const n = Number(s[k]);
+    s[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : DEFAULTS[k];
+  }
+  s.petals = evenPetals(s.petals);
+  for (const [k, list] of Object.entries(STATE_CHOICES)) if (!list.includes(s[k])) s[k] = DEFAULTS[k];
+  for (const [k, d] of Object.entries(DEFAULTS)) if (typeof d === "boolean") s[k] = s[k] === true || s[k] === "true";
+  s.seed = Number(s.seed) >>> 0;
+  return s;
+}
+sanitizeState(state);
 
 if (!stage || !presetEl || !petalsEl || !complexityEl || !organicEl || !seedInputEl || !structurePresetEl) {
   throw new Error("Faltan elementos esenciales de la UI. Verifica que el HTML esté completo.");
@@ -497,13 +521,13 @@ function updateGeneratorUI() {
   // Composición, marco y medallón sólo existen en el motor clásico
   const isClassic = state.generatorType === "classic";
   if (centerArtAccordionItem) centerArtAccordionItem.style.display = isClassic ? "flex" : "none";
-  const needClassic = document.getElementById("imagesNeedClassic");
+  const needClassic = document.getElementById("imagesNeedClassic"); // aviso con botón para cambiar de motor
   if (needClassic) needClassic.style.display = isClassic ? "none" : "block";
   // Controles que el motor clásico ignora: ocultarlos evita mover sliders sin efecto
   if (organicEl) organicEl.style.display = isClassic ? "none" : "block";
   if (kaleidoscopeEl) kaleidoscopeEl.style.display = isClassic ? "none" : "block";
   const compBox = document.getElementById("bookCompBox");
-  if (compBox) compBox.style.display = isClassic && document.getElementById("bookVary")?.checked !== false ? "grid" : "none";
+  if (compBox) compBox.style.display = document.getElementById("bookVary")?.checked !== false ? "grid" : "none";
   if (compositionEl) compositionEl.style.display = isClassic ? "block" : "none";
   if (frameStyleEl) frameStyleEl.style.display = isClassic ? "block" : "none";
   
@@ -580,105 +604,9 @@ function refreshRangeLabels() {
 }
 document.addEventListener("sl-input", (e) => { if (e.target?.tagName === "SL-RANGE") refreshRangeLabels(); });
 
-function render() {
-  prepareActiveThin();
-  refreshRangeLabels();
-  updateGeneratorUI();
-  seedText.textContent = String(state.seed >>> 0);
-
-  const doc = getCurrentDoc();
-  const { wMm, hMm } = doc.page;
-
-  // Aplicar LOD según previewQuality
-  let scaleComplexity = 1.0, scalePetals = 1.0;
-  switch (state.previewQuality) {
-    case "low":  scaleComplexity = 0.45; scalePetals = 0.6; break;
-    case "medium": scaleComplexity = 0.75; scalePetals = 0.8; break;
-    default: /* high */ break;
-  }
-
-  const effectiveComplexity = Math.max(20, Math.round(state.complexity * densityScale(state) * scaleComplexity));
-  const effectivePetals = Math.max(6, Math.round(state.petals * scalePetals / 2) * 2);
-
-  // Modo Collage
-  if (state.layoutMode !== "single") {
-    const cols = state.layoutMode === "grid2x2" ? 2 : 3;
-    const rows = cols;
-    const margin = 8;
-    const cellW = (wMm - margin * (cols + 1)) / cols;
-    const cellH = (hMm - margin * (rows + 1)) / rows;
-    const cellR = Math.min(cellW, cellH) / 2 - 4;
-
-    const allDefs = [];
-    let bodiesHtml = "";
-
-    const generatorFn = getGeneratorFn(state.generatorType);
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const seedOffset = idx;
-        const cx = margin + cellW * (c + 0.5);
-        const cy = margin + cellH * (r + 0.5);
-        const subOpts = {
-          ...buildOpts(state),
-          seed: state.seed + seedOffset,
-          petals: effectivePetals,
-          complexity: effectiveComplexity
-        };
-        // Crear un doc temporal para este mandala
-        const subDoc = createDoc({ preset: state.preset, seed: subOpts.seed, marginMm: 4 });
-        
-        // Generar en el subDoc con centro y radio personalizados
-        generatorFn(subDoc, {
-          ...subOpts,
-          center: { x: cx, y: cy },
-          radius: cellR,
-          centerMm: { x: cx, y: cy },
-          radiusMm: cellR,
-          includeFrames: false,
-          pageBorder: false
-        });
-        
-        subDoc.defs.forEach(d => {
-          if (!allDefs.includes(d)) allDefs.push(d);
-        });
-        bodiesHtml += subDoc.body.join("\n") + "\n";
-      }
-    }
-
-    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}">`;
-    if (allDefs.length > 0) {
-      svgContent += `<defs>${allDefs.join("\n")}</defs>`;
-    }
-    svgContent += bodiesHtml;
-
-    // Borde de página único
-    if (state.pageBorder) {
-      const pb = new PathBuilder();
-      const m = 4;
-      pb.moveTo(m, m).lineTo(wMm - m, m).lineTo(wMm - m, hMm - m).lineTo(m, hMm - m).close();
-      svgContent += pb.toPath({ stroke: "#000", strokeWidthMm: 0.5, fill: "none" });
-    }
-
-    svgContent += `</svg>`;
-    stage.innerHTML = svgContent;
-
-    const svgEl = stage.querySelector("svg");
-    const pathCount = svgEl ? svgEl.querySelectorAll("path").length : 0;
-    pathsText.textContent = String(pathCount);
-
-    // Track recent seeds
-    if (!recentSeeds.includes(state.seed)) {
-      recentSeeds.unshift(state.seed);
-      if (recentSeeds.length > 20) recentSeeds.pop();
-    }
-    updateUndoRedoButtons();
-    return;
-  }
-
-  // Modo individual (normal)
-  const opts = { ...buildOpts(state), petals: effectivePetals, complexity: effectiveComplexity };
+// Generador del motor elegido, con lo que cada motor necesita además de buildOpts().
+// Lo usan la vista previa y todas las descargas de página.
+function runGenerator(doc, opts) {
   if (state.generatorType === "radial") {
     generateMandalaRadial(doc, {
       ...opts,
@@ -703,64 +631,101 @@ function render() {
       imageMirror: state.imageMirror,
     });
   }
+}
 
-  // Draw structural guides if enabled
-  if (state.showGuides) {
-    const page = doc.page;
-    const marginMm = page.marginMm || 10;
-    const center = { x: page.wMm / 2, y: page.hMm / 2 };
-    const R = Math.min(page.wMm, page.hMm) / 2 - marginMm - 5;
-    const petals = effectivePetals;
+/**
+ * SVG del diseño actual. Es la ÚNICA vía para la vista previa, el SVG, el PNG y el PDF de
+ * página: antes el PDF se generaba aparte, en un cuadrado, y salía otro dibujo.
+ * Las descargas la llaman sin argumentos: calidad alta y sin guías, se vea lo que se vea.
+ */
+function designSvg({ quality = "high", guides = false } = {}) {
+  const doc = getCurrentDoc();
+  const { wMm, hMm } = doc.page;
+  const [scaleComplexity, scalePetals] = { low: [0.45, 0.6], medium: [0.75, 0.8] }[quality] || [1, 1];
+  const base = buildOpts(state);
+  const opts = {
+    ...base,
+    petals: evenPetals(state.petals * scalePetals),
+    complexity: Math.max(20, Math.round(base.complexity * scaleComplexity)),
+  };
 
-    const pb = new PathBuilder();
-    // Radial axes lines
-    const angleStep = (Math.PI * 2) / petals;
-    for (let i = 0; i < petals; i++) {
-      const a = angleStep * i;
-      pb.moveTo(center.x, center.y);
-      pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
+  // Modo Collage
+  if (state.layoutMode !== "single") {
+    const cols = state.layoutMode === "grid2x2" ? 2 : 3;
+    const margin = 8;
+    const cellW = (wMm - margin * (cols + 1)) / cols;
+    const cellH = (hMm - margin * (cols + 1)) / cols;
+    const cellR = Math.min(cellW, cellH) / 2 - 4;
+    for (let idx = 0; idx < cols * cols; idx++) {
+      const center = { x: margin + cellW * (idx % cols + 0.5), y: margin + cellH * (Math.floor(idx / cols) + 0.5) };
+      const seed = state.seed + idx;
+      const subDoc = createDoc({ preset: state.preset, seed, marginMm: 4 });
+      getGeneratorFn(state.generatorType)(subDoc, {
+        ...opts, seed, center, radius: cellR, centerMm: center, radiusMm: cellR, includeFrames: false, pageBorder: false,
+      });
+      for (const d of subDoc.defs) if (!doc.defs.includes(d)) doc.defs.push(d);
+      doc.body.push(...subDoc.body);
     }
-    // Concentric rings
-    for (let r = 15; r <= R; r += 15) {
-      const seg = 48;
-      const step = (Math.PI * 2) / seg;
-      pb.moveTo(center.x + r, center.y);
-      for (let j = 1; j < seg; j++) {
-        const a = step * j;
-        pb.lineTo(center.x + Math.cos(a) * r, center.y + Math.sin(a) * r);
-      }
-      pb.close();
+    if (state.pageBorder) { // un solo borde para toda la página
+      const m = 4;
+      doc.body.push(new PathBuilder().moveTo(m, m).lineTo(wMm - m, m).lineTo(wMm - m, hMm - m).lineTo(m, hMm - m).close()
+        .toPath({ stroke: "#000", strokeWidthMm: 0.5, fill: "none" }));
     }
-    // Outer bounding ring
-    const seg = 48;
-    const step = (Math.PI * 2) / seg;
-    pb.moveTo(center.x + R, center.y);
-    for (let j = 1; j < seg; j++) {
-      const a = step * j;
-      pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
-    }
-    pb.close();
-
-    const pathStr = pb.toPath({ stroke: "#79747E", strokeWidthMm: 0.15, fill: "none" });
-    if (pathStr) {
-      const guidedPath = pathStr.replace("<path ", '<path id="guides-layer" stroke-dasharray="1,1" style="opacity:0.4; pointer-events:none;" ');
-      doc.body.push(guidedPath);
-    }
+    return renderDocToSvgString(doc);
   }
 
-  const svgStr = renderDocToSvgString(doc);
-  stage.innerHTML = svgStr;
+  runGenerator(doc, opts);
+  if (guides) doc.body.push(guidesPath(doc.page, opts.petals));
+  return renderDocToSvgString(doc);
+}
 
-  const svgEl = stage.querySelector("svg");
-  const pathCount = svgEl ? svgEl.querySelectorAll("path").length : 0;
-  pathsText.textContent = String(pathCount);
+// Guías estructurales (sólo en pantalla): ejes y anillos cada 15 mm
+function guidesPath(page, petals) {
+  const center = { x: page.wMm / 2, y: page.hMm / 2 };
+  const R = Math.min(page.wMm, page.hMm) / 2 - (page.marginMm || 10) - 5;
+  const pb = new PathBuilder();
+  for (let i = 0; i < petals; i++) {
+    const a = (Math.PI * 2 * i) / petals;
+    pb.moveTo(center.x, center.y);
+    pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
+  }
+  const ring = (r) => {
+    pb.moveTo(center.x + r, center.y);
+    for (let j = 1; j < 48; j++) pb.lineTo(center.x + Math.cos((Math.PI * 2 * j) / 48) * r, center.y + Math.sin((Math.PI * 2 * j) / 48) * r);
+    pb.close();
+  };
+  for (let r = 15; r <= R; r += 15) ring(r);
+  ring(R);
+  return pb.toPath({ stroke: "#79747E", strokeWidthMm: 0.15, fill: "none" })
+    .replace("<path ", '<path id="guides-layer" stroke-dasharray="1,1" style="opacity:0.4; pointer-events:none;" ');
+}
+
+const designScore = (svg) => commercialScore(measureSvg(svg), { strokeWidthMm: state.strokeWidth, minCellAreaMm2: state.minCellArea }).score;
+
+function render() {
+  prepareActiveThin();
+  refreshRangeLabels();
+  updateGeneratorUI();
+  seedText.textContent = String(state.seed >>> 0);
+
+  const svgStr = designSvg({ quality: state.previewQuality, guides: state.showGuides });
+  stage.innerHTML = svgStr;
+  pathsText.textContent = String(stage.querySelector("svg")?.querySelectorAll("path").length || 0);
+
   if (commercialScoreEl) {
-    const { score } = commercialScore(measureSvg(svgStr), { strokeWidthMm: state.strokeWidth, minCellAreaMm2: state.minCellArea });
-    commercialScoreEl.textContent = String(score);
-    commercialScoreEl.style.color = score >= 80 ? "var(--state-ok)" : score >= 60 ? "var(--state-warn)" : "var(--state-bad)";
-    // El color no basta (daltonismo, WCAG 1.4.1): también una palabra
     const scoreLabelEl = document.getElementById("commercialScoreLabel");
-    if (scoreLabelEl) scoreLabelEl.textContent = score >= 80 ? "· buena" : score >= 60 ? "· regular" : "· floja";
+    if (state.layoutMode === "single") {
+      const score = designScore(svgStr);
+      commercialScoreEl.textContent = String(score);
+      commercialScoreEl.style.color = score >= 80 ? "var(--state-ok)" : score >= 60 ? "var(--state-warn)" : "var(--state-bad)";
+      // El color no basta (daltonismo, WCAG 1.4.1): también una palabra
+      if (scoreLabelEl) scoreLabelEl.textContent = score >= 80 ? "· buena" : score >= 60 ? "· regular" : "· floja";
+    } else {
+      // Un collage no se puntúa: antes se quedaba a la vista la nota del dibujo anterior
+      commercialScoreEl.textContent = "—";
+      commercialScoreEl.style.color = "";
+      if (scoreLabelEl) scoreLabelEl.textContent = "";
+    }
   }
 
   // Track recent seeds
@@ -777,6 +742,13 @@ function updateUndoRedoButtons() {
   if (redoBtn) redoBtn.disabled = !historyMan.canRedo();
 }
 
+// Pone un diseño guardado o reciente. Pasa por el historial: se puede deshacer.
+function loadDesign(design) {
+  sanitizeState(Object.assign(state, design));
+  bindUI();
+  update();
+}
+
 async function refreshGallery() {
   let favorites = [];
   try { favorites = await getFavorites(); } catch (e) { console.error("No se pudieron leer los favoritos:", e); }
@@ -784,67 +756,44 @@ async function refreshGallery() {
   recentContainer.innerHTML = "";
 
   if (favorites.length === 0) {
-    galleryContainer.innerHTML = "<p style='grid-column: 1/-1; text-align: center; color: #666;'>No tienes favoritos aún.</p>";
-  } else {
-    favorites.forEach(fav => {
-      const card = document.createElement("div");
-      card.style = "border: 1px solid #ddd; padding: 8px; border-radius: 8px; background: #fff; display: flex; flex-direction: column; gap: 8px;";
-
-      const isOldSvg = fav.thumbnail && fav.thumbnail.trim().startsWith("<svg");
-      const thumbHtml = fav.thumbnail
-        ? (isOldSvg 
-            ? `<div style="width:100%; aspect-ratio:1; overflow:hidden; border-radius:6px; background:#fafafa; display:flex; align-items:center; justify-content:center;">${fav.thumbnail}</div>`
-            : `<div style="width:100%; aspect-ratio:1; overflow:hidden; border-radius:6px; background:#fafafa; display:flex; align-items:center; justify-content:center;"><img src="${fav.thumbnail}" style="width:100%; height:auto;" /></div>`)
-        : '';
-
-      card.innerHTML = `
-        ${thumbHtml}
-        <div style="font-size: 0.8rem; color: #666;">Seed: ${fav.state.seed} | ${fav.state.styleMode || '?'}</div>
-        <div style="display: flex; gap: 4px;">
-          <sl-button size="small" variant="primary" style="flex: 1;" class="load-fav">Cargar</sl-button>
-          <sl-button size="small" variant="danger" class="delete-fav"><sl-icon name="trash"></sl-icon></sl-button>
-        </div>
-      `;
-
-      // Scale thumbnail SVG to fit card
-      const thumbSvg = card.querySelector("svg");
-      if (thumbSvg) {
-        thumbSvg.removeAttribute("width");
-        thumbSvg.removeAttribute("height");
-        thumbSvg.style.width = "100%";
-        thumbSvg.style.height = "auto";
-      }
-
-      card.querySelector(".load-fav").onclick = () => {
-        Object.assign(state, fav.state);
-        bindUI();
-        setStateToURL(state);
-        render();
-        galleryDrawer.hide();
-      };
-
-      card.querySelector(".delete-fav").onclick = async () => {
-        await deleteFavorite(fav.id);
-        refreshGallery();
-      };
-
-      galleryContainer.appendChild(card);
-    });
+    galleryContainer.innerHTML = "<p class='hint' style='grid-column: 1/-1; text-align: center;'>Todavía no hay favoritos. Pulsa «Guardar» cuando un diseño te guste y aparecerá aquí.</p>";
   }
-
-  // Recent Seeds
-  recentSeeds.forEach(s => {
-    const badge = document.createElement("sl-badge");
-    badge.innerText = s;
-    badge.style.cursor = "pointer";
-    badge.variant = (s === state.seed) ? "primary" : "neutral";
-    badge.onclick = () => {
-      state.seed = s;
-      bindUI();
-      setStateToURL(state);
-      render();
+  favorites.forEach(fav => {
+    const name = `Diseño nº ${Number(fav.state?.seed) >>> 0}`;
+    const styleName = styleModeEl?.querySelector(`sl-option[value="${String(fav.state?.styleMode || "").replace(/[^a-z]/g, "")}"]`)?.textContent?.trim() || "";
+    const card = document.createElement("div");
+    card.className = "favorite-card";
+    card.innerHTML = `
+      <button type="button" class="favorite-thumb load-fav" aria-label="Abrir ${name}"></button>
+      <div class="hint">${name}${styleName ? ` · ${escapeXml(styleName)}` : ""}</div>
+      <div style="display: flex; gap: 4px; align-items: center;">
+        <sl-button size="small" variant="primary" style="flex: 1;" class="load-fav">Abrir</sl-button>
+        <sl-icon-button name="trash" label="Eliminar ${name}" class="delete-fav"></sl-icon-button>
+      </div>`;
+    const thumb = card.querySelector(".favorite-thumb");
+    if (fav.thumbnail?.trim().startsWith("<svg")) { // favoritos antiguos: guardaban el SVG
+      thumb.innerHTML = fav.thumbnail;
+      thumb.querySelector("svg")?.removeAttribute("width");
+      thumb.querySelector("svg")?.removeAttribute("height");
+    } else if (fav.thumbnail) {
+      thumb.append(Object.assign(document.createElement("img"), { src: fav.thumbnail, alt: "" }));
+    }
+    card.querySelectorAll(".load-fav").forEach(b => { b.onclick = () => { loadDesign(fav.state); galleryDrawer.hide(); }; });
+    card.querySelector(".delete-fav").onclick = async () => {
+      const ok = await showConfirm(`¿Eliminar ${name} de tus favoritos? No se puede deshacer.`, { title: "Eliminar favorito", confirmLabel: "Eliminar", variant: "danger" });
+      if (!ok) return;
+      await deleteFavorite(fav.id);
+      refreshGallery();
     };
-    recentContainer.appendChild(badge);
+    galleryContainer.appendChild(card);
+  });
+
+  // Últimos diseños vistos en esta sesión
+  recentSeeds.forEach(seed => {
+    const btn = Object.assign(document.createElement("button"), { type: "button", className: "recipe-pill", textContent: String(seed) });
+    if (seed === state.seed) btn.setAttribute("aria-current", "true");
+    btn.onclick = () => { loadDesign({ seed }); refreshGallery(); };
+    recentContainer.appendChild(btn);
   });
 }
 
@@ -943,6 +892,7 @@ async function reprocessImage() {
       update();
     } catch (err) {
       console.error("Image processing error:", err);
+      showToast("No se pudo convertir la foto: " + (err.message || err), "danger", "exclamation-triangle");
     } finally {
       if (imageSpinner) imageSpinner.style.display = "none";
       if (uploadBtn) uploadBtn.loading = false;
@@ -957,6 +907,7 @@ function debouncedReprocessImage() {
 }
 
 function compressAndStoreImage(file, callback) {
+  const failed = () => showToast(`No se pudo abrir «${file.name}». Usa una imagen JPG, PNG o WebP.`, "danger", "exclamation-triangle", 6000);
   const reader = new FileReader();
   reader.onload = (event) => {
     const img = new Image();
@@ -987,8 +938,10 @@ function compressAndStoreImage(file, callback) {
       }
       callback(img);
     };
+    img.onerror = failed;
     img.src = event.target.result;
   };
+  reader.onerror = failed;
   reader.readAsDataURL(file);
 }
 
@@ -1074,18 +1027,16 @@ function bindUI() {
 
   saveFavBtn.onclick = async () => {
     saveFavBtn.loading = true;
-    const svgEl = stage.querySelector("svg");
     let thumbnail = null;
-    if (svgEl) {
-      try {
-        thumbnail = await svgStringToImageData(svgEl.outerHTML, 150, 150);
-      } catch (e) {
-        console.error("Could not create PNG thumbnail:", e);
-      }
+    try {
+      const { wMm, hMm } = getCurrentDoc().page;
+      thumbnail = await svgStringToImageData(designSvg(), 240, Math.round(240 * hMm / wMm));
+    } catch (e) {
+      console.error("No se pudo crear la miniatura:", e);
     }
     try {
       await saveToFavorites(state, thumbnail);
-      showToast("¡Guardado en favoritos!", "success", "bookmark-star");
+      showToast("Guardado en «Mis favoritos»", "success", "bookmark-star");
     } catch (e) {
       console.error("No se pudo guardar el favorito:", e);
       showToast("No se pudo guardar en favoritos", "danger", "exclamation-octagon");
@@ -1119,6 +1070,13 @@ function bindUI() {
       updateImmediate();
     });
   }
+
+  document.getElementById("btnUseClassic")?.addEventListener("click", () => {
+    state.generatorType = "classic";
+    if (generatorTypeEl) generatorTypeEl.value = "classic";
+    updateImmediate();
+    document.dispatchEvent(new Event("figures-changed"));
+  });
 
   if (spiroEnabledEl) {
     spiroEnabledEl.addEventListener("sl-change", () => {
@@ -1178,7 +1136,7 @@ function bindUI() {
   }
 
   petalsEl.addEventListener("sl-input", () => {
-    state.petals = clampInt(petalsEl.value, 6, 96);
+    state.petals = evenPetals(clampInt(petalsEl.value, 6, 96));
     state.structurePreset = "custom";
     structurePresetEl.value = "custom";
     debouncedRender();
@@ -1610,6 +1568,7 @@ function bindUI() {
         reprocessImage();
       });
     }
+    imageUploadEl.value = ""; // permite volver a elegir el mismo archivo
   };
 
   // Las plantillas y niveles se aplican al elegirlos (antes pedían un segundo clic
@@ -1674,88 +1633,31 @@ function bindUI() {
   const magicShuffleBtn = document.getElementById("magicShuffle");
   if (magicShuffleBtn) {
     magicShuffleBtn.addEventListener("click", () => {
-      // Magic Shuffle: Randomize EVERYTHING with quality safeguards (Harmonic Shuffle)
-      state.seed = randomSeed32() >>> 0;
-      seedInputEl.value = String(state.seed);
-      const shuffleRng = mulberry32((state.seed ^ 0x9E3779B9) >>> 0);
-      
-      // Randomize motor
-      state.generatorType = pick(shuffleRng, ["classic", "classic", "classic", "radial"]);
-      if (state.generatorType === "radial") {
-        state.spiroEnabled = pick(shuffleRng, [true, false]);
-      }
-
-      const styles = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
-      state.styleMode = pick(shuffleRng, styles);
-      
-      // Harmonic petal counts
-      state.petals = pick(shuffleRng, [8, 12, 16, 20, 24, 32, 36, 48]);
-      
-      // Style-locked complexity/organic settings
-      if (["geometric", "islamico", "azteca"].includes(state.styleMode)) {
-        state.organic = rFloat(shuffleRng, 0.0, 0.1);
-        state.complexity = rInt(shuffleRng, 140, 220);
-      } else if (["sashiko", "yantra"].includes(state.styleMode)) {
-        state.organic = rFloat(shuffleRng, 0.1, 0.3);
-        state.complexity = rInt(shuffleRng, 120, 240);
-      } else { // floral, celtico
-        state.organic = rFloat(shuffleRng, 0.4, 0.8);
-        state.complexity = rInt(shuffleRng, 130, 260);
-      }
-      
-      // Structured layer intensity progressions (Decay, Crest, or Alternating curves)
-      const curveType = pick(shuffleRng, ["decay", "crest", "alternating"]);
-      const intensities = [];
-      for (let i = 0; i < 8; i++) {
-        let val = 0.5;
-        if (curveType === "decay") {
-          val = Math.pow(0.85, i) * rFloat(shuffleRng, 0.85, 1.0);
-        } else if (curveType === "crest") {
-          val = Math.exp(-Math.pow(i - 3.5, 2) / 6) * rFloat(shuffleRng, 0.85, 1.0);
-        } else { // alternating
-          val = (i % 2 === 0) ? rFloat(shuffleRng, 0.75, 1.0) : rFloat(shuffleRng, 0.15, 0.45);
-        }
-        intensities.push(Math.max(0, Math.min(1, val)));
-      }
-
-      state.layer1Intensity = intensities[0];
-      state.layer2Intensity = intensities[1];
-      state.layer3Intensity = intensities[2];
-      state.layer4Intensity = intensities[3];
-      state.layer5Intensity = intensities[4];
-      state.layer6Intensity = intensities[5];
-      state.layer7Intensity = intensities[6];
-      state.layer8Intensity = intensities[7];
-      
-      state.imageIntensity = rFloat(shuffleRng, 0.3, 0.8);
-      
-      // Randomize Image params if active
-      if (currentImage) {
-        state.imageThreshold = rInt(shuffleRng, 60, 180);
-        state.imageZoom = rFloat(shuffleRng, 0.5, 1.5);
-        state.imageScale = rFloat(shuffleRng, 0.8, 1.5);
-        state.imageOffsetX = rFloat(shuffleRng, -20, 20);
-        state.imageOffsetY = rFloat(shuffleRng, -20, 20);
-        reprocessImage();
-      }
-
-      state.strokeWidth = rFloat(shuffleRng, 0.4, 1.0);
-      
-      // Randomize coloring book controls with quality safeguards
-      const coloringOptions = ["ninos", "ninos_grande", "adulto", "experto", "zen"];
-      const randomColoring = pick(shuffleRng, coloringOptions);
-      const coloringPreset = COLORING_PRESETS[randomColoring];
-      if (coloringPreset) {
-        state.coloringPreset = randomColoring;
-        Object.entries(coloringPreset).forEach(([key, value]) => {
-          // Don't override seed or style-related properties in shuffle
-          if (!['complexity', 'organic', 'styleMode', 'generatorType'].includes(key)) {
-            state[key] = value;
-          }
-        });
-      }
-      
+      // Cambia dibujo, estilo, pétalos, composición y marco, y conserva la dificultad elegida.
+      // Prueba varios diseños y se queda con el primero fácil de colorear (o el mejor de ellos).
+      const level = COLORING_PRESETS[state.coloringPreset] || {};
+      // Siempre motor clásico (los otros dan páginas flojas y esconden composición y marco),
+      // salvo que haya una foto puesta, que sólo existe en el motor de capas
+      const withPhoto = state.generatorType === "layers" && !!currentImage;
+      state.generatorType = withPhoto ? "layers" : "classic";
+      state.layoutMode = "single";
       state.structurePreset = "custom";
+      let best = null;
+      for (let i = 0; i < SHUFFLE_TRIES; i++) {
+        state.seed = randomSeed32() >>> 0;
+        const rng = mulberry32((state.seed ^ 0x9E3779B9) >>> 0);
+        Object.assign(state, {
+          styleMode: pick(rng, BOOK_STYLES),
+          petals: pick(rng, [8, 12, 12, 16, 16, 20, 24]),
+          composition: pick(rng, ["centro", "centro", ...COMPOSITIONS]),
+          frameStyle: pick(rng, FRAME_STYLES),
+          complexity: clampInt(Math.round((level.complexity ?? state.complexity) * rFloat(rng, 0.85, 1.15)), 20, 320),
+        });
+        const score = designScore(designSvg());
+        if (!best || score > best.score) best = { score, pick: { ...state } };
+        if (score >= SHUFFLE_GOOD) break;
+      }
+      Object.assign(state, best.pick);
       bindUI();
       update();
     });
@@ -1770,25 +1672,14 @@ function bindUI() {
 
       try {
         if (id === "download") {
-          const svg = stage.querySelector("svg");
-          if (!svg) return;
-          const svgClone = svg.cloneNode(true);
-          const guides = svgClone.querySelector("#guides-layer");
-          if (guides) guides.remove();
-          const filename = `mandala_${state.preset}_seed_${state.seed}.svg`;
-          downloadTextFile(filename, svgClone.outerHTML);
+          downloadTextFile(`mandala_${state.preset}_seed_${state.seed}.svg`, designSvg());
         } else if (id === "downloadPng") {
-          const svg = stage.querySelector("svg");
-          if (!svg) return;
-          const svgClone = svg.cloneNode(true);
-          const guides = svgClone.querySelector("#guides-layer");
-          if (guides) guides.remove();
-          const doc = getCurrentDoc();
           const wanted = Number(state.pngDpi) || 300;
           const filename = `mandala_${state.preset}_seed_${state.seed}_${wanted}dpi.png`;
-          const { wMm, hMm } = doc.page;
-          const used = await downloadPng(filename, svgClone.outerHTML, wMm, hMm, wanted);
+          const { wMm, hMm } = getCurrentDoc().page;
+          const used = await downloadPng(filename, designSvg(), wMm, hMm, wanted);
           if (used < wanted) showToast(`Este equipo no admite ${wanted} DPI; el PNG se guardó a ${used} DPI.`, "warning", "exclamation-triangle", 6000);
+          else showToast("PNG descargado", "success", "check-circle");
         } else if (id === "downloadPdf") {
           await downloadManualPdf();
         } else if (id === "share") {
@@ -1841,10 +1732,7 @@ function bindUI() {
     if (layout === "collage") count = 4;
 
     // 2. Build opts (all same design)
-    const batchOpts = Array.from({ length: count }, () => buildOpts(state));
-
-    // Sin frases ni citas de terceros en lo que se imprime (evita problemas de derechos)
-    const quotes = [];
+    const batchOpts = Array.from({ length: count }, () => ({ ...buildOpts(state), petals: evenPetals(state.petals) }));
 
     if (downloadPdfSidebar) {
       downloadPdfSidebar.loading = true;
@@ -1863,15 +1751,17 @@ function bindUI() {
     }
 
     try {
-      // We use downloadBatchPdf even for single pages because it handles layouts
-      await downloadBatchPdf(
+      // Una sola página: exactamente el dibujo de la vista previa. Las demás distribuciones
+      // repiten el diseño en cuadrados.
+      if (layout === "classic") await downloadPdf(filename, designSvg(), wMm, hMm);
+      else await downloadBatchPdf(
         filename,
         batchOpts,
-        getGeneratorFn(state.generatorType),
+        runGenerator,
         wMm,
         hMm,
         layout,
-        quotes,
+        [], // sin frases ni citas de terceros en lo que se imprime
         {
           signal: activeExportAbortController.signal,
           onProgress: (rendered, total, label) => {
@@ -2103,7 +1993,7 @@ function bindUI() {
     return { frames: prof?.frames, frameWeights: prof?.frameWeights ?? null };
   };
   const chaptersFor = (regular) => {
-    if (!bookChaptersEl?.checked || !bookVaryEl.checked || state.generatorType !== "classic") return [];
+    if (!bookChaptersEl?.checked || !bookVaryEl.checked) return [];
     const { styles, styleWeights } = resolveBookStyleConfig();
     return styleWeights
       ? chapterLayout(regular, styles, styleWeights)
@@ -2324,7 +2214,7 @@ function bindUI() {
     // Barra fija: lo esencial siempre a la vista junto al botón de crear
     const stickyEl = document.getElementById("bookStickyInfo");
     if (stickyEl) {
-      const fmt = presetEl?.selectedOptions?.[0]?.textContent?.trim() || state.preset;
+      const fmt = presetEl?.querySelector(`sl-option[value="${state.preset}"]`)?.textContent?.trim() || state.preset;
       stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${bad.length} aviso(s) en el paso 6` : "✅ cumple KDP");
     }
 
@@ -2348,9 +2238,8 @@ function bindUI() {
       const sp0 = specialOpts();
       if (sp0.mural) tips.push(`⚠️ El mural se recorta: sus ${sp0.mural.cols * sp0.mural.rows} hojas conservan el reverso en blanco. Quita el mural si no quieres ninguna página en blanco.`);
     }
-    // Medido con el nivel Adulto (scripts/bench-book.mjs y la prueba de motores): clásico ≈ 82,
-    // capas ≈ 71, radial ≈ 57. Los otros motores no tienen capítulos ni encuadres variados.
-    if (state.generatorType !== "classic") tips.push("💡 Para libros, el motor «Clásico» da páginas más fáciles de colorear (≈ 82/100 frente a 57–71) y activa capítulos, encuadres y siluetas variadas.");
+    // El libro siempre usa el motor clásico (≈ 82/100 en scripts/bench-book.mjs; capas ≈ 71, radial ≈ 57)
+    if (state.generatorType !== "classic") tips.push("💡 El libro se dibuja siempre con el motor «Clásico», el más fácil de colorear: no usará el motor que ves ahora en la vista previa.");
     if (state.strokeWidth < 0.45) tips.push("💡 Trazo fino (< 0,45 mm): bonito en pantalla, pero en papel de KDP se ve gris. Prueba «Adulto · Trazo grueso» o sube el grosor.");
     const sp = specialOpts(), extra = [];
     if (sp.growth) extra.push(`${sp.growth} mandala(s) que crece(n) (${sp.growth * GROWTH_STAGES} págs.)`);
@@ -2569,7 +2458,7 @@ function bindUI() {
       }
       // Mismo redondeo de pétalos que la vista previa en calidad alta (WYSIWYG)
       const o = { ...base, seed, complexity: pg.complexity,
-        petals: vary ? pg.petals : Math.max(6, Math.round(state.petals / 2) * 2),
+        petals: vary ? pg.petals : evenPetals(state.petals),
         // Página fácil ⇒ línea más gruesa; difícil ⇒ algo más fina (nunca < 0,35 mm)
         strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1) };
       if (vary) o.styleMode = pg.styleMode;
@@ -2604,6 +2493,7 @@ function bindUI() {
   const COMP_NAMES = { centro: "Centrado", fondo: "Fondo decorado", constelacion: "Constelación", esquinas: "Esquinas", gigante: "Gigante", medio: "Medio mandala", figura: "Figura", anillos: "Anillos", medallon: "Medallón" };
   const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
   let reviewToken = 0;
+  let reviewAbort = null; // detiene el control de calidad si se cierra la ventana
 
   // Cambios hechos por el control de calidad automático (el resto son a mano)
   const autoKeys = new Set();
@@ -2779,7 +2669,8 @@ function bindUI() {
     if (reviewFixBtn) reviewFixBtn.loading = true;
     const cards = [...reviewGrid.children];
     try {
-      const res = await curateOverrides(book0, measured);
+      reviewAbort = new AbortController();
+      const res = await curateOverrides(book0, measured, { signal: reviewAbort.signal });
       const nb = buildBook();
       const keys = new Set([...res.changes.keys()].map(i => nb.ovKey(i)));
       nb.plan.forEach((_, k) => {
@@ -2789,6 +2680,9 @@ function bindUI() {
       });
       curatedSigs.add(bookSignature(nb));
       return res;
+    } catch (err) {
+      if (err.name !== "AbortError") throw err;
+      return null;
     } finally {
       if (reviewFixBtn) reviewFixBtn.loading = false;
       updateQualitySummary(buildBook());
@@ -2902,7 +2796,7 @@ function bindUI() {
     });
     document.getElementById("reviewCreate")?.addEventListener("click", () => { reviewDialog.hide(); downloadBook(); });
     reviewFixBtn?.addEventListener("click", () => fixWeakPages());
-    reviewDialog.addEventListener("sl-after-hide", (e) => { if (e.target === reviewDialog) reviewToken++; });
+    reviewDialog.addEventListener("sl-after-hide", (e) => { if (e.target === reviewDialog) { reviewToken++; reviewAbort?.abort(); } });
   }
   // Cambiar el número de páginas o las composiciones permitidas rehace el plan
   const syncProfileUI = () => {
@@ -3073,6 +2967,20 @@ function bindUI() {
   const btnCreateNewProject = document.getElementById("btnCreateNewProject");
   const projectsListContainer = document.getElementById("projectsListContainer");
 
+  // Proyecto abierto en esta pestaña: sobrevive a una recarga. Sin esto, recargar un libro sin
+  // ilustraciones lo dejaba en «Sin guardar» y el siguiente «Guardar» creaba un duplicado.
+  const SESSION_PROJECT = "mandala_current_project";
+  const setCurrentProject = (id, name) => {
+    currentProjectId = id || null;
+    currentProjectName = name || "Sin guardar";
+    if (currentProjectNameEl) currentProjectNameEl.textContent = currentProjectName;
+    try { sessionStorage.setItem(SESSION_PROJECT, JSON.stringify({ id: currentProjectId, name: currentProjectName })); } catch (_) {}
+  };
+  try {
+    const open = JSON.parse(sessionStorage.getItem(SESSION_PROJECT) || "null");
+    if (open?.id) setCurrentProject(open.id, open.name);
+  } catch (_) {}
+
   function getProjectPayload() {
     const figuresData = userFigures.map(m => ({
       name: m.name,
@@ -3120,7 +3028,7 @@ function bindUI() {
       showToast("Los estilos se han renovado desde que guardaste este proyecto: sus páginas se han redibujado. Revísalas antes de crear el libro.", "warning", "exclamation-triangle", 12000);
     }
     if (data.state) {
-      Object.assign(state, data.state);
+      sanitizeState(Object.assign(state, data.state));
       bindUI();
     }
     if (data.bookSettings) {
@@ -3162,9 +3070,7 @@ function bindUI() {
       bookOverrides = new Map(data.bookOverrides);
       updateReviewInfo();
     }
-    currentProjectId = data.id || null;
-    currentProjectName = projName || data.name || (data.bookSettings?.title) || "Sin guardar";
-    if (currentProjectNameEl) currentProjectNameEl.textContent = currentProjectName;
+    setCurrentProject(data.id, projName || data.name || data.bookSettings?.title);
     updateThemeActionUI();
     updateImmediate();
     updateBookSummary();
@@ -3189,7 +3095,7 @@ function bindUI() {
         card.innerHTML = `
           <div style="flex:1; min-width:0; margin-right:8px;">
             <div style="font-weight:600; font-size:0.82rem; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${escapeXml(item.name || "Sin título")}</div>
-            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${escapeXml(bs.pages || 50)} págs · Tema: ${escapeXml(bs.theme || "Libre")} · ${dateStr}</div>
+            <div style="font-size:0.7rem; color:var(--m3-on-surface-variant);">${escapeXml(bs.pages || 50)} mandalas · ${escapeXml(BOOK_THEMES[bs.theme]?.name || "Sin tema")} · ${dateStr}</div>
           </div>
           <div style="display:flex; gap:4px;">
             <sl-button size="small" variant="primary" class="btn-load-proj" data-id="${escapeXml(item.id)}">Abrir</sl-button>
@@ -3232,6 +3138,7 @@ function bindUI() {
           });
           if (ok) {
             await deleteProject(id);
+            if (id === currentProjectId) setCurrentProject(null); // ya no existe: el próximo guardado será nuevo
             await renderProjectsList();
             showToast("Proyecto eliminado", "neutral", "trash");
           }
@@ -3257,9 +3164,7 @@ function bindUI() {
       const nameToSave = (hasNamedSession ? currentProjectName : explicitTitle) || "Mi Libro de Mandalas";
       try {
         const entry = await saveNamedProject(nameToSave, getProjectPayload(), currentProjectId);
-        currentProjectId = entry.id;
-        currentProjectName = entry.name;
-        if (currentProjectNameEl) currentProjectNameEl.textContent = entry.name;
+        setCurrentProject(entry.id, entry.name);
         showToast(`✓ Proyecto «${entry.name}» guardado con éxito`, "success", "check-circle");
       } catch (e) {
         showToast("Error al guardar: " + e.message, "danger", "exclamation-triangle");
@@ -3289,9 +3194,7 @@ function bindUI() {
       const name = (newProjectNameInput.value || "").trim() || (bookTitleEl?.value || "").trim() || "Nuevo Proyecto";
       try {
         const entry = await saveNamedProject(name, getProjectPayload());
-        currentProjectId = entry.id;
-        currentProjectName = entry.name;
-        if (currentProjectNameEl) currentProjectNameEl.textContent = entry.name;
+        setCurrentProject(entry.id, entry.name);
         newProjectNameInput.value = "";
         await renderProjectsList();
         showToast(`✓ Proyecto «${entry.name}» guardado`, "success", "check-circle");
@@ -3427,26 +3330,7 @@ function bindUI() {
       seedInputEl.value = String(state.seed);
       update();
     } else if (key === "s" && !e.ctrlKey && !e.metaKey) {
-      // Quick save to favorites
-      const svgEl = stage.querySelector("svg");
-      const saveFavoriteQuick = async () => {
-        let thumbnail = null;
-        if (svgEl) {
-          try {
-            thumbnail = await svgStringToImageData(svgEl.outerHTML, 150, 150);
-          } catch (e) {
-            console.error("Could not create PNG thumbnail:", e);
-          }
-        }
-        try {
-          await saveToFavorites(state, thumbnail);
-          showToast("¡Guardado en favoritos!", "success", "bookmark-check");
-        } catch (e) {
-          console.error("No se pudo guardar el favorito:", e);
-          showToast("No se pudo guardar en favoritos", "danger", "x-circle");
-        }
-      };
-      saveFavoriteQuick();
+      saveFavBtn.onclick();
     }
   });
 }
@@ -3474,3 +3358,6 @@ if (savedImage) {
 
 bindUI();
 render();
+// El diseño inicial es el primer paso del historial: sin él, el primer cambio no se podía deshacer
+historyMan.push(state);
+updateUndoRedoButtons();

@@ -8,6 +8,7 @@
     "dev": "npx -y serve .",
     "test": "node --test tests/*.test.mjs",
     "check:figuras": "node scripts/checkFigures.mjs assets/figuras-dinosaurios.json",
+    "vendor": "node scripts/build-vendor.mjs && node scripts/sw-revisions.mjs",
     "sw:rev": "node scripts/sw-revisions.mjs",
     "check": "node scripts/sw-revisions.mjs --check && node --test tests/*.test.mjs",
     "golden:estilos": "node scripts/golden-styles.mjs",
@@ -18,7 +19,10 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/rubik": "^5.3.1",
     "@shoelace-style/shoelace": "^2.19.1",
+    "esbuild": "^0.25.12",
     "jspdf": "^2.5.1",
     "serve": "^14.2.6"
   },

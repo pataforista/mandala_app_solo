@@ -1,8 +1,7 @@
-// Actualiza las revisiones del precache de sw.js con un hash del contenido de cada archivo.
+// Actualiza la lista de archivos de sw.js, con un hash del contenido de cada uno.
 //   node scripts/sw-revisions.mjs          (reescribe sw.js)
 //   node scripts/sw-revisions.mjs --check  (sólo comprueba; sale con error si alguna no coincide)
-// Con una revisión escrita a mano, un cambio en index.html sin subir el número dejaba a
-// los usuarios con la página vieja y el app.js nuevo. tests/sw.test.mjs exige que coincidan.
+// La revisión hace que sw.js cambie con cada versión: así el navegador renueva la copia guardada.
 import fs from "node:fs";
 import crypto from "node:crypto";
 
@@ -18,19 +17,28 @@ export function precacheEntries(swSource) {
   return [...swSource.matchAll(/\{\s*url:\s*'([^']+)',\s*revision:\s*'([^']*)'\s*\}/g)].map(m => ({ url: m[1], revision: m[2], raw: m[0] }));
 }
 
+// Todo lo que la app necesita para arrancar sin conexión. Los paquetes de figuras (assets/*.json,
+// varios MB) no van aquí: el service worker los guarda la primera vez que se cargan.
+export function appFiles() {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
+  return ["index.html", "offline.html", "preprocesar.html", "manifest.json", "favicon.ico", "assets/sekaiwo/SekaiwoRegular.ttf",
+    ...walk("assets/icons"), ...walk("js"), ...walk("vendor").filter(f => !/LICENSE/.test(f))].sort();
+}
+
+/** sw.js con la lista de archivos y revisiones al día. */
+export function withPrecache(swSource) {
+  const list = appFiles().map(url => `  { url: '${url}', revision: '${fileRevision(url)}' },`).join("\n");
+  return swSource.replace(/const PRECACHE = \[[\s\S]*?\];/, () => `const PRECACHE = [\n${list}\n];`);
+}
+
 if (process.argv[1] && process.argv[1].endsWith("sw-revisions.mjs")) {
-  const check = process.argv.includes("--check");
-  let sw = fs.readFileSync("sw.js", "utf8");
-  const stale = [];
-  for (const e of precacheEntries(sw)) {
-    const rev = fileRevision(e.url);
-    if (rev !== e.revision) { stale.push(e.url); sw = sw.replace(e.raw, `{ url: '${e.url}', revision: '${rev}' }`); }
-  }
-  if (check) {
-    if (stale.length) { console.error("Revisiones desactualizadas en sw.js:", stale.join(", ")); process.exit(1); }
+  const sw = fs.readFileSync("sw.js", "utf8");
+  const next = withPrecache(sw);
+  if (process.argv.includes("--check")) {
+    if (next !== sw) { console.error("La lista de sw.js no está al día: ejecuta «npm run sw:rev»"); process.exit(1); }
     console.log("sw.js al día");
   } else {
-    fs.writeFileSync("sw.js", sw);
-    console.log(stale.length ? `Actualizadas: ${stale.join(", ")}` : "sw.js ya estaba al día");
+    fs.writeFileSync("sw.js", next);
+    console.log(next === sw ? "sw.js ya estaba al día" : "sw.js actualizado");
   }
 }
