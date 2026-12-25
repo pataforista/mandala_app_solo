@@ -27,7 +27,7 @@ const serve = (route, file) => {
   await p.waitForFunction(() => !!customElements.get("sl-button") && !!window.jspdf, null, { timeout: 30000 });
   await p.waitForTimeout(1500);
   // Pestaña del libro, 28 mandalas, idioma
-  await p.click('sl-tab[panel="libro"]');
+  await p.click('#mainNav [data-panel="libro"]');
   await p.evaluate((lang) => {
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new CustomEvent("sl-change", { bubbles: true })); el.dispatchEvent(new CustomEvent("sl-input", { bubbles: true })); };
     set("bookPages", "28"); set("bookLanguage", lang);

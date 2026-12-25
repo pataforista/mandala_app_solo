@@ -69,11 +69,11 @@ export const TEXT_PAGES = [
   ] },
   { id: "chapter", name: "Capítulos", toggle: "bookChapters", special: "chapter", missing: "Este libro no lleva capítulos.", fields: CHAPTER_KEYS.map(k => ({
     key: chapterField(k), label: PAGE_TEXTS.es.chapterTitles[k], max: 60, chapter: k })) },
-  { id: "mystery", name: "Misteriosos", special: "mystery", missing: "Este libro no lleva mandalas misteriosos: elige cuántos en «Páginas extra» (se ve con la opción «Todas»).", fields: [
+  { id: "mystery", name: "Misteriosos", special: "mystery", missing: "Este libro no lleva mandalas misteriosos: elige cuántos en «Páginas extra».", fields: [
     { key: "mysteryHint", label: "Instrucción al pie de cada mandala misterioso", rows: 3, max: 140 },
     { key: "solutionsTitle", label: "Título de la página de soluciones", max: 60, special: "solutions" },
   ] },
-  { id: "mural", name: "Mural", special: "mural", missing: "Este libro no lleva mural: elígelo en «Páginas extra» (se ve con la opción «Todas»).", fields: [
+  { id: "mural", name: "Mural", special: "mural", missing: "Este libro no lleva mural: elígelo en «Páginas extra».", fields: [
     { key: "muralGuideTitle", label: "Título de la hoja guía", max: 60 },
   ] },
   { id: "review", name: "Reseña", toggle: "bookReviewPage", fields: [

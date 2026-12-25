@@ -117,7 +117,8 @@ let listenersBound = false;
 // Vista previa del libro: la define bindUI. Con la pestaña «Libro KDP» abierta, la hoja
 // enseña las páginas del libro en vez del diseño suelto: { active(), schedule(), show(tipo) }
 let bookPreview = null;
-const showTab = (name) => document.getElementById("sideTabs")?.show?.(name);
+let enterTab = null; // la define bindUI
+const showTab = (name) => enterTab?.(name);
 
 const stage = document.getElementById("stage");
   // Controles de zoom interactivo para inspección de trazos
@@ -240,7 +241,6 @@ const galleryContainer = document.getElementById("galleryContainer");
 const recentContainer = document.getElementById("recentContainer");
 const closeGalleryBtn = document.getElementById("closeGallery");
 
-const seedText = document.getElementById("seedText");
 const pathsText = document.getElementById("pathsText");
 const commercialScoreEl = document.getElementById("commercialScore");
 
@@ -636,6 +636,21 @@ function refreshRangeLabels() {
 }
 document.addEventListener("sl-input", (e) => { if (e.target?.tagName === "SL-RANGE") refreshRangeLabels(); });
 
+// El menú de «Diseñar» enseña en cada fila lo que hay elegido
+function refreshDesignMenu() {
+  const nameOf = (id) => {
+    const el = document.getElementById(id);
+    return (el?.querySelector(`sl-option[value="${el.value}"]`)?.textContent || "").split(/ \(| - |: /)[0].trim();
+  };
+  const set = (id, parts) => { const el = document.getElementById(id); if (el) el.textContent = parts.filter(Boolean).join(", "); };
+  set("menuStyle", [state.generatorType !== "radial" && nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
+  set("menuShape", [`${state.petals} pétalos`]);
+  set("menuStroke", [`${Number(state.strokeWidth).toFixed(2).replace(".", ",")} mm`]);
+  set("menuEngine", [nameOf("generatorType")]);
+  set("menuExport", [nameOf("pageLayout")]);
+}
+document.getElementById("pageLayout")?.addEventListener("sl-change", refreshDesignMenu);
+
 // «1 imagen», «3 imágenes»: sin «(s)» en los textos
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -747,7 +762,7 @@ function render() {
   updateGeneratorUI();
   updateUndoRedoButtons();
   if (bookPreview?.active()) { bookPreview.schedule(); return; }
-  seedText.textContent = String(state.seed >>> 0);
+  refreshDesignMenu();
 
   const svgStr = designSvg({ quality: state.previewQuality, guides: state.showGuides });
   stage.innerHTML = svgStr;
@@ -1932,34 +1947,19 @@ function bindUI() {
     if (!Array.isArray(values)) return;
     document.querySelectorAll(sel).forEach(b => { b.checked = values.includes(b.value); });
   };
-  const bookUIModeEl = document.getElementById("bookUIMode");
-  const bookControlGroupEl = document.getElementById("bookControlGroup");
-  const setBookUIMode = (mode) => {
-    if (!bookControlGroupEl) return;
-    const isQuick = mode === "quick";
-    bookControlGroupEl.classList.toggle("mode-quick", isQuick);
-    bookControlGroupEl.classList.toggle("mode-advanced", !isQuick);
-    try { localStorage.setItem("mandala_book_ui_mode", mode); } catch (_) {}
-  };
-  if (bookUIModeEl) {
-    const savedMode = (typeof localStorage !== "undefined" && localStorage.getItem("mandala_book_ui_mode")) || "quick";
-    bookUIModeEl.value = savedMode;
-    setBookUIMode(savedMode);
-    bookUIModeEl.addEventListener("sl-change", () => {
-      setBookUIMode(bookUIModeEl.value);
-    });
-  }
-  // Abre el paso; sólo pasa a «Todas» si ese paso está oculto en «Lo esencial»
+  // Menús de los paneles: una sección abierta a la vez, para no perderse en una columna larga
+  document.getElementById("sidebar")?.addEventListener("sl-show", (e) => {
+    const section = e.target;
+    if (!section?.matches?.(".menu-section")) return;
+    for (const other of section.parentElement.children) if (other !== section && other.open) other.open = false;
+  });
+  // La recién abierta queda arriba. También al terminar de plegarse la anterior, que mueve la página
+  for (const type of ["sl-after-show", "sl-after-hide"]) document.getElementById("sidebar")?.addEventListener(type, (e) => {
+    if (e.target?.matches?.(".menu-section")) [...e.target.parentElement.children].find(x => x.open)?.scrollIntoView({ block: "start" });
+  });
   const openBookStep = (stepNumber) => {
     const details = document.getElementById(`stepDetails${stepNumber}`);
-    if (details?.classList.contains("advanced-step") && bookUIModeEl && bookUIModeEl.value !== "advanced") {
-      bookUIModeEl.value = "advanced";
-      setBookUIMode("advanced");
-    }
-    if (details) {
-      details.open = true;
-      try { details.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
-    }
+    if (details) details.open = true;
   };
   const bookProductProfileEl = document.getElementById("bookProductProfile");
   const bookThemeEl = document.getElementById("bookTheme");
@@ -2287,7 +2287,7 @@ function bindUI() {
     const stickyEl = document.getElementById("bookStickyInfo");
     if (stickyEl) {
       const fmt = presetEl?.querySelector(`sl-option[value="${state.preset}"]`)?.textContent?.trim() || state.preset;
-      stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${plural(bad.length, "aviso", "avisos")} en «Revisar y crear»` : "✅ cumple KDP");
+      stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${plural(bad.length, "aviso", "avisos")} en «Resumen y portada»` : "✅ cumple KDP");
     }
 
     // Actualizar medidas para Canva
@@ -2370,8 +2370,11 @@ function bindUI() {
     if (b5) {
       const titleStr = (bookTitleEl?.value || "").trim();
       const langStr = (bookLanguageEl?.value || "es") === "en" ? "EN" : "ES";
-      b5.textContent = `${titleStr ? titleStr.slice(0, 15) : "Sin título"} · ${langStr}`;
+      b5.textContent = `${titleStr || "Sin título"} · ${langStr}`;
     }
+
+    const b7 = document.getElementById("stepBadge7");
+    if (b7) b7.textContent = { negro: "Reverso negro", ninguno: "Doble cara" }[backMode()] || "Reverso blanco";
 
     const b6 = document.getElementById("stepBadge6");
     if (b6) b6.textContent = `${total} págs ${bad.length ? "⚠️ avisos" : "✅ listo"}`;
@@ -2424,7 +2427,7 @@ function bindUI() {
         addPill("Naturaleza", "flower1", 4, "", "nature");
       }
       const backText = backMode() === "negro" ? "Reverso negro" : (backMode() === "ninguno" ? "Doble cara" : "Reverso blanco");
-      addPill(backText, "shield-check", 5);
+      addPill(backText, "shield-check", 7);
       addPill("Medidas de portada", "palette", 6);
     }
     bookPreview?.schedule();
@@ -2896,7 +2899,6 @@ function bindUI() {
   };
 
   // ---------- Vista previa del libro (la hoja grande con la pestaña «Libro KDP» abierta) ----------
-  const sideTabs = document.getElementById("sideTabs");
   const bookPosEl = document.getElementById("bookPos"), bookPosPdfEl = document.getElementById("bookPosPdf");
   const bookPageInfoEl = document.getElementById("bookPageInfo"), bookSwapBtn = document.getElementById("bookSwap");
   let bookPage = 0, bookDraw = 0, bookTimer = null, bookShow = null, bookUid = null; // bookUid: la página a la vista
@@ -2994,7 +2996,18 @@ function bindUI() {
   });
   for (const id of ["btnEditTexts", "edTexts"]) document.getElementById(id)?.addEventListener("click", () => textsDialog.open());
   const SESSION_TAB = "mandala_tab";
-  const enterTab = (name) => {
+  const panels = [...document.querySelectorAll(".panel")], navButtons = [...document.querySelectorAll("#mainNav button")];
+  const btnPanel = document.getElementById("btnPanel"), PANEL_KEY = "mandala_panel_hidden";
+  const setPanelHidden = (hidden) => {
+    document.body?.classList.toggle("panel-hidden", hidden);
+    if (btnPanel) btnPanel.label = hidden ? "Mostrar el panel" : "Ocultar el panel";
+    try { localStorage.setItem(PANEL_KEY, hidden ? "1" : ""); } catch (_) {}
+  };
+  btnPanel?.addEventListener("click", () => setPanelHidden(!document.body.classList.contains("panel-hidden")));
+  try { if (localStorage.getItem(PANEL_KEY)) setPanelHidden(true); } catch (_) {}
+  enterTab = (name) => {
+    panels.forEach(p => { p.hidden = p.dataset.panel !== name; });
+    navButtons.forEach(b => { if (b.dataset.panel === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     try { sessionStorage.setItem(SESSION_TAB, name); } catch (_) {}
     const was = inBook();
     document.body?.classList.toggle("in-book", name === "libro");
@@ -3007,7 +3020,7 @@ function bindUI() {
     }
     if (was !== inBook()) render();
   };
-  sideTabs?.addEventListener("sl-tab-show", (e) => enterTab(e.detail?.name));
+  navButtons.forEach(b => b.addEventListener("click", () => { setPanelHidden(false); showTab(b.dataset.panel); }));
   document.getElementById("goToBook")?.addEventListener("click", () => { bookPage = 0; showTab("libro"); });
   document.getElementById("figuresToBook")?.addEventListener("click", () => {
     const at = buildBook().plan.findIndex(p => p.centerArt);
@@ -3016,7 +3029,7 @@ function bindUI() {
   });
   try {
     const tab = sessionStorage.getItem(SESSION_TAB);
-    if (tab === "libro" || tab === "imagenes") customElements.whenDefined("sl-tab-group").then(() => sideTabs.updateComplete).then(() => showTab(tab));
+    if (tab === "libro" || tab === "imagenes") showTab(tab);
   } catch (_) {}
 
   // Barajar: el mismo libro con otros dibujos. Se puede volver, con los cambios hechos a mano
@@ -3494,7 +3507,7 @@ function bindUI() {
     [bookTitleEl, bookSubtitleEl, bookAuthorEl].forEach(el =>
       el && el.addEventListener("sl-input", saveBookSettings));
     // Cualquier otro cambio en la pestaña del libro también se guarda
-    document.querySelector('sl-tab-panel[name="libro"]')?.addEventListener("sl-change", saveBookSettings);
+    document.querySelector('.panel[data-panel="libro"]')?.addEventListener("sl-change", saveBookSettings);
     // Estilos, marcos y afinado cambian el plan: los cambios hechos a mano en la revisión ya no valen
     document.querySelectorAll(".bookStyle, .bookFrame").forEach(b => b.addEventListener("sl-change", () => {
       updateReviewInfo(); updateBookSummary();

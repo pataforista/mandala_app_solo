@@ -241,7 +241,7 @@ Revisa la licencia de cada herramienta antes de vender lo que generen.
 
 ## Textos del libro
 
-«Datos e impresión → Editar los textos del libro» (o «Textos» en «Editar páginas») abre una pestaña
+«Título y textos → Editar los textos del libro» (o «Textos» en «Editar páginas») abre una pestaña
 por página: título, derechos, «pertenece a», bienvenida, prueba de color, capítulos, misteriosos,
 mural y reseña. Los campos vienen escritos y la página se dibuja al lado con la misma función que el
 PDF (`js/core/textPages.js`).
@@ -251,3 +251,11 @@ PDF (`js/core/textPages.js`).
   se imprimen.
 - Un texto largo reduce su letra hasta caber; cada campo tiene un tope para que siga siendo legible.
 - Las notas científicas de «Simetrías de la naturaleza» no se editan: citan cifras contadas en el dibujo.
+
+## Navegación
+
+- **Diseñar**, **Libro KDP** e **Imágenes** están en la barra superior; en el teléfono, abajo.
+- Cada panel es un menú: la fila muestra lo elegido y al pulsarla se abre. Sólo hay una sección abierta.
+- El papel y deshacer están sobre la hoja; el número de diseño, debajo. El primer icono de esa barra
+  oculta el panel para ver la hoja a todo el ancho.
+- El proyecto (guardar, abrir, descargar) está arriba a la derecha con «Libro KDP» abierto.
