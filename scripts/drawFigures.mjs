@@ -3,35 +3,22 @@
 //   node scripts/drawFigures.mjs            → rehace estas figuras en sus paquetes de assets/
 //   node scripts/drawFigures.mjs --sheet x.png [--only espacio]  → sólo una lámina para mirarlas
 //
-// Lienzo −100…100 con el eje en x = 0. Cada pieza va rellena de blanco y con borde negro, así que
-// la que se dibuja después tapa a la anterior. Necesita Playwright para pasar de SVG a imagen.
+// Los dibujos de scripts/arte/ rehacen con este estilo las láminas originales, con su mismo nombre.
+// Necesita Playwright para pasar de SVG a imagen.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
+import { both, P, L, m, ml, S, C, mc, E, me, D, md, R, at, star, petal, moon } from "./arte/trazos.mjs";
+import { animales } from "./arte/animales.mjs";
+import { dinosaurios } from "./arte/dinosaurios.mjs";
+import { espacio } from "./arte/espacio.mjs";
+import { marinas } from "./arte/marinas.mjs";
+import { misticas } from "./arte/misticas.mjs";
+import { mitologia } from "./arte/mitologia.mjs";
 
-// ---------- Trazos ----------
-const mir = (s) => `<g transform="scale(-1 1)">${s}</g>`;
-const both = (s) => s + mir(s);
-const P = (d) => `<path d="${d}"/>`;                                 // forma cerrada
-const L = (d) => `<path d="${d}" fill="none"/>`;                     // línea suelta
-const m = (d) => both(P(d)), ml = (d) => both(L(d));                 // pareja de formas / líneas
-// Media silueta abierta que empieza y acaba en el eje: la otra media es su reflejo
-const S = (d) => both(`<path d="${d}" stroke="none" transform="translate(-.6 0)"/>`) + ml(d);
-const C = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, mc = (x, y, r) => both(C(x, y, r));
-const E = (x, y, a, b, t = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${t} ${x} ${y})"/>`;
-const me = (...a) => both(E(...a));
-const D = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#000" stroke="none"/>`, md = (...a) => both(D(...a));
-const R = (n, s, off = 0) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${off + 360 * i / n})">${s}</g>`).join("");
-const at = (x, y, s, k = 1, t = 0) => `<g transform="translate(${x} ${y}) rotate(${t}) scale(${k})">${s}</g>`;
-const star = (n, a, b, off = -90) => P(Array.from({ length: 2 * n }, (_, i) => {
-  const r = i % 2 ? b : a, t = (off + 180 * i / n) * Math.PI / 180;
-  return `${i ? "L" : "M"}${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
-}).join("") + "Z");
-const petal = (r0, r1, w, k = 0.5) => P(`M0 ${-r0}C${w} ${-(r0 + (r1 - r0) * k * 0.6)} ${w} ${-(r0 + (r1 - r0) * (k + 0.2))} 0 ${-r1}C${-w} ${-(r0 + (r1 - r0) * (k + 0.2))} ${-w} ${-(r0 + (r1 - r0) * k * 0.6)} 0 ${-r0}Z`);
-const moon = (r) => P(`M0 ${-r}A${r} ${r} 0 1 0 0 ${r}A${r * 1.25} ${r * 1.25} 0 0 1 0 ${-r}Z`); // creciente que abre a la derecha
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 
 // ---------- Dibujos ----------
 const wing = "M8 -20C30 -55 70 -62 96 -50C92 -38 88 -32 80 -27C82 -18 76 -12 66 -10C66 -2 58 4 48 4C44 12 28 12 8 6Z";
@@ -88,7 +75,7 @@ export const DRAWINGS = {
     "trilobite": () => S("M0 -94C44 -94 70 -66 72 -30C76 -14 80 -4 76 8L62 -22H0") + [0, 1, 2, 3, 4, 5, 6].map(i => { const w = 58 - i * 6.5, y = -22 + i * 13; return S(`M0 ${y}H${w}C${w + 8} ${y + 4} ${w + 8} ${y + 14} ${w + 2} ${y + 18}C${w - 6} ${y + 14} 12 ${y + 13} 0 ${y + 13}`); }).join("") + S("M0 69H16C18 82 10 94 0 96") + S("M0 -80C18 -80 24 -60 22 -22H0") + both([0, 1, 2, 3, 4, 5, 6].map(i => L(`M${20 - i * 1.8} ${-22 + i * 13}V${-9 + i * 13}`)).join("")) + me(44, -52, 12, 8, 30) + me(44, -52, 5, 3, 30),
     "craneo-triceratops": () => S("M0 -92C10 -98 22 -96 28 -86C42 -90 54 -82 56 -70C70 -68 78 -54 72 -42C82 -30 80 -14 68 -8C70 6 58 16 46 14L0 20") + both(E(42, -46, 9, 15, 35)) + S("M0 -40C24 -40 40 -20 40 4C38 24 26 40 22 60C18 82 8 94 0 98") + m("M18 -24C30 -40 38 -62 36 -90C22 -72 10 -52 8 -28Z") + S("M0 6C6 12 10 24 8 38L0 38") + me(26, 12, 7, 9, 15) + md(26, 12, 3) + me(9, 56, 3.4, 6, -12) + L("M-14 76Q0 84 14 76") + mc(62, -28, 4) + C(0, -66, 6),
     "huella-garra": () => S("M0 28C22 28 36 44 34 64C32 84 16 92 0 88") + both(at(24, 34, petal(0, 92, 19, 0.45), 1, 34)) + at(0, 34, petal(0, 104, 21, 0.45)) + C(0, 60, 14) + C(0, 60, 7) + C(0, -8, 7) + both(at(24, 34, C(0, -42, 6), 1, 34)),
-    "helechos-huevo": () => both([14, 40, 66, 92].map((t) => at(0, 58, P("M-1.6 0L0 -106L1.6 0Z") + [44, 56, 68, 80, 92].map((y, j) => both(at(0, -y, P("M0 0C6 -12 18 -14 26 -8C20 3 9 5 0 0Z"), 0.8 - j * 0.11))).join(""), 1, t)).join("")) + at(0, 30, S("M0 -52C30 -52 46 0 46 26C46 54 26 70 0 70") + L("M-44 8L-28 20L-14 6L0 22L14 6L28 20L44 8") + mc(18, 44, 7) + C(0, 54, 5) + C(0, -20, 8) + mc(16, -10, 4), 0.72),
+    "helechos-huevo": () => both([14, 40, 66, 92].map((t) => at(0, 58, P("M-1.6 0L0 -106L1.6 0Z") + [44, 56, 68, 80, 92].map((y, j) => both(at(0, -y, P("M0 0C6 -12 18 -14 26 -8C20 3 9 5 0 0Z"), 0.54 - j * 0.07))).join(""), 1, t)).join("")) + at(0, 30, S("M0 -52C30 -52 46 0 46 26C46 54 26 70 0 70") + L("M-44 8L-28 20L-14 6L0 22L14 6L28 20L44 8") + mc(18, 44, 7) + C(0, 54, 5) + C(0, -20, 8) + mc(16, -10, 4), 0.72),
   },
   animales: {
     "mariposa-frontal": () => m("M4 -14C16 -62 58 -92 88 -78C100 -52 78 -8 8 2Z") + m("M6 4C44 0 74 18 72 46C70 72 48 88 36 78C24 64 10 36 4 14Z") + both(P("M20 -20C32 -50 58 -68 76 -62C80 -44 60 -18 22 -12Z") + C(58, -48, 8) + C(42, -32, 6) + P("M18 16C38 14 58 26 56 44C54 60 46 64 40 60C30 48 22 32 18 16Z") + C(44, 40, 7)) + ml("M3 -30C8 -52 16 -66 28 -78") + mc(29, -81, 4) + E(0, 8, 6, 32) + C(0, -28, 8) + L("M-6 0H6M-6 12H6M-5 24H5"),
@@ -111,7 +98,12 @@ export const DRAWINGS = {
 
 // Trazo normal (corona y medallón) y fino (página completa, el de THIN_LINE)
 const INK = 2.6, FINE = 1.5;
-const SVG = (body, ink = INK) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-106 -106 212 212" width="1700" height="1700"><rect x="-106" y="-106" width="212" height="212" fill="#fff"/><g fill="#fff" stroke="#000" stroke-width="${ink}" stroke-linejoin="round" stroke-linecap="round">${body.replaceAll('stroke-width="13"', `stroke-width="${8.4 + 2 * ink * 0.9}"`)}</g></svg>`;
+for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, marinas, misticas, mitologia })) Object.assign(DRAWINGS[pack], list);
+
+// El contorno de un tubo es una línea ancha con otra blanca encima: su borde sigue al trazo elegido
+const tubes = (body, ink) => body.replace(/(fill="none" stroke-width=")([\d.]+)("\/>(?:<path[^>]*fill="none" stroke="#fff" stroke-width=")([\d.]+)")/g, (_, a, w, c, core) => `${a}${+core + 2 * ink * 0.95}${c}`);
+/** half: medio lado del lienzo; las figuras que se salen de ±106 piden uno mayor. */
+const SVG = (body, ink = INK, half = 106) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${2 * half} ${2 * half}" width="1700" height="1700"><rect x="${-half}" y="${-half}" width="${2 * half}" height="${2 * half}" fill="#fff"/><g fill="#fff" stroke="#000" style="--ink:${ink};stroke-width:${ink}px" stroke-linejoin="round" stroke-linecap="round">${tubes(body, ink)}</g></svg>`;
 
 const THEMES = { espacio: "espacio", mitologia: "mitologia", misticas: "mistico", dinosaurios: "prehistorico", animales: "naturaleza", marinas: "oceano" };
 
@@ -156,6 +148,10 @@ async function main() {
   for (const [pack, list] of packs) {
     const file = path.join(root, "assets", `figuras-${pack}.json`), figs = unpackFigures(fs.readFileSync(file, "utf8"));
     for (const [name, draw] of Object.entries(list)) {
+      const half = await page.evaluate((svg) => {
+        document.body.innerHTML = svg; const b = document.querySelector("svg > g").getBBox();
+        return Math.max(106, Math.ceil(Math.max(-b.x, -b.y, b.x + b.width, b.y + b.height) + 4));
+      }, SVG(draw())), k = half / 106;
       const { b64, thin, w, h } = await page.evaluate(async ([svg, fine]) => {
         const read = async (svg) => {
         const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await im.decode();
@@ -165,15 +161,16 @@ async function main() {
         const d = await read(svg), t = await read(fine); let x0 = 1700, y0 = 1700, x1 = 0, y1 = 0;
         for (let i = 0; i < 1700 * 1700; i++) if (d[i * 4] < 128) { const u = i % 1700, v = (i / 1700) | 0; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
         x0 -= 8; y0 -= 8; const w = x1 - x0 + 9, h = y1 - y0 + 9;
-        const cut = (d) => { let s = ""; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) s += String.fromCharCode(d[((v + y0) * 1700 + u + x0) * 4]); return btoa(s); };
+        // Seis grises bastan para un borde suave y el archivo pesa mucho menos
+        const cut = (d) => { let s = ""; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) s += String.fromCharCode(Math.round(d[((v + y0) * 1700 + u + x0) * 4] / 51) * 51); return btoa(s); };
         return { b64: cut(d), thin: cut(t), w, h };
-      }, [SVG(draw()), SVG(draw(), FINE)]);
+      }, [SVG(draw(), INK * k, half), SVG(draw(), FINE * k, half)]);
       const gray = new Uint8Array(Buffer.from(b64, "base64"));
-      const fig = await withStamp({ name, use: pack === "misticas" || pack === "dinosaurios" ? "anillos" : "figura", source: "Mandala Studio (dibujo propio)", rightsConfirmed: true, theme: THEMES[pack], srcLong: Math.max(w, h), w, h, cls: regions(gray, w, h), href: bytesToDataUrl(await encodeGrayPng(gray, w, h)), thinHref: bytesToDataUrl(await encodeGrayPng(new Uint8Array(Buffer.from(thin, "base64")), w, h)), thinV: THIN_VERSION });
+      const fig = await withStamp({ name, use: figs.find(f => f.name === name)?.use ?? (pack === "misticas" || pack === "dinosaurios" ? "anillos" : "figura"), source: "Mandala Studio (dibujo propio)", rightsConfirmed: true, theme: THEMES[pack], srcLong: Math.max(w, h), w, h, cls: regions(gray, w, h), href: bytesToDataUrl(await encodeGrayPng(gray, w, h)), thinHref: bytesToDataUrl(await encodeGrayPng(new Uint8Array(Buffer.from(thin, "base64")), w, h)), thinV: THIN_VERSION });
       const r = checkFigure(fig, fig.use, fig);
       if (!r.ready) console.log("REVISAR", pack, name, r.checks.filter(c => c.level === "error").map(c => c.msg).join(" "));
       const i = figs.findIndex(f => f.name === name);
-      if (i >= 0 && figs[i].source !== fig.source) throw new Error(`${pack}/${name}: ya hay otra figura con ese nombre`);
+      if (i >= 0 && ![fig.source, "Dibujos de lámina (usuario)", "Dinosaurios y Prehistoria"].includes(figs[i].source)) throw new Error(`${pack}/${name}: ya hay otra figura con ese nombre`);
       if (i < 0) figs.push(fig); else figs[i] = fig;
     }
     fs.writeFileSync(file, JSON.stringify(packFigures(figs)));
