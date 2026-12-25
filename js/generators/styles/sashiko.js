@@ -13,7 +13,7 @@ const exclusive = {
   // Olas: abanicos de arcos concéntricos en dos filas solapadas. Como silueta, las crestas de
   // la fila de fuera son el borde del mandala.
   seigaiha: {
-    aspect: 1.0, minH: 10, silhouette: true,
+    aspect: 1.0, minH: 10, silhouette: true, noEcho: true, // los arcos ya son concéntricos
     draw(ctx, b) {
       const { TAU, N, P, circle, cx, cy, mainPB, emit, mainWFor, minCell, B } = ctx;
       const h = b.r1 - b.r0, sil = b.k === B - 1, top = b.r1 - (sil ? 0 : 0.4);

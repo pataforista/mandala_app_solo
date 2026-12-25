@@ -16,7 +16,7 @@ export const BOOK_TEXTS = {
     reviewText: "Tu opinión nos ayuda a seguir creando.\n\nSi este libro te ha acompañado en momentos de calma y creatividad, te agradeceríamos que dejaras una reseña.\n\nCada reseña es un regalo para nosotros y una ayuda para otros amantes del coloreo que buscan su próximo libro.\n\n¡Gracias por colorear con nosotros!",
     copyrightPrefix: "Copyright ©",
     copyrightRights: "Todos los derechos reservados.",
-    copyrightNotice: "Ninguna parte de esta publicación puede reproducirse, almacenarse en un sistema de recuperación o transmitida en cualquier forma o por cualquier medio, sin el permiso previo por escrito del editor.",
+    copyrightNotice: "Ninguna parte de esta publicación puede reproducirse, almacenarse en un sistema de recuperación ni transmitirse en ninguna forma ni por ningún medio sin el permiso previo por escrito del editor.",
     defaultTitle: "Mandalas para Colorear",
     defaultQuote: "Respira y sonríe",
     colorTestTitle: "Prueba tus colores",

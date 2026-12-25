@@ -116,13 +116,15 @@ const exclusive = {
       while (eyeArea(n) < ctx.minCoreCell && n % 2 === 0 && (n / 2) % sym === 0) n /= 2;
       const ring = mainPB(); circle(ring, cx, cy, b.r1); emit(ring, mainWFor(b), "#fff");
       const m = mainPB(); braid(m, P, { rm, amp, w, periods: n, off: b.off, shape: "tri" }); emit(m, mainWFor(b));
-      // Un rombo en el hueco entre los dos cabos, si queda sitio para colorearlo
-      const gap = amp - w / 2 - 1;
-      if (detail && gap > 1.5) {
-        const d = detailPB(), half = (TAU / n) * 0.25 * (gap / (amp + 0.001));
+      // Un rombo en el hueco entre los dos cabos, si queda sitio para colorearlo. El hueco es otro
+      // rombo, |v| = amp·(1 − |u|/q): se dibuja su paralelo a 1,4 mm de la cinta (medio alto
+      // amp − (w/2 + 1,4)/cos θ, con tan θ = amp/q; comprobado con Wolfram).
+      const q = (TAU * rm) / n / 4, up = amp - (w / 2 + 1.4) * Math.hypot(1, amp / q), half = (up / amp) * (TAU / n / 4);
+      if (detail && up > 1 && 2 * up * half * rm >= ctx.minCoreCell) {
+        const d = detailPB();
         for (let i = 0; i < 2 * n; i++) {
           const a = b.off + (i * TAU) / (2 * n);
-          d.moveTo(...P(rm - gap * 0.6, a)).lineTo(...P(rm, a + half)).lineTo(...P(rm + gap * 0.6, a)).lineTo(...P(rm, a - half)).close();
+          d.moveTo(...P(rm - up, a)).lineTo(...P(rm, a + half)).lineTo(...P(rm + up, a)).lineTo(...P(rm, a - half)).close();
         }
         emit(d, detailWFor(b));
       }

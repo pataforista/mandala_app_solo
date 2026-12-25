@@ -12,7 +12,7 @@ import { PathBuilder, coloringCullArea, coloringMinCell } from "../core/pathBuil
 import { wantsComposition, composePage } from "./pageComposer.js";
 import { drawMedallionWeb } from "./figureFill.js";
 import { fitBandCount } from "../core/bandMetrics.js";
-import { polarKit, echoPaths } from "./styles/common.js";
+import { polarKit, echoPaths, echoGuard } from "./styles/common.js";
 import { pageFrame, RECINTO_DOOR, RECINTO_GAP } from "./recinto.js";
 import { grammarOf } from "./styles/index.js";
 
@@ -98,12 +98,24 @@ export function generateMandalaClassic(doc, opts) {
   // (nivel intermedio) sólo un eco en las celdas muy grandes.
   const echoScales = detailSimplification <= 0.3 ? [0.68, 0.38] : detailSimplification <= 0.45 ? [0.62] : null;
   let echoing = false;
+  // El detalle interior que se pisaría con un eco ya dibujado se omite: salían líneas casi
+  // pegadas o cruzadas (corazón, ojiva, corola, arco…)
+  const guard = echoScales ? echoGuard([cx, cy]) : null;
   const emit = (pb, w, fill = "none") => {
-    const p = pb.toPath({ stroke, strokeWidthMm: w, fill });
+    let p = pb.toPath({ stroke, strokeWidthMm: w, fill });
     if (!p) return;
+    if (echoing && guard) {
+      if (fill === "#fff") guard.cover(pb.d);
+      else {
+        const kept = guard.filter(pb.d);
+        if (!kept) return;
+        p = p.replace(pb.d, kept);
+      }
+    }
     out.push(p);
     if (echoing && echoScales && fill === "#fff") {
       const d = echoPaths(pb.d, { scales: echoScales, minGap: 1.7, minArea: detailSimplification <= 0.3 ? 22 : 60, minCell: Math.max(minCell * 1.3, 6.5), centre: [cx, cy], keepOut: R * 0.12 });
+      if (d) guard.add(d);
       if (d) out.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${Math.max(MIN_LINE_MM, Math.round(strokeWidthMm * 0.55 * 100) / 100)}" stroke-linecap="round" stroke-linejoin="round" />`);
     }
   };
@@ -306,29 +318,29 @@ export function generateMandalaClassic(doc, opts) {
       emit(m, mainWFor(b), "#fff"); emit(d, detailWFor(b));
     },
     abanico(b) {
-      // Abanico: arcos concéntricos apilados por celda; cada celda es un sector de corona
+      // Abanico: un lóbulo ancho por celda. Los arcos interiores son sus ecos (nivel experto)
       const step = TAU / b.n, h = b.r1 - b.r0;
-      const m = mainPB(), d = detailPB();
+      const m = mainPB();
       for (let i = 0; i < b.n; i++) {
         const a = b.off + i * step;
         M(m, b.r0, a - step / 2);
         C(m, b.r0 + h * 0.5, a - step * 0.45, b.r1, a - step * 0.4, b.r1, a);
         C(m, b.r1, a + step * 0.4, b.r0 + h * 0.5, a + step * 0.45, b.r0, a + step / 2);
         m.close();
-        if (detail) { M(d, b.r0 + h * 0.25, a); L(d, b.r0 + h * 0.25, a + step * 0.3); }
       }
-      emit(m, mainWFor(b), "#fff"); emit(d, detailWFor(b));
+      emit(m, mainWFor(b), "#fff");
     },
     rizo(b) {
-      // Voluta: dos espirales opuestas (una a cada lado de la celda), cada una con su ojo
+      // Rizo: dos roscas por celda, equidistantes, cada una con su ojo. El radio lo limita la
+      // distancia entre centros: sin ese tope las vecinas se montaban unas sobre otras
       const step = TAU / b.n, h = b.r1 - b.r0, rm = (b.r0 + b.r1) / 2;
-      const m = mainPB(), d = detailPB();
+      const m = mainPB(), d = detailPB(), rad = Math.min(h * 0.36, rm * Math.sin(step / 4) - 0.6);
       for (let i = 0; i < b.n; i++) {
         const a = b.off + i * step;
         for (const sgn of [-1, 1]) {
-          const ac = a + sgn * step * 0.22;
-          circle(m, ...P(rm, ac), h * 0.24);
-          if (detail) circle(d, ...P(rm, ac), h * 0.09);
+          const ac = a + sgn * step * 0.25;
+          circle(m, ...P(rm, ac), rad);
+          if (detail) circle(d, ...P(rm, ac), rad * 0.38);
         }
       }
       emit(m, mainWFor(b), "#fff"); emit(d, detailWFor(b));
@@ -429,11 +441,13 @@ export function generateMandalaClassic(doc, opts) {
           petalShape(d, ring, b.r1 - h * 0.55, a, step * 0.12, 1.15, true);
         }
       } else if (detail) {
-        for (let i = 0; i < b.n; i++) { bump(d, b.r0 + h * 0.18, b.r1 - h * 0.3, b.off + i * step, step * 0.36); d.close(); }
+        // Nace del aro, como en la silueta: cerrado con una cuerda recta, la base cortaba el aro
+        for (let i = 0; i < b.n; i++) bump(d, b.r0 + h * 0.15, b.r1 - h * 0.3, b.off + i * step, step * 0.36);
         if (textures && richDetail) {
           for (let i = 0; i < b.n; i++) {
-            const rad = Math.min(h * 0.06, (b.r0 + h * 0.35) * step * 0.08);
-            if (rad > 0.7) circle(v, ...P(b.r0 + h * 0.35, b.off + (i + 0.5) * step), rad);
+            // En el hueco entre dos lóbulos, junto al borde de fuera (más abajo caía sobre su pared común)
+            const rr = b.r1 - h * 0.13, rad = Math.min(h * 0.07, rr * step * 0.08);
+            if (rad > 0.7) circle(v, ...P(rr, b.off + (i + 0.5) * step), rad);
           }
           for (let i = 0; i < b.n; i++) {
             const rad = Math.min(h * 0.04, (b.r0 + h * 0.4) * step * 0.06);
@@ -487,9 +501,18 @@ export function generateMandalaClassic(doc, opts) {
       m.close();
       if (detail) for (let i = 0; i < b.n; i++) {
         const a = b.off + i * step;
-        M(d, b.r0 + h * 0.18, a - step * 0.28); L(d, b.r1 - h * 0.3, a); L(d, b.r0 + h * 0.18, a + step * 0.28); d.close();
+        // El lado del triángulo es una recta: a la altura t su semiancho en mm es base·(1 − t), no un
+        // ángulo fijo. Con ángulo fijo, en bandas altas el triángulo interior se salía del exterior.
+        const base = b.r0 * Math.sin(step / 2), rIn = b.r0 + h * 0.18;
+        const gap = Math.max(1.6, base * 0.2) * Math.hypot(1, base / h); // separación entre los dos lados
+        const half = base * 0.82 - gap, rTip = b.r1 - h * Math.max(0.3, (1.5 * gap) / base);
+        if (half > 1.2 && rTip - rIn > 3) { M(d, rIn, a - half / rIn); L(d, rTip, a); L(d, rIn, a + half / rIn); d.close(); }
         if (textures && richDetail) {
-          M(v, b.r1 - h * 0.08, a + step / 2 - step * 0.18); L(v, b.r0 + h * 0.5, a + step / 2); L(v, b.r1 - h * 0.08, a + step / 2 + step * 0.18);
+          // Triángulo invertido del hueco, cerrado por arriba siguiendo el aro
+          const top = b.r1 - h * 0.12;
+          M(v, b.r0 + h * 0.5, a + step / 2);
+          for (let q = -4; q <= 4; q++) L(v, top, a + step / 2 + (q / 4) * step * 0.18);
+          v.close();
           stipple(v, b.r0 + h * 0.3, b.r1 - h * 0.2, a + step / 2, 2, Math.min(h * 0.04, 0.6));
         }
       }
@@ -506,7 +529,7 @@ export function generateMandalaClassic(doc, opts) {
           M(d, b.r0 + h * 0.2, a); L(d, rm, a - step * 0.27); L(d, b.r1 - h * 0.2, a); L(d, rm, a + step * 0.27); d.close();
           if (textures && richDetail) {
             const ri = b.r0 + h * 0.35, ro = b.r1 - h * 0.35;
-            M(v, ri + (rm - ri) * 0.5, a); L(v, rm, a - step * 0.12); L(v, ro - (ro - rm) * 0.5, a); L(v, rm, a + step * 0.12);
+            M(v, ri + (rm - ri) * 0.5, a); L(v, rm, a - step * 0.12); L(v, ro - (ro - rm) * 0.5, a); L(v, rm, a + step * 0.12); v.close();
             stipple(v, b.r0 + h * 0.3, b.r1 - h * 0.3, a, 2, Math.min(h * 0.035, 0.55));
           }
         }
@@ -524,8 +547,9 @@ export function generateMandalaClassic(doc, opts) {
         for (let i = 0; i < b.n; i++) { const a = b.off + i * step; L(m, hi, a + step / 2); L(m, lo, a + step); }
       }
       if (detail && richDetail) {
-        // Líneas internas en zigzag más finas (celdas cerradas coloreables)
-        for (const [lo, hi] of [[b.r0 + h * 0.15, b.r0 + h * 0.35], [b.r0 + h * 0.65, b.r1 - h * 0.15]]) {
+        // Una línea más entre las dos, paralela a ellas (con otra pendiente las cruzaba), si cabe
+        const tilt = Math.hypot(1, (h * 0.4) / (((b.r0 + b.r1) / 2) * (step / 2)));
+        for (const [lo, hi] of (h * 0.2) / tilt >= 1.6 ? [[b.r0 + h * 0.3, b.r0 + h * 0.7]] : []) {
           M(d, lo, b.off);
           for (let i = 0; i < b.n; i++) { const a = b.off + i * step; L(d, hi, a + step / 2); L(d, lo, a + step); }
         }
@@ -705,7 +729,9 @@ export function generateMandalaClassic(doc, opts) {
     const respiro = isRespiro(b, k);
     if (respiro) b.respiro = true;
     else {
-      echoing = true;
+      // Un motivo que ya trae sus propios contornos interiores no lleva ecos: se duplicarían
+      echoing = !EX[b.motif]?.noEcho;
+      guard?.reset();
       if (MOTIFS[b.motif]) MOTIFS[b.motif](b); else EX[b.motif].draw(ctx, b);
       echoing = false;
     }

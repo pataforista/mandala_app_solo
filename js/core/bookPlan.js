@@ -84,7 +84,7 @@ export const BOOK_THEMES = {
     backgrounds: ["ondas", "escamas", "oceano"],
     scatterTheme: "oceano",
     titlePreset: {
-      title: "Mándalas del Océano",
+      title: "Mandalas del Océano",
       subtitle: "Criaturas Marinas, Arrecifes y Serenidad"
     }
   },
@@ -97,7 +97,7 @@ export const BOOK_THEMES = {
     backgrounds: ["flor_vida", "hojas", "vinas", "bosque"],
     scatterTheme: "bosque",
     titlePreset: {
-      title: "Mándalas del Bosque Encantado",
+      title: "Mandalas del Bosque Encantado",
       subtitle: "Fauna Silvestre, Hojas Botánicas y Paz Natural"
     }
   },
@@ -110,7 +110,7 @@ export const BOOK_THEMES = {
     backgrounds: ["sol", "mosaico", "espacio", "cielo"],
     scatterTheme: "espacio",
     titlePreset: {
-      title: "Mándalas del Cosmos",
+      title: "Mandalas del Cosmos",
       subtitle: "Viaje Geométrico a Través de las Estrellas y Galaxias"
     }
   },
@@ -123,7 +123,7 @@ export const BOOK_THEMES = {
     backgrounds: ["sol", "flor_vida", "mosaico", "mistico", "cielo"],
     scatterTheme: "mistico",
     titlePreset: {
-      title: "Mándalas Místicos y Sagrados",
+      title: "Mandalas Místicos y Sagrados",
       subtitle: "Símbolos Alquímicos, Tarot y Geometría Secreta"
     }
   },
@@ -136,7 +136,7 @@ export const BOOK_THEMES = {
     backgrounds: ["escamas", "sol", "mosaico", "mitologia"],
     scatterTheme: "mitologia",
     titlePreset: {
-      title: "Mándalas Mitológicos y Criaturas Legendarias",
+      title: "Mandalas Mitológicos y Criaturas Legendarias",
       subtitle: "Bestias Fantásticas, Dragones y Símbolos Ancestrales"
     }
   },
@@ -149,7 +149,7 @@ export const BOOK_THEMES = {
     backgrounds: ["escamas", "sol", "prehistorico", "hojas"],
     scatterTheme: "prehistorico",
     titlePreset: {
-      title: "Mándalas de Dinosaurios",
+      title: "Mandalas de Dinosaurios",
       subtitle: "Gigantes Prehistóricos, Helechos y Huellas para Colorear"
     }
   },
@@ -163,7 +163,7 @@ export const BOOK_THEMES = {
     scatterTheme: "bosque",
     titlePreset: {
       title: "Animales con Texturas",
-      subtitle: "Mándalas y Texturas para Colorear con Calma",
+      subtitle: "Mandalas y Texturas para Colorear con Calma",
     }
   },
   infantil: {
@@ -175,7 +175,7 @@ export const BOOK_THEMES = {
     backgrounds: ["dulce", "cielo", "infantil", "flor_vida"],
     scatterTheme: "infantil",
     titlePreset: {
-      title: "Mis Mándalas de Animales",
+      title: "Mis Mandalas de Animales",
       subtitle: "Libro para Colorear para Niños",
     }
   },
