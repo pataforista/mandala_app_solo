@@ -88,7 +88,7 @@ dibujos con IA debe comprobar los términos de la herramienta para uso comercial
 | `js/generators/figureFill.js` | `drawRingGaps` (huecos de la corona), `drawMedallionWeb`, relleno de figura |
 | `js/generators/pageComposer.js` | Composición «anillos» y motivos de relleno (palmera, helecho, huevo, huella, pterosaurio) |
 | `js/core/geometry.js` | `enclosingCircle`: encaja una figura en un medallón |
-| `assets/adornos-infantiles.json`, `assets/adornos-naturaleza.json` | Adornos de fondo (78 y 72 ilustraciones extra) |
+| `assets/adornos-infantiles.json`, `assets/adornos-naturaleza.json` | Adornos de fondo (74 y 97 ilustraciones extra, dibujadas en `scripts/arte/adornos.mjs`) |
 | `docs/FIGURAS_ZENTANGLE.md` | Cómo funciona todo, con sus límites |
 
 Pruebas: `npm test`.

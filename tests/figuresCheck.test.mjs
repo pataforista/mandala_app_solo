@@ -130,3 +130,16 @@ test("figuras dibujadas por código: están todas en su paquete, listas y con l�
     }
   }
 });
+
+test("adornos de fondo dibujados por código: rehacen todos los de cada paquete, listos y con estampa", async () => {
+  const { EXTRAS } = await import("../scripts/drawFigures.mjs");
+  const { unpackFigures } = await import("../js/core/figurePack.js");
+  const { checkFigure } = await import("../js/core/figureChecks.js");
+  const { readFileSync } = await import("node:fs");
+  for (const [pack, list] of Object.entries(EXTRAS)) {
+    const file = `../assets/${["naturaleza", "infantiles"].includes(pack) ? "adornos" : "figuras"}-${pack}.json`;
+    const figs = unpackFigures(readFileSync(new URL(file, import.meta.url), "utf8")).filter(f => f.use === "extra");
+    assert.deepEqual(figs.map(f => f.name).sort(), Object.keys(list).sort(), pack);
+    for (const f of figs) assert.ok(f.source === "Mandala Studio (dibujo propio)" && f.stampHref && checkFigure(f, f.use, f).ready, `${pack}/${f.name}: no está listo`);
+  }
+});
