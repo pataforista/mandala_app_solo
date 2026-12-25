@@ -15,7 +15,8 @@ o, con `--use figura`, como figura rellena.
 ## Usar el paquete ya generado
 
 En la app, **Figuras → Importar paquete** y elegir `assets/figuras-zentangle.json`
-(41 figuras: dinosaurios, críptidos y animales). Cada figura entra con uso «Anillos»;
+(35 figuras: dinosaurios, críptidos y animales; el generador hace 41 y en 2026-12 se retiraron kraken,
+wendigo, velociraptor, chupacabra, thunderbird y jerseydevil, que en la corona no se reconocían). Cada figura entra con uso «Anillos»;
 se puede cambiar a «Medallón central» o «Figura rellena» en la lista de figuras.
 
 ## Regenerarlo

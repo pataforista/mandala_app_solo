@@ -43,7 +43,8 @@ test("jsPDF se carga del repositorio y está en la caché sin conexión", () => 
 
 test("guardar mis imágenes deja fuera las figuras de los paquetes de la app", () => {
   const app = fs.readFileSync("js/app.js", "utf8");
-  assert.equal((app.match(/fromLibrary: true/g) || []).length, 2, "los dos cargadores de paquetes marcan sus figuras");
+  assert.equal((app.match(/fromLibrary: true/g) || []).length, 1, "el cargador de paquetes marca sus figuras");
+  assert.equal((app.match(/unpackFigures\(await res\.json/g) || []).length, 1, "los botones comparten un solo cargador");
   assert.match(app, /userFigures\.filter\(m => !m\.fromLibrary\)/);
 });
 

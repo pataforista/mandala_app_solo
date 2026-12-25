@@ -1498,6 +1498,8 @@ function bindUI() {
       if (!res.ok) throw new Error(`«${pkg.name}»: HTTP ${res.status}`);
       const figs = unpackFigures(await res.json());
       for (const f of figs) {
+        // «Añadir» dos veces el mismo paquete no duplica las figuras
+        if (!replace && userFigures.some(u => u.pkg === pid && u.name === f.name)) continue;
         incoming.push({
           name: f.name,
           img: null,
@@ -1506,51 +1508,44 @@ function bindUI() {
           rightsConfirmed: f.rightsConfirmed ?? true,
           fig: await withStamp(f),
           fromLibrary: true,
+          pkg: pid,
         });
       }
       loaded.push(pkg.name);
     }
+    if (!replace && !incoming.length) return { names: loaded, count: 0, blocked: 0 };
     if (replace) userFigures.length = 0;
     const start = userFigures.length;
     userFigures.push(...incoming);
     activeFigure = userFigures.length ? start : -1;
     useFigures();
-    return { names: loaded, count: incoming.length };
+    // Las que no pasan la lista de verificación se cargan, pero no entran al libro
+    const blocked = incoming.filter(u => !checkFigure(u.fig, u.use, u).ready).length;
+    return { names: loaded, count: incoming.length, blocked };
+  };
+  const showLoadedToast = ({ names, count, blocked }) => {
+    if (!count) return showToast(`«${names.join(", ")}» ya estaba en la lista`, "primary", "info-circle");
+    const msg = `✓ ${count} ilustraciones cargadas: ${names.join(", ")}`;
+    if (blocked) showToast(`${msg}. ${blocked} no entran al libro: mira su lista de verificación`, "warning", "exclamation-triangle", 6000);
+    else showToast(msg, "success", "check-circle");
   };
 
   document.querySelectorAll(".btn-load-pkg").forEach(btn => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-id");
-      const defaultUse = btn.getAttribute("data-use") || "anillos";
       const pkg = libraryFiles[id];
       if (!pkg) return;
       btn.loading = true;
       try {
-        const res = await fetch(pkg.file);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const figs = unpackFigures(data);
-        for (const f of figs) {
-          userFigures.push({
-            name: f.name,
-            img: null,
-            use: f.use && f.use !== "ninguno" ? f.use : defaultUse,
-            source: f.source || pkg.name,
-            rightsConfirmed: f.rightsConfirmed ?? true,
-            fig: await withStamp(f),
-            fromLibrary: true,
-          });
-        }
+        const res = await loadLibraryPackages([id], { replace: false });
         // La imagen activa ya decide la página (figura, anillos o medallón): no hace falta
         // cambiar la composición. Fijarla en «figura» rompía el dibujo si la imagen activa
         // pasaba a otro uso, y el autoguardado repetía el fallo al reabrir la app.
-        activeFigure = Math.max(0, userFigures.length - figs.length);
-        useFigures();
         // La lista queda arriba: se lleva la vista hasta ella y no hay que buscarla
         requestAnimationFrame(() => document.getElementById("medallionList")?.scrollIntoView?.({ block: "start" }));
         btn.variant = "success";
         setTimeout(() => { btn.variant = "default"; }, 2000);
-        showToast(`✓ Se cargaron ${figs.length} figuras de «${pkg.name}»`, "success", "check-circle");
+        showLoadedToast(res);
       } catch (err) {
         console.error("Error al cargar biblioteca:", err);
         showToast("Error al cargar paquete: " + (err.message || err), "danger", "exclamation-triangle");
@@ -2236,9 +2231,9 @@ function bindUI() {
       if (!ids.length) { showToast("Marca al menos un paquete de ilustraciones", "warning", "exclamation-triangle"); return; }
       btnLoadBookPkgs.loading = true;
       try {
-        const { names, count } = await loadLibraryPackages(ids);
+        const res = await loadLibraryPackages(ids);
         updateBookSummary();
-        showToast(`✓ ${count} ilustraciones cargadas: ${names.join(", ")}`, "success", "check-circle");
+        showLoadedToast(res);
       } catch (err) {
         console.error("Error al cargar paquetes:", err);
         showToast("No se pudieron cargar los paquetes: " + (err.message || err), "danger", "exclamation-triangle");
