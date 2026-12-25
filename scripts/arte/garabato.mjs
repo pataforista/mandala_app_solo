@@ -42,6 +42,8 @@ export const tube = (...pts) => limb(pts).outline;
 // ---------- Piezas ----------
 /** Pata corta; toe > 0 le añade un pie hacia delante. */
 export const stub = (x, y, r = 12, b = 90, toe = 0) => P(`M${x - r} ${y}L${n1(x - r * 0.92)} ${b - 6}Q${n1(x - r * 0.9)} ${b} ${n1(x - r * 0.4)} ${b}H${n1(x + r * 0.5 + toe)}Q${n1(x + r + toe)} ${b} ${n1(x + r * 0.95 + toe * 0.9)} ${b - 6}Q${n1(x + r * 0.9 + toe * 0.4)} ${b - 11} ${n1(x + r * 0.92)} ${b - 14}L${x + r} ${y}Z`);
+/** Pata larga: muslo ancho, caña más fina y pie redondo hacia delante. */
+export const leg = (x, y, r = 12, b = 90) => { const q = (u) => n1(x + r * u); return P(`M${q(-1.25)} ${y - 6}C${q(-1.2)} ${n1(y + (b - y) * 0.35)} ${q(-0.78)} ${n1(y + (b - y) * 0.5)} ${q(-0.82)} ${b - 9}Q${q(-0.9)} ${b} ${q(-0.2)} ${b}H${q(0.7)}Q${q(1.5)} ${b} ${q(1.35)} ${b - 7}Q${q(1.2)} ${b - 13} ${q(0.78)} ${b - 15}C${q(0.74)} ${n1(y + (b - y) * 0.5)} ${q(1.15)} ${n1(y + (b - y) * 0.35)} ${q(1.25)} ${y - 6}Z`); };
 export const toes = (x, r = 12, b = 90, toe = 0) => plain ? "" : [0.05, 0.55].map((k) => L(`M${n1(x + r * k + toe * 0.8)} ${b}v-5`)).join("");
 /** Púa de punta redonda y placa de hoja, dibujadas hacia arriba. */
 export const spike = (h, w = h * 0.68) => P(`M${n1(-w)} 6L-2 ${n1(-h + 2.5)}Q0 ${n1(-h - 0.5)} 2 ${n1(-h + 2.5)}L${n1(w)} 6Z`);
@@ -57,6 +59,7 @@ export const fangs = (list) => list.map(([x, y]) => P(`M${x - 3} ${y}L${x} ${y +
 /** Cuadrúpedo: b, tubo de cola a cabeza; legs = [trasera, delantera]; back, lo que asoma tras el lomo. */
 export function walker(b, { legs, r = 12, y = 52, back = "", more = "", front = "" }) {
   const [p, q] = legs;
+  if (y < 50) return blend(leg(p + r * 2.3, y - 8, r * 0.88, 86)) + blend(leg(q + r * 1.9, y - 8, r * 0.88, 86)) + back + blend(b.outline, leg(p, y, r), leg(q, y, r), more) + toes(p + r * 0.35, r) + toes(q + r * 0.35, r) + front;
   return blend(stub(p + r * 2.1, y, r * 0.86, 86)) + blend(stub(q + r * 1.8, y, r * 0.86, 86)) + back + blend(b.outline, stub(p, y, r), stub(q, y, r), more) + toes(p, r) + toes(q, r) + front;
 }
 export const flipper = (x, y, l, t) => at(x, y, P(`M-9 0C-14 ${n1(-l * 0.5)} -10 ${n1(-l * 0.95)} 1 ${-l}C12 ${n1(-l * 0.9)} 13 ${n1(-l * 0.45)} 9 0Q0 8 -9 0Z`) + (plain ? "" : L(`M0 ${n1(-l * 0.4)}V${n1(-l * 0.72)}`)), 1, t);

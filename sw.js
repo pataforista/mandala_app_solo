@@ -145,16 +145,16 @@ const PACKAGE_REVS = {
   'assets/adornos-infantiles.json': '3585ed3370',
   'assets/adornos-naturaleza.json': '6283977979',
   'assets/catalogo.json': 'a7abe90344',
-  'assets/figuras-animales.json': 'bf6583ffde',
-  'assets/figuras-colombia.json': 'd23edff166',
+  'assets/figuras-animales.json': 'dedf2e2ac9',
+  'assets/figuras-colombia.json': 'ce1a41dff0',
   'assets/figuras-dinosaurios.json': 'bab64143b6',
-  'assets/figuras-egipto.json': 'a3ed5c78ad',
+  'assets/figuras-egipto.json': 'adc656e44a',
   'assets/figuras-espacio.json': '5e443e7027',
-  'assets/figuras-japon.json': '17d2b7fa6f',
+  'assets/figuras-japon.json': '7d84d64ff0',
   'assets/figuras-marinas.json': 'daa36854bc',
-  'assets/figuras-mexico.json': '451a904ed0',
+  'assets/figuras-mexico.json': 'b0c9fedce9',
   'assets/figuras-misticas.json': 'e4cede155d',
-  'assets/figuras-mitologia.json': '50db05cff9',
+  'assets/figuras-mitologia.json': '1e442b6fc2',
 };
 const NETWORK_TIMEOUT_MS = 4000;
 
