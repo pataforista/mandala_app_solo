@@ -48,8 +48,8 @@ se redibujan (la app ya lo avisa).
 | Adulto | geométrico 88,4 → 90,5 | yantra 87,1 → 87,3 |
 | Experto | sashiko 40,0 → 50,3 | azteca 45,1 → 44,9 |
 
-Páginas flojas del libro «más vendidos» en experto: 77 → 71 de 80. Capas en experto baja cerca de un
-punto en seis de los siete estilos. El nivel experto sigue muy por debajo del adulto: es denso a
+Páginas flojas del libro «más vendidos» en experto: 77 → 71 de 80. Capas en experto baja entre
+uno y dos puntos en seis de los siete estilos. El nivel experto sigue muy por debajo del adulto: es denso a
 propósito, y la nota mide facilidad para colorear.
 
 ## Comprobado y sin comprobar
