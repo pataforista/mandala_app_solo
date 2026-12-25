@@ -117,7 +117,7 @@ elementMap.get("petals").value = "12";
 elementMap.get("complexity").value = "130";
 
 const bookPkgElements = [
-  "animales", "marinas", "espacio", "misticas", "mitologia",
+  "animales", "marinas", "espacio", "misticas", "mitologia", "egipto", "mexico", "colombia", "japon",
   "dinosaurios", "naturaleza", "infantiles"
 ].map(id => {
   const c = makeMockElement("", "SL-CHECKBOX");

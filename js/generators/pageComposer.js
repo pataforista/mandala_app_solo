@@ -54,6 +54,11 @@ export const SCATTER_THEMES = {
   espacio: { star: 3, planet: 2.5, crescent: 2, bubble: 1, sun: 1 },
   mistico: { crescent: 3, star: 2, gem: 2, sun: 1.5, drop: 0.6 },
   mitologia: { flame: 3, sun: 2, crescent: 1.5, gem: 1, star: 1 },
+  // Lugares del mundo
+  egipto: { lotus: 2.5, ankh: 2, pyramid: 1.8, scarab: 1.5, sun: 1.2, palm: 0.8 },
+  mexico: { marigold: 3, nopal: 1.8, chili: 1.8, heart: 1, sun: 1, butterfly: 1 },
+  colombia: { orchid: 2.5, coffee: 2.5, gem: 1, leaf: 1.2, palm: 0.8, butterfly: 1 },
+  japon: { sakura: 3, fan: 1.6, lantern: 1.6, cloud: 1.4, seigaiha: 1.4 },
   bosque: { mushroom: 2.5, leaf: 2, daisy: 1.5, acorn: 1.5, pine: 1.2, fern: 0.5 },
   infantil: { heart: 2, star: 2, daisy: 2, butterfly: 1.5, bubble: 1, fish: 0.8 },
 };
@@ -571,7 +576,7 @@ export function circle(pb, x, y, rad) {
 }
 
 // Giro base de las figuras que tienen un «arriba» (el pájaro está dibujado con la cabeza en +v)
-export const UPRIGHT = { tulip: 0, drop: 0, crown: 0, shell: 0, butterfly: 0, bird: Math.PI, palm: 0, fern: 0, egg: 0, mushroom: 0, acorn: 0, pine: 0, flame: 0, gem: 0 };
+export const UPRIGHT = { tulip: 0, drop: 0, crown: 0, shell: 0, butterfly: 0, bird: Math.PI, palm: 0, fern: 0, egg: 0, mushroom: 0, acorn: 0, pine: 0, flame: 0, gem: 0, lotus: 0, ankh: 0, pyramid: 0, scarab: 0, nopal: 0, chili: 0, orchid: 0, fan: 0, lantern: 0, cloud: 0, seigaiha: 0 };
 
 // Motivos en coordenadas locales (u, v) ∈ [-1, 1], escalados a r y girados rot
 export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
@@ -580,6 +585,13 @@ export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
   else if (kind === "footprint" && r < 5) kind = "leaf";
   else if (kind === "pterosaur" && r < 4.5) kind = "leaf";
   else if (kind === "snowflake" && r < 7) kind = "star"; // las ramas no se podrían colorear
+  else if (kind === "ankh" && r < 5.5) kind = "drop";
+  else if (kind === "lotus" && r < 5) kind = "tulip";
+  else if (kind === "scarab" && r < 5.5) kind = "gem";
+  else if (kind === "orchid" && r < 5) kind = "clover";
+  else if (kind === "marigold" && r < 4.5) kind = "daisy";
+  else if (kind === "nopal" && r < 5) kind = "leaf";
+  else if ((kind === "fan" || kind === "lantern" || kind === "seigaiha") && r < 5) kind = "cloud";
   const c = Math.cos(rot), s = Math.sin(rot);
   const T = (u, v) => [x + r * (u * c - v * s), y + r * (u * s + v * c)];
   const M = (pb, u, v) => pb.moveTo(...T(u, v));
@@ -905,6 +917,84 @@ export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
     for (const [u, v] of [...half].reverse()) L(main, -u, v);
     main.close();
     if (big) { M(detail, -0.25, -0.45); L(detail, 0.25, -0.45); M(detail, -0.4, 0.05); L(detail, 0.4, 0.05); }
+  } else if (kind === "ankh") {
+    // Cruz ansada: contorno y ojo del asa
+    M(main, -0.1, 0.02); C(main, -0.75, -0.3, -0.6, -0.98, 0, -0.98); C(main, 0.6, -0.98, 0.75, -0.3, 0.1, 0.02);
+    L(main, 0.72, -0.06); L(main, 0.72, 0.36); L(main, 0.15, 0.28); L(main, 0.26, 0.98); L(main, -0.26, 0.98); L(main, -0.15, 0.28); L(main, -0.72, 0.36); L(main, -0.72, -0.06); main.close();
+    M(main, 0, -0.18); C(main, -0.38, -0.42, -0.32, -0.74, 0, -0.74); C(main, 0.32, -0.74, 0.38, -0.42, 0, -0.18); main.close();
+  } else if (kind === "lotus") {
+    // Loto de perfil: pétalo central y dos parejas que asoman detrás
+    M(main, 0, 0.7); C(main, -0.42, 0.3, -0.36, -0.4, 0, -0.9); C(main, 0.36, -0.4, 0.42, 0.3, 0, 0.7); main.close();
+    for (const sd of [-1, 1]) {
+      M(main, sd * 0.26, -0.3); Q(main, sd * 0.42, -0.6, sd * 0.62, -0.72); C(main, sd * 0.78, -0.1, sd * 0.5, 0.45, 0, 0.7);
+      M(main, sd * 0.68, -0.2); Q(main, sd * 0.84, -0.3, sd * 0.99, -0.26); C(main, sd * 0.96, 0.3, sd * 0.55, 0.68, 0, 0.7);
+    }
+    if (big) { M(detail, 0, 0.4); L(detail, 0, -0.5); }
+  } else if (kind === "pyramid") {
+    // Pirámide con su cara en sombra
+    M(main, -0.1, -0.8); L(main, 0.95, 0.75); L(main, -0.95, 0.75); main.close();
+    M(main, -0.1, -0.8); L(main, 0.3, 0.75);
+    if (big) { M(detail, -0.38, -0.29); L(detail, 0.03, -0.29); M(detail, -0.66, 0.23); L(detail, 0.17, 0.23); }
+  } else if (kind === "scarab") {
+    // Escarabajo: cabeza, tórax y élitros, con tres pares de patas
+    M(main, -0.52, -0.2); C(main, -0.62, 0.5, -0.35, 0.95, 0, 0.95); C(main, 0.35, 0.95, 0.62, 0.5, 0.52, -0.2);
+    C(main, 0.45, -0.62, 0.2, -0.66, 0, -0.66); C(main, -0.2, -0.66, -0.45, -0.62, -0.52, -0.2); main.close();
+    M(main, -0.52, -0.2); Q(main, 0, -0.02, 0.52, -0.2); M(main, 0, -0.11); L(main, 0, 0.95);
+    M(main, -0.27, -0.64); C(main, -0.24, -1.02, 0.24, -1.02, 0.27, -0.64);
+    for (const sd of [-1, 1]) { M(main, sd * 0.5, -0.35); Q(main, sd * 0.85, -0.45, sd * 0.8, -0.85); M(main, sd * 0.56, 0.15); L(main, sd * 0.92, 0.1); M(main, sd * 0.5, 0.5); Q(main, sd * 0.85, 0.55, sd * 0.8, 0.92); }
+  } else if (kind === "marigold") {
+    // Cempasúchil: dos coronas onduladas y botón
+    const crown = (R, n, k) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU, b = ((i + 1) / n) * TAU, p = (q, t) => [q * Math.cos(t), q * Math.sin(t)]; if (!i) M(main, ...p(R, a)); C(main, ...p(R * k, a), ...p(R * k, b), ...p(R, b)); } main.close(); };
+    crown(0.78, 9, 1.3); crown(0.44, 7, 1.36);
+    if (big) circle(detail, x, y, r * 0.2);
+  } else if (kind === "nopal") {
+    // Nopal: penca grande y dos pencas que nacen de ella
+    const pad = (u, v, a, b, t) => { const c = Math.cos(t), s = Math.sin(t), k = 0.5523, p = (X, Y) => [u + X * c - Y * s, v + X * s + Y * c]; M(main, ...p(a, 0)); C(main, ...p(a, b * k), ...p(a * k, b), ...p(0, b)); C(main, ...p(-a * k, b), ...p(-a, b * k), ...p(-a, 0)); C(main, ...p(-a, -b * k), ...p(-a * k, -b), ...p(0, -b)); C(main, ...p(a * k, -b), ...p(a, -b * k), ...p(a, 0)); main.close(); };
+    pad(0, 0.46, 0.43, 0.5, 0); pad(-0.46, -0.4, 0.3, 0.45, -0.5); pad(0.46, -0.4, 0.3, 0.45, 0.5);
+    if (big) for (const [u, v] of [[0, 0.3], [-0.14, 0.6], [0.16, 0.58], [-0.48, -0.42], [0.48, -0.42]]) { M(detail, u - 0.05, v - 0.05); L(detail, u + 0.05, v + 0.05); M(detail, u + 0.05, v - 0.05); L(detail, u - 0.05, v + 0.05); }
+  } else if (kind === "chili") {
+    // Chile: fruto curvo, cáliz y rabillo
+    M(main, -0.42, -0.42); C(main, -0.62, 0.3, -0.2, 0.9, 0.72, 0.92); C(main, 0.34, 0.6, 0.36, 0.1, 0.34, -0.42); main.close();
+    M(main, -0.42, -0.42); C(main, -0.38, -0.8, 0.3, -0.8, 0.34, -0.42);
+    M(main, -0.02, -0.7); Q(main, 0, -0.9, 0.18, -0.98);
+    if (big) { M(detail, -0.2, -0.15); Q(detail, -0.2, 0.3, 0.1, 0.58); }
+  } else if (kind === "coffee") {
+    // Grano de café con su surco
+    M(main, 0, -0.95); C(main, 0.86, -0.95, 0.86, 0.95, 0, 0.95); C(main, -0.86, 0.95, -0.86, -0.95, 0, -0.95); main.close();
+    M(main, 0, -0.95); C(main, -0.42, -0.3, 0.42, 0.3, 0, 0.95);
+  } else if (kind === "orchid") {
+    // Orquídea: sépalo, dos pétalos anchos, labelo y columna
+    M(main, -0.16, -0.12); C(main, -0.4, -0.5, -0.2, -0.85, 0, -0.98); C(main, 0.2, -0.85, 0.4, -0.5, 0.16, -0.12); main.close();
+    for (const sd of [-1, 1]) { M(main, sd * 0.16, -0.12); C(main, sd * 0.45, -0.62, sd * 0.98, -0.6, sd * 0.98, -0.2); C(main, sd * 0.94, 0.12, sd * 0.45, 0.22, sd * 0.2, 0.12); }
+    M(main, -0.2, 0.12); C(main, -0.5, 0.35, -0.5, 0.82, -0.2, 0.86); Q(main, 0, 1.0, 0.2, 0.86); C(main, 0.5, 0.82, 0.5, 0.35, 0.2, 0.12);
+    circle(main, x, y, r * 0.2);
+    if (big) { M(detail, 0, 0.36); L(detail, 0, 0.7); }
+  } else if (kind === "sakura") {
+    // Flor de cerezo: cinco pétalos con muesca, en un solo contorno, y botón
+    const p = (q, d) => { const a = (d * Math.PI) / 180; return [q * Math.sin(a), -q * Math.cos(a)]; };
+    for (let i = 0; i < 5; i++) { const a = i * 72; if (!i) M(main, ...p(0.42, a - 36)); C(main, ...p(0.78, a - 42), ...p(1.0, a - 24), ...p(0.98, a - 9)); L(main, ...p(0.8, a)); L(main, ...p(0.98, a + 9)); C(main, ...p(1.0, a + 24), ...p(0.78, a + 42), ...p(0.42, a + 36)); }
+    main.close();
+    circle(main, x, y, r * 0.2);
+    if (big) for (let i = 0; i < 5; i++) { M(detail, ...p(0.26, i * 72)); L(detail, ...p(0.58, i * 72)); }
+  } else if (kind === "fan") {
+    // Abanico plegable: país y varillas
+    const p = (q, d) => { const a = (d * Math.PI) / 180; return [q * Math.sin(a), 0.72 - q * Math.cos(a)]; }, arc = (pb, q, a, b) => { for (let i = 0; i <= 14; i++) (i ? L : M)(pb, ...p(q, a + (b - a) * i / 14)); };
+    arc(main, 1.42, -42, 42); L(main, ...p(0, 0)); main.close(); arc(main, 0.62, -42, 42);
+    if (big) for (const d of [-21, 0, 21]) { M(detail, ...p(0.62, d)); L(detail, ...p(1.42, d)); }
+  } else if (kind === "lantern") {
+    // Farol de papel: globo, dos aros y borla
+    M(main, -0.3, -0.66); C(main, -0.92, -0.5, -0.92, 0.38, -0.3, 0.54); L(main, 0.3, 0.54); C(main, 0.92, 0.38, 0.92, -0.5, 0.3, -0.66); main.close();
+    M(main, -0.3, -0.66); L(main, -0.3, -0.9); L(main, 0.3, -0.9); L(main, 0.3, -0.66);
+    M(main, 0, 0.54); L(main, 0, 0.98);
+    if (big) { M(detail, -0.69, -0.3); Q(detail, 0, -0.16, 0.69, -0.3); M(detail, -0.7, 0.16); Q(detail, 0, 0.3, 0.7, 0.16); }
+  } else if (kind === "cloud") {
+    // Nube de tres lóbulos con base recta
+    M(main, -0.6, 0.45); C(main, -1.08, 0.45, -1.08, -0.18, -0.58, -0.14); C(main, -0.56, -0.72, 0.2, -0.78, 0.28, -0.28); C(main, 0.62, -0.5, 0.86, -0.2, 0.74, 0.02); C(main, 1.08, 0.06, 1.04, 0.45, 0.66, 0.45); main.close();
+    if (big) { M(detail, -0.3, 0.14); C(detail, -0.28, -0.24, 0.12, -0.24, 0.1, 0.06); }
+  } else if (kind === "seigaiha") {
+    // Ola «seigaiha»: arcos concéntricos
+    for (const q of [0.98, 0.58]) { for (let i = 0; i <= 18; i++) { const a = Math.PI * (1 + i / 18); (i ? L : M)(main, q * Math.cos(a), 0.5 + q * Math.sin(a)); } if (q > 0.9) main.close(); }
+    if (big) for (let i = 0; i <= 12; i++) { const a = Math.PI * (1 + i / 12); (i ? L : M)(detail, 0.26 * Math.cos(a), 0.5 + 0.26 * Math.sin(a)); }
   } else {
     // ring: circulito con punto
     circle(main, x, y, r * 0.85);

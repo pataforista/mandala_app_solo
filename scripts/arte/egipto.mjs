@@ -1,5 +1,5 @@
 // scripts/arte/egipto.mjs
-// Egipto antiguo, dentro del paquete de mitología: criaturas en garabato tierno y dos piezas ornamentales.
+// Egipto antiguo: criaturas en garabato tierno, monumentos y piezas ornamentales.
 import { both, P, L, C, E, D, R, at, petal, flower } from "./trazos.mjs";
 import { plain, blend, limb, tube, small, walker, rings, det, O, eyes, cheeks, smile, grin, ear, sit } from "./garabato.mjs";
 
@@ -21,6 +21,9 @@ const pyramid = (x, y, w, n) => { const h = 72 - y, left = (t) => x - w * t, rid
   for (let i = 1; i <= n; i++) { const t = i / n, a = (i - 1) / n; if (i < n) d += `M${left(t)} ${y + h * t}H${ridge(t)}`;
     if (i > 1 && !plain) for (let k = 1; k < i; k++) { const u = left(a) + (ridge(a) - left(a)) * ((k - (i % 2 ? 0.5 : 0.25)) / (i - 1)); d += `M${u} ${y + h * a}V${y + h * t}`; } }
   return P(`M${x} ${y}L${x + w} 72H${x - w}Z`) + L(`M${x} ${y}L${ridge(1)} 72`) + L(d); };
+
+export const coil = () => blend(tube([48, 74, 12], [80, 68, 6], [92, 54, 2.5])) + blend(E(0, 76, 66, 16)) + blend(E(2, 54, 50, 15)) + det(L("M-46 82v8M-24 86v6M0 87v5M24 86v6M46 82v8"));
+export const snakeHead = (x, y, s = 1, a = "") => at(x, y, L("M0 14V24M0 24l-4 5M0 24l4 5") + blend(E(0, 0, 22 * s, 19 * s)) + eyes(9 * s, -4, 3.8 * s) + grin(6 * s, 6 * s) + a);
 
 export const egipto = {
   "anubis-guardian": () => sit({ ears: wig() + ear(22, -56, 42, 13, 10), hw: 35, hh: 34, hy: -36, bw: 32, muzzle: [15, 17], nose: 6.5, ex: 16, er: 0, cheek: 27, belly: 0, chest: collar(10, 28, 14), front: kohl(16, -36, 5) + det(L("M0 -72V-60M-9 -69V-60M9 -69V-60")) + ankh(0, 60, 0.62), hold: "" }),
@@ -60,4 +63,14 @@ export const egipto = {
   "abanico-plumas": () => [-84, -56, -28, 0, 28, 56, 84].map((t) => at(0, 14, petal(20, 98, 17, 0.9) + (plain ? "" : C(0, -76, 7.5) + D(0, -76, 2.6)) + L("M0 -24V-62"), 1, t)).join("") + P("M-6 20H6L8 88H-8Z") + det(L("M-6 40H6M-7 52H7M-7 64H7")) + C(0, 92, 7) + P("M-34 14A34 34 0 0 1 34 14Q0 30 -34 14Z") + (plain ? C(0, 6, 8) : flower(0, 3, 13, 6)) + det(both(C(21, 6, 4))),
   "palmeras-oasis": () => { const palm = (x, y, k, pts) => { const b = limb(pts); return blend(b.outline) + rings(b, [0.12, 0.26, 0.4, 0.54, 0.68, 0.82]) + at(x, y, [[-112, 40], [112, 40], [-76, 48], [76, 48], [-40, 44], [40, 44], [0, 42]].map(([t, l]) => at(0, 0, petal(0, l, 11, 0.7) + det(L(`M0 -12V${-l + 10}`)), 1, t)).join("") + both(C(7, 10, 6)) + C(0, 4, 6), k); };
     return palm(42, -20, 0.8, [[54, 66, 7], [50, 30, 6], [42, -14, 5]]) + palm(-26, -44, 1.05, [[-34, 66, 9], [-38, 20, 7.5], [-26, -36, 6]]) + P("M-96 76C-80 54 -50 58 -30 62C0 54 40 54 60 60C80 58 92 66 96 76Z") + P("M-60 78C-50 64 50 64 60 78C50 92 -50 92 -60 78Z") + det(L("M-34 77q9 -6 18 0M-6 82q9 -6 18 0M18 75q9 -6 18 0")); },
+  "esfinge-egipcia": () => blend(tube([74, 66, 5], [92, 56, 5], [92, 28, 4.5], [84, 8, 4])) + at(84, 12, petal(-4, 28, 10) + det(L("M0 -4V-16")), 1, -8)
+    + blend(tube([-8, 46, 34], [26, 48, 33], [54, 56, 32]), E(58, 84, 21, 9)) + L("M34 76C28 48 52 32 72 44") + det(L("M46 81v7M54 82v8"))
+    + at(-14, 0, both(blend(tube([20, 50, 13], [23, 76, 11]), E(25, 84, 17, 9.5)) + det(L("M20 82v8M29 82v8"))))
+    + at(-14, 0, nemes("") + beard + O(0, -8, 5.4, 4) + smile(-3, 7) + eyes(17, -14, 5.6) + cheeks(29, -3, 5.4)),
+  "serpiente-real-uraeus": () => coil() + P("M-20 54C-34 26 -58 10 -54 -20C-50 -48 -26 -60 0 -60C26 -60 50 -48 54 -20C58 10 34 26 20 54Z") + both(E(37, -16, 7, 13, -14)) + L("M-20 -14C-24 8 -20 30 -12 52M20 -14C24 8 20 30 12 52") + (plain ? "" : L("M-21 4Q0 14 21 4M-20 18Q0 28 20 18M-17 32Q0 42 17 32")) + snakeHead(0, -34, 1.28) + C(0, -78, 18) + det(C(0, -78, 10)) + both(P("M8 -62C22 -66 26 -80 22 -94C32 -84 32 -66 12 -56Z")),
+  "escarabajo-alado": () => both([[64, 92], [80, 96], [96, 92]].map(([t, l]) => at(10, -4, petal(10, l, 15, 0.85) + det(L(`M0 -34V${-l + 14}`)), 1, t)).join("") + at(10, -4, petal(6, 52, 12, 0.85), 1, 72) + at(10, -4, petal(6, 50, 12, 0.85), 1, 92)) + C(0, -72, 21) + det(C(0, -72, 13)) + both(blend(tube([20, -22, 4.4], [34, -40, 4.4], [24, -56, 4])) + blend(tube([24, 36, 4.4], [42, 50, 4.4], [38, 72, 4])) + blend(tube([16, 56, 4.4], [24, 74, 4.4], [16, 90, 4])))
+    + blend(E(0, 22, 35, 44)) + C(0, 80, 9) + L("M0 -4V66") + L("M-31 0Q0 -16 31 0") + det(both(L("M10 4C26 14 26 40 10 56"))) + blend(E(0, -22, 23, 18)) + eyes(9, -24, 3.8) + grin(-17, 5),
+  "ojo-horus": () => P("M-92 -44C-60 -86 40 -88 94 -40C40 -66 -40 -66 -88 -28Z") + P("M-6 24C-4 50 -14 66 -26 86C-34 84 -36 78 -34 72C-28 56 -26 40 -28 22Z") + P("M10 24C30 50 52 66 74 62C90 58 88 36 72 38C64 40 66 50 74 48C64 58 48 40 34 18Z") + P("M-92 -4C-50 -52 30 -52 72 -10L98 -12V2L72 4C30 38 -50 34 -92 -4Z") + P("M-68 -5C-40 -34 22 -34 50 -4C22 22 -40 20 -68 -5Z") + C(-8, -6, 21) + C(-8, -6, 9) + det(L("M-60 -48Q0 -72 62 -52")),
+  "hipopotamo-loto": () => { const b = limb([[-66, 20, 20], [-40, 16, 30], [-4, 18, 31], [28, 4, 25]]);
+    return blend(tube([-82, 10, 4], [-94, 24, 4], [-90, 38, 3])) + walker(b, { legs: [-52, 8], r: 14, y: 24 }) + at(-32, 22, both(at(0, 0, petal(0, 24, 7), 1, 62) + at(0, 0, petal(0, 28, 8), 1, 32)) + petal(0, 30, 8)) + det(C(6, 32, 4.4) + C(-62, 20, 4)) + at(34, -34, C(0, 0, 8) + det(C(0, 0, 3.6))) + at(66, -36, C(0, 0, 8) + det(C(0, 0, 3.6))) + blend(E(50, -16, 27, 23), E(56, 8, 33, 19)) + D(42, -20, 4.6) + D(62, -20, 4.6) + D(48, 2, 2.4) + D(66, 2, 2.4) + L("M34 14Q56 26 80 12") + det(P("M44 19v7h7v-6Z") + P("M63 20v7h7v-8Z")) + at(50, -38, both(at(0, 0, petal(0, 18, 5), 1, 44)) + petal(0, 22, 6)); },
 };

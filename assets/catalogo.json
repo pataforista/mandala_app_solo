@@ -43,11 +43,51 @@
     "id": "mitologia",
     "file": "assets/figuras-mitologia.json",
     "name": "Criaturas y Leyendas Mitológicas",
-    "count": 69,
+    "count": 49,
     "theme": "mitologia",
     "icon": "🐉",
     "defaultUse": "figura",
-    "description": "69 criaturas y símbolos de leyenda (dragón, cíclope, grifo, hidra, minotauro, fénix, pegaso, medusa, kraken) y del Egipto antiguo (esfinge, Anubis, Bastet, Horus)."
+    "description": "49 criaturas y símbolos de leyenda (dragón, cíclope, grifo, hidra, minotauro, fénix, pegaso, medusa, kraken)."
+  },
+  {
+    "id": "egipto",
+    "file": "assets/figuras-egipto.json",
+    "name": "Egipto Antiguo",
+    "count": 23,
+    "theme": "egipto",
+    "icon": "🏺",
+    "defaultUse": "figura",
+    "description": "23 figuras del antiguo Egipto (esfinge, Anubis, Bastet, Horus, faraón, Nefertiti, momia, escarabajo, barca solar, pirámides y lotos)."
+  },
+  {
+    "id": "mexico",
+    "file": "assets/figuras-mexico.json",
+    "name": "México",
+    "count": 28,
+    "theme": "mexico",
+    "icon": "🌵",
+    "defaultUse": "figura",
+    "description": "28 figuras de México (calavera de azúcar, Catrina, ajolote, xoloitzcuintle, jaguar, alebrije, colibrí, piedra del sol, luchador, tlacuache, papel picado y cempasúchil)."
+  },
+  {
+    "id": "colombia",
+    "file": "assets/figuras-colombia.json",
+    "name": "Colombia",
+    "count": 19,
+    "theme": "colombia",
+    "icon": "☕",
+    "defaultUse": "figura",
+    "description": "19 figuras de Colombia (orquídea, taza y costal de café, guacamaya, cóndor, oso de anteojos, mochila wayuu, chiva, acordeón, sombrero vueltiao y esmeralda)."
+  },
+  {
+    "id": "japon",
+    "file": "assets/figuras-japon.json",
+    "name": "Japón",
+    "count": 28,
+    "theme": "japon",
+    "icon": "🎎",
+    "defaultUse": "figura",
+    "description": "28 figuras de Japón (gato de la fortuna, zorro kitsune, grulla, carpa koi, dragón, torii, pagoda, monte Fuji, cerezos, daruma y kokeshi)."
   },
   {
     "id": "dinosaurios",

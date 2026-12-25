@@ -18,6 +18,10 @@ import { espacio } from "./arte/espacio.mjs";
 import { marinas } from "./arte/marinas.mjs";
 import { misticas } from "./arte/misticas.mjs";
 import { mitologia } from "./arte/mitologia.mjs";
+import { egipto } from "./arte/egipto.mjs";
+import { mexico } from "./arte/mexico.mjs";
+import { japon } from "./arte/japon.mjs";
+import { colombia } from "./arte/colombia.mjs";
 import * as adornos from "./arte/adornos.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
@@ -78,7 +82,7 @@ export const DRAWINGS = {
     "huella-garra": () => S("M0 28C22 28 36 44 34 64C32 84 16 92 0 88") + both(at(24, 34, petal(0, 92, 19, 0.45), 1, 34)) + at(0, 34, petal(0, 104, 21, 0.45)) + C(0, 60, 14) + C(0, 60, 7) + C(0, -8, 7) + both(at(24, 34, C(0, -42, 6), 1, 34)),
     "helechos-huevo": () => both([14, 40, 66, 92].map((t) => at(0, 58, P("M-1.6 0L0 -106L1.6 0Z") + [44, 56, 68, 80, 92].map((y, j) => both(at(0, -y, P("M0 0C6 -12 18 -14 26 -8C20 3 9 5 0 0Z"), 0.54 - j * 0.07))).join(""), 1, t)).join("")) + at(0, 30, S("M0 -52C30 -52 46 0 46 26C46 54 26 70 0 70") + L("M-44 8L-28 20L-14 6L0 22L14 6L28 20L44 8") + mc(18, 44, 7) + C(0, 54, 5) + C(0, -20, 8) + mc(16, -10, 4), 0.72),
   },
-  animales: {},
+  animales: {}, egipto: {}, mexico: {}, japon: {}, colombia: {},
   marinas: {
     "concha-vieira": () => m("M14 74L44 62L52 84L16 92Z") + S("M0 90H16L20 74C52 58 84 26 90 -8C92 -18 84 -26 78 -26C80 -42 68 -52 58 -48C56 -64 42 -72 32 -66C28 -80 14 -86 0 -80") + both(L("M4 74L10 -76M10 74L32 -64M14 74L58 -46M18 74L78 -26")) + L("M-20 74Q0 66 20 74") + L("M-50 44Q0 14 50 44M-74 14Q0 -36 74 14"),
     "dolar-arena": () => C(0, 0, 96) + C(0, 0, 86) + R(30, L("M0 -96V-86")) + R(5, petal(12, 72, 17, 0.6) + petal(20, 60, 9, 0.6) + L("M0 -20V-56")) + R(5, E(0, -66, 4.6, 11), 36) + R(5, C(0, -40, 5), 36) + C(0, 0, 12) + star(5, 9, 4),
@@ -89,7 +93,7 @@ export const DRAWINGS = {
 
 // Trazo normal (corona y medallón) y fino (página completa, el de THIN_LINE)
 const INK = 2.6, FINE = 1.5;
-for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, marinas, misticas, mitologia })) Object.assign(DRAWINGS[pack], list);
+for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, marinas, misticas, mitologia, egipto, mexico, japon, colombia })) Object.assign(DRAWINGS[pack], list);
 
 /** Adornos de fondo por paquete: se imprimen pequeños, con trazo grueso y menos píxeles. */
 export const EXTRAS = { naturaleza: adornos.naturaleza, infantiles: adornos.infantiles, espacio: adornos.espacio, marinas: adornos.marinas, dinosaurios: adornos.dinosaurios };
@@ -101,7 +105,7 @@ const tubes = (body, ink) => body.replace(/(fill="none" stroke-width=")([\d.]+)(
 /** half: medio lado del lienzo; las figuras que se salen de ±106 piden uno mayor. */
 const SVG = (body, ink = INK, half = 106) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${2 * half} ${2 * half}" width="1700" height="1700"><rect x="${-half}" y="${-half}" width="${2 * half}" height="${2 * half}" fill="#fff"/><g fill="#fff" stroke="#000" style="--ink:${ink};stroke-width:${ink}px" stroke-linejoin="round" stroke-linecap="round">${tubes(body, ink)}</g></svg>`;
 
-const THEMES = { espacio: "espacio", mitologia: "mitologia", misticas: "mistico", dinosaurios: "prehistorico", animales: "naturaleza", naturaleza: "naturaleza", marinas: "oceano", infantiles: "infantil" };
+const THEMES = { espacio: "espacio", mitologia: "mitologia", egipto: "egipto", mexico: "mexico", japon: "japon", colombia: "colombia", misticas: "mistico", dinosaurios: "prehistorico", animales: "naturaleza", naturaleza: "naturaleza", marinas: "oceano", infantiles: "infantil" };
 
 /** Regiones de un dibujo en grises: 0 tinta, 1 interior, 2 fondo, 3 hueco pequeño que se deja en blanco. */
 function regions(gray, w, h) {
@@ -123,7 +127,7 @@ function regions(gray, w, h) {
 }
 
 /**
- * Zona de la cara (se ejecuta en la página, con el SVG ya puesto): por cada ojo negro, el casco convexo
+ * Zona de la cara (se ejecuta en la página, con el SVG ya puesto): por cada ojo (negro, o cerrado con data-eye), el casco convexo
  * de los rasgos cercanos que quedan a su altura o por debajo (otro ojo, nariz, boca), con un
  * pequeño margen. Devuelve polígonos en unidades del dibujo; la frente y las mejillas se siguen decorando.
  */
@@ -135,7 +139,7 @@ function faceHulls() {
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const solid = e.getAttribute("fill") === "#000", open = e.getAttribute("fill") === "none";
     const w = (x1 - x0) / k, h = (y1 - y0) / k;
-    items.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, x0, x1, y0, y1, k, solid, eye: solid && e.tagName === "circle" && w >= 7, part: solid || (open && Math.max(w, h) <= 34) });
+    items.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, x0, x1, y0, y1, k, solid, eye: (solid && e.tagName === "circle" && w >= 7) || e.hasAttribute("data-eye"), part: solid || (open && Math.max(w, h) <= 34) });
   }
   const hull = (pts) => {
     pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -173,7 +177,7 @@ async function main() {
     const x = c.getContext("2d"); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n / (d.length / 4);
   }, href);
   for (const [pack, list] of packs) {
-    const file = path.join(root, "assets", `${["naturaleza", "infantiles"].includes(pack) ? "adornos" : "figuras"}-${pack}.json`), figs = unpackFigures(fs.readFileSync(file, "utf8"));
+    const file = path.join(root, "assets", `${["naturaleza", "infantiles"].includes(pack) ? "adornos" : "figuras"}-${pack}.json`), figs = fs.existsSync(file) ? unpackFigures(fs.readFileSync(file, "utf8")) : [];
     for (const [name, draw, extra] of list) {
       const px = extra ? PX_EXTRA : PX, inks = extra ? INK_EXTRA : [INK];
       const half = await page.evaluate((svg) => {

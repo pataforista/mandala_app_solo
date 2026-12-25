@@ -140,6 +140,59 @@ export const BOOK_THEMES = {
       subtitle: "Bestias Fantásticas, Dragones y Símbolos Ancestrales"
     }
   },
+  // Lugares del mundo: cada uno con su paquete, sus adornos sueltos (SCATTER_THEMES) y su libro.
+  egipto: {
+    name: "Egipto Antiguo",
+    description: "Mandalas del Nilo: esfinge, faraones, Anubis, Bastet, escarabajos, lotos y pirámides",
+    packages: ["egipto"],
+    styles: ["geometric", "yantra", "floral", "azteca"],
+    styleWeights: [2.5, 1.5, 1.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "egipto"],
+    scatterTheme: "egipto",
+    titlePreset: {
+      title: "Mandalas del Antiguo Egipto",
+      subtitle: "Faraones, Dioses del Nilo y Flores de Loto para Colorear"
+    }
+  },
+  mexico: {
+    name: "México",
+    description: "Mandalas mexicanos: calaveras de azúcar, ajolotes, alebrijes, cempasúchil, nopales y pirámides",
+    packages: ["mexico"],
+    styles: ["azteca", "floral", "geometric"],
+    styleWeights: [2.5, 2.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "mexico"],
+    scatterTheme: "mexico",
+    titlePreset: {
+      title: "Mandalas de México",
+      subtitle: "Calaveras, Alebrijes, Ajolotes y Cempasúchil para Colorear"
+    }
+  },
+  colombia: {
+    name: "Colombia",
+    description: "Mandalas colombianos: orquídeas, café, guacamayas, cóndor, mochila wayuu, chiva y sombrero vueltiao",
+    packages: ["colombia"],
+    styles: ["floral", "geometric", "azteca"],
+    styleWeights: [3, 1.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "colombia"],
+    scatterTheme: "colombia",
+    titlePreset: {
+      title: "Mandalas de Colombia",
+      subtitle: "Orquídeas, Café, Fauna y Artesanía para Colorear"
+    }
+  },
+  japon: {
+    name: "Japón",
+    description: "Mandalas japoneses: gato de la fortuna, zorros, carpas, grullas, cerezos en flor y pagodas",
+    packages: ["japon"],
+    styles: ["sashiko", "floral", "geometric"],
+    styleWeights: [3, 2, 1],
+    backgrounds: ["ondas", "escamas", "sol", "japon"],
+    scatterTheme: "japon",
+    titlePreset: {
+      title: "Mandalas de Japón",
+      subtitle: "Cerezos en Flor, Animales de la Suerte y Paisajes para Colorear"
+    }
+  },
   prehistorico: {
     name: "Dinosaurios y Prehistoria",
     description: "Coronas de dinosaurios alrededor del mandala, helechos, palmeras, huevos y huellas",

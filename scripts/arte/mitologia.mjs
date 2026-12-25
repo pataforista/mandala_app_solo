@@ -4,7 +4,7 @@
 import { both, P, L, m, ml, S, C, mc, E, D, R, at, star, petal, gem, spiral, mir, flower } from "./trazos.mjs";
 import { plain, arm, n1, limb, blend, small, flip, seq, tube, stub, toes, spike, row, spots, fangs, walker, det, O, eyes, cheeks, smile, grin, ear, roundEar, wool, rings, tail, fan, wingUp, batWing, antler, ramHorn, sit } from "./garabato.mjs";
 import { animales } from "./animales.mjs";
-import { beard, egipto, nemes } from "./egipto.mjs";
+import { coil, snakeHead } from "./egipto.mjs";
 
 const bolt = (x, y, k = 1, t = 0) => at(x, y, P(`M${-4 * k} ${-26 * k}H${12 * k}L${4 * k} ${-6 * k}H${14 * k}L${-8 * k} ${28 * k}L${-2 * k} ${4 * k}H${-12 * k}Z`), 1, t);
 const flame = (x, y, h, t = 0) => at(x, y, P(`M0 4C${n1(-h * 0.42)} 2 ${n1(-h * 0.44)} ${n1(-h * 0.4)} ${n1(-h * 0.12)} ${n1(-h * 0.66)}C${n1(-h * 0.08)} ${n1(-h * 0.82)} 0 ${n1(-h * 0.9)} ${n1(h * 0.06)} ${-h}C${n1(h * 0.14)} ${n1(-h * 0.7)} ${n1(h * 0.46)} ${n1(-h * 0.4)} ${n1(h * 0.36)} ${n1(-h * 0.1)}Q${n1(h * 0.24)} 4 0 4Z`), 1, t);
@@ -27,8 +27,6 @@ const lionHead = (y = -32) => lionMane(y - 2) + roundEar(27, y - 29, 10) + blend
 const LION = { arms: "paws", ears: lionMane() + roundEar(27, -61, 10), hw: 34, hh: 32, hy: -32, bw: 31, ex: 14, muzzle: [14, 10], cheek: 24 };
 const dogHead = () => both(P("M12 -34L36 -62C46 -48 48 -26 40 -12Z") + det(P("M26 -36L36 -50C40 -42 40 -32 37 -24Z"))) + blend(E(0, -4, 40, 34)) + E(0, 12, 18, 13) + O(0, 5, 6.5, 4.8) + smile(13, 8) + fangs([[-7, 18], [7, 18]]) + eyes(17, -8, 5.4) + cheeks(29, 8, 4.8);
 /** Cuerpo de serpiente enroscada: dos vueltas en el suelo. */
-const coil = () => blend(tube([48, 74, 12], [80, 68, 6], [92, 54, 2.5])) + blend(E(0, 76, 66, 16)) + blend(E(2, 54, 50, 15)) + det(L("M-46 82v8M-24 86v6M0 87v5M24 86v6M46 82v8"));
-const snakeHead = (x, y, s = 1, a = "") => at(x, y, L("M0 14V24M0 24l-4 5M0 24l4 5") + blend(E(0, 0, 22 * s, 19 * s)) + eyes(9 * s, -4, 3.8 * s) + grin(6 * s, 6 * s) + a);
 
 const criaturas = {
   "capricornio-quimera": () => { const b = limb([[-70, -30, 5], [-80, -6, 10], [-66, 26, 18], [-28, 40, 26], [8, 26, 25], [28, -6, 17], [36, -34, 16]]);
@@ -46,7 +44,6 @@ const criaturas = {
   "fenix-renaciendo-fuego": () => [[-62, 26], [-44, 40], [-22, 34], [22, 34], [44, 40], [62, 26]].map(([x, h]) => flame(x, 88, h)).join("") + at(0, -6, bird({ wing: [[24, 78], [42, 86], [60, 84], [78, 72], [96, 56]], tailF: [[160, 54], [200, 54], [180, 60]], crest: [-40, -14, 14, 40].map((t) => flame(0, -58, 28, t)).join("") })) + [[-32, 30], [-10, 36], [12, 36], [34, 30]].map(([x, h]) => flame(x, 94, h)).join(""),
   "cabeza-lobo-fenrir": () => small(0, 6, 1.38, both(P("M10 -44L42 -70C50 -52 48 -30 42 -16Z") + det(P("M28 -46L40 -58C42 -48 42 -38 39 -30Z"))) + blend(E(0, -6, 44, 37), both(P("M36 -14L66 0L50 8L58 22L40 22L42 34L22 26Z"))) + both(L("M44 -10C28 -18 12 -14 6 2C4 8 2 10 0 12")) + O(0, 13, 7.5, 5.6) + smile(21, 9) + fangs([[-8, 26], [8, 26]]) + eyes(20, -8, 5.6) + both(L("M12 -20L26 -24")) + spots([[0, -30, 4.6]]) + cheeks(34, 9, 4.8)),
   "aguila-trueno-rayos": () => bird({ wing: [[22, 88], [38, 96], [54, 94], [70, 82], [86, 64]], w: 14, chest: L("M-26 -8L-17 0L-9 -7L0 2L9 -7L17 0L26 -8") + det([[-10, 16], [10, 16], [0, 28]].map(([x, y]) => L(`M${x - 6} ${y}q6 8 12 0`)).join("")), beak: P("M-10 -36C-4 -42 4 -42 10 -36C10 -26 4 -18 0 -16C-4 -18 -10 -26 -10 -36Z") + L("M-7 -30Q0 -26 7 -30"), front: both(L("M5 -50L17 -53")) + bolt(0, 70, 0.9, 78) + both(C(9, 56, 5)) }),
-  "serpiente-real-uraeus": () => coil() + P("M-20 54C-34 26 -58 10 -54 -20C-50 -48 -26 -60 0 -60C26 -60 50 -48 54 -20C58 10 34 26 20 54Z") + both(E(37, -16, 7, 13, -14)) + L("M-20 -14C-24 8 -20 30 -12 52M20 -14C24 8 20 30 12 52") + (plain ? "" : L("M-21 4Q0 14 21 4M-20 18Q0 28 20 18M-17 32Q0 42 17 32")) + snakeHead(0, -34, 1.28) + C(0, -78, 18) + det(C(0, -78, 10)) + both(P("M8 -62C22 -66 26 -80 22 -94C32 -84 32 -66 12 -56Z")),
   "grifo-majestuoso": () => tail([[-50, 76, 5], [-78, 74, 5], [-88, 52, 5], [-82, 34, 5]]) + at(-82, 38, petal(-4, 24, 8), 1, 10) + wingUp(-14, 14, 1.06, -4) + blend(tube([30, 30, 9], [36, 58, 7.5], [34, 84, 7]), E(42, 86, 12, 6)) + at(12, -58, petal(-4, 28, 8), 1, -28) + at(28, -62, petal(-4, 28, 8), 1, 6) + blend(tube([-30, 54, 32], [0, 18, 27], [16, -20, 21], [24, -40, 25]), tube([14, 34, 11], [18, 60, 8.5], [16, 84, 7.5]), E(-14, 84, 30, 8.5), E(24, 86, 12, 6)) + P("M42 -54C62 -60 78 -44 76 -24C68 -32 56 -30 44 -28Z") + det(L("M46 -40Q58 -42 70 -36")) + D(32, -46, 5.2) + det(C(24, -31, 5)) + L("M-44 28C-20 22 0 40 -8 70") + L("M-6 -2L2 6L8 -2L16 8L22 -2L30 6L36 -4"),
   "serpiente-dragon-wyrm": () => { const pts = seq(0, 1, 15).map((u) => { const a = (-58 + 318 * u) * Math.PI / 180; return [66 * Math.cos(a), 66 * Math.sin(a) + 2, 3 + 15 * Math.sin(Math.min(1, u * 1.25) * Math.PI / 2)]; }), b = limb(pts);
     return seq(0.1, 0.9, plain ? 9 : 15).map((t) => b.put(t, 0.9, spike(14))).join("") + at(-20, -76, P("M-6 4C-14 -10 -10 -20 -2 -26C0 -16 6 -8 8 2Z"), 1, -20) + blend(b.outline, at(0, -64, tube([-10, 0, 20], [14, 2, 15], [30, 4, 11]))) + b.edge(-0.4, 0.12, 0.9) + det(seq(0.16, 0.88, 15).map((t) => b.band(t, -0.4, -1, 0)).join("")) + at(-4, -80, petal(-4, 24, 8), 1, -46) + D(2, -70, 5) + D(34, -64, 1.7) + L("M36 -54Q24 -49 14 -55") + det(C(-6, -56, 4.8)); },
@@ -70,10 +67,6 @@ const criaturas = {
   "minotauro-hacha-doble": () => P("M72 -30H80V88H72Z") + P("M76 -16C66 -2 52 6 46 4C54 -8 54 -26 46 -38C54 -40 68 -32 76 -20C84 -32 94 -40 102 -38C96 -26 96 -8 102 4C96 6 86 -2 76 -16Z") + sit({ ears: both(P("M30 -54C46 -56 54 -70 48 -90C66 -76 66 -46 36 -36Z") + at(38, -36, petal(-4, 26, 10), 1, 112)), hw: 39, hh: 35, hy: -34, bw: 38, muzzle: [25, 15], face: E(0, -14, 27, 16) + both(D(9, -17, 3)) + det(L("M-8 -9C-10 6 10 6 8 -9")) + (plain ? grin(-9, 8) : "") + cheeks(33, -22, 4.4), ex: 17, belly: 0, front: wool([-10, -68, 9], [4, -72, 10], [14, -65, 8]) + L("M-29 60Q0 70 29 60") + det(C(0, 65, 5)), arms: "" }) + arm([22, 26, 7], [52, 38, 7.5], [74, 32, 7.5]) + arm([-22, 26, 7], [-42, 42, 7.5], [-36, 58, 7.5]),
   "pegaso-corcoveando": () => rearing(wingUp(-8, 14, 0.92, 14)),
   "ave-fenix-alas-abiertas": () => bird({ wing: [[48, 84], [66, 94], [84, 94], [102, 82], [120, 62]], crest: [-36, 0, 36].map((t) => at(0, -58, L("M0 0V-22") + C(0, -28, 6), 1, t)).join(""), tailF: [], behind: [142, 218, 161, 199, 180].map((t) => at(0, 26, petal(0, 70, 11, 0.85) + det(C(0, -54, 4.6)), 1, t)).join("") }),
-  "esfinge-egipcia": () => blend(tube([74, 66, 5], [92, 56, 5], [92, 28, 4.5], [84, 8, 4])) + at(84, 12, petal(-4, 28, 10) + det(L("M0 -4V-16")), 1, -8)
-    + blend(tube([-8, 46, 34], [26, 48, 33], [54, 56, 32]), E(58, 84, 21, 9)) + L("M34 76C28 48 52 32 72 44") + det(L("M46 81v7M54 82v8"))
-    + at(-14, 0, both(blend(tube([20, 50, 13], [23, 76, 11]), E(25, 84, 17, 9.5)) + det(L("M20 82v8M29 82v8"))))
-    + at(-14, 0, nemes("") + beard + O(0, -8, 5.4, 4) + smile(-3, 7) + eyes(17, -14, 5.6) + cheeks(29, -3, 5.4)),
   "quimera-clasica": () => tail([[40, 82, 8], [76, 84, 7.5], [90, 58, 7], [80, 30, 7], [86, 4, 7]]) + blend(E(86, -6, 14, 11)) + D(81, -9, 2.2) + D(91, -9, 2.2) + det(grin(-3, 4, 86))
     + blend(tube([-14, 40, 14], [-42, 12, 13], [-58, -20, 13]))
     + at(-60, -42, both(P("M5 -20C4 -38 14 -52 30 -56C26 -44 20 -32 17 -17Z") + det(L("M8 -32l8 4M14 -43l7 5")) + at(17, -10, petal(-3, 22, 7), 1, 108)) + P("M-7 20Q0 25 7 20L0 42Z") + blend(P("M0 -24C16 -24 21 -12 18 0C15 14 12 24 0 24C-12 24 -15 14 -18 0C-21 -12 -16 -24 0 -24Z")) + eyes(9, -5, 3.8) + det(both(D(3.4, 11, 1.3))) + grin(15, 5))
@@ -109,4 +102,4 @@ const ornamento = {
   "arpa-celtica-magica": () => both(P("M0 88C32 84 58 50 64 4C68 -26 78 -44 90 -52C96 -72 76 -84 64 -72C56 -62 66 -50 74 -56C60 -40 54 -24 50 0C44 40 24 66 0 72Z") + L("M12 78C34 66 52 36 57 4C61 -18 66 -34 76 -44")) + S("M0 -44C20 -44 44 -46 62 -62L66 -50C46 -32 22 -30 0 -30") + [0, 9, 18, 27, 36, 45].map((x) => { const y = x < 10 ? 71 : 72 - (x / 46) ** 2.4 * 66; return x ? ml(`M${x} -31V${n1(y)}`) : L(`M0 -30V72`); }).join("") + S("M0 72H16L22 98H0") + C(0, 86, 5) + C(0, -58, 9) + C(0, -58, 4) + mc(22, -38, 3) + mc(40, -42, 3) + C(0, -76, 4) + mc(16, -64, 3),
 };
 
-export const mitologia = { ...ornamento, ...criaturas, ...egipto };
+export const mitologia = { ...ornamento, ...criaturas };

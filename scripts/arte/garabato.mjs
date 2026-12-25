@@ -70,7 +70,9 @@ export const heart = (x, y, k) => at(x, y, P("M0 12C-20 -4 -16 -18 -7 -18C-2 -18
 export const det = (s) => plain ? "" : s;
 export const O = (x, y, a, b = a, t = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${t} ${x} ${y})" fill="#000" stroke="none"/>`;
 export const eyes = (x, y, r = 5) => both(D(x, y, r)) + det([x, -x].map((u) => `<circle cx="${n1(u + r * 0.3)}" cy="${n1(y - r * 0.32)}" r="${n1(r * 0.28)}" stroke="none"/>`).join(""));
-export const shut = (x, y, w = 7) => both(L(`M${x - w} ${y}Q${x} ${y + w} ${x + w} ${y}`));
+/** Marca una línea como rasgo de la cara (ojo cerrado, boca): su zona queda libre de relleno. */
+export const mark = (s) => s.replaceAll("<path ", '<path data-eye="1" ');
+export const shut = (x, y, w = 7) => both(mark(L(`M${x - w} ${y}Q${x} ${y + w} ${x + w} ${y}`)));
 export const cheeks = (x, y, r = 5) => det(both(C(x, y, r)));
 /** Boca de «w» bajo el hocico. */
 export const smile = (y, w = 8, x = 0) => L(`M${x - w} ${y}Q${n1(x - w * 0.5)} ${n1(y + w * 0.8)} ${x} ${y}Q${n1(x + w * 0.5)} ${n1(y + w * 0.8)} ${x + w} ${y}`);
