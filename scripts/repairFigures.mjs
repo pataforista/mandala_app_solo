@@ -6,6 +6,8 @@
 //   --close a,b    cierra las rendijas del contorno: el interior que se contaba como fondo pasa a ser figura
 // «all» = todas las del paquete; «a..b» = de la figura a a la b, en el orden del archivo.
 //
+// Después hay que rehacer la línea fina: node scripts/thinFigures.mjs paquete.json
+//
 //   node scripts/repairFigures.mjs assets/figuras-espacio.json --hollow eclipse-solar-1 [--out otro.json]
 import fs from "node:fs";
 import { packFigures, unpackFigures } from "../js/core/figurePack.js";
@@ -94,7 +96,7 @@ async function draw(fig, cls) {
   const v = blur(field, w, h, r), gray = new Uint8Array(w * h);
   for (let i = 0; i < gray.length; i++) gray[i] = Math.round(255 * (1 - Math.max(0, Math.min(1, (v[i] - 0.42) * r * 2 + 0.5))));
   const href = bytesToDataUrl(await encodeGrayPng(gray, w, h));
-  return withStamp({ ...fig, cls, href, stampHref: undefined, stampV: undefined, metrics: undefined });
+  return withStamp({ ...fig, cls, href, stampHref: undefined, stampV: undefined, thinHref: undefined, thinV: undefined, metrics: undefined });
 }
 
 const redraw = pick(arg("redraw")), hollowed = pick(arg("hollow")), fine = pick(arg("fine")), closed = pick(arg("close"));

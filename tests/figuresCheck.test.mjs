@@ -70,3 +70,30 @@ test("afinado: un trazo fino no cambia; uno grueso queda en dos líneas con huec
   // El afinado no rescata figuras con negro macizo: siguen fuera del libro
   assert.equal(checkFigure({ ...fig }, "figura", { rightsConfirmed: true, thin: true }).ready, false);
 });
+
+test("línea fina: el contorno grueso queda parejo, cerrado y centrado; el ojo suelto se conserva; lo fino no se toca", async () => {
+  const { thinLines, THIN_LINE } = await import("../js/core/thinLines.js");
+  const n = 600, ring = (thick) => {
+    const g = new Uint8Array(n * n).fill(255);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x - 300, y - 300);
+      if (Math.abs(r - 240) < thick / 2 || Math.hypot(x - 260, y - 240) < 9) g[y * n + x] = 0;
+    }
+    return g;
+  };
+  assert.equal(thinLines(ring(4), n, n).gray, null, "una línea que ya es fina no se toca");
+  const { gray } = thinLines(ring(24), n, n);
+  for (let a = 0; a < 360; a += 3) { // todo el círculo: sin huecos, con el grosor pedido
+    let w = 0;
+    for (let r = 215; r < 265; r += 0.5) if (gray[Math.round(300 + r * Math.sin(a * Math.PI / 180)) * n + Math.round(300 + r * Math.cos(a * Math.PI / 180))] < 128) w += 0.5;
+    assert.ok(w >= n * THIN_LINE * 0.5 && w <= n * THIN_LINE * 2, `a ${a}° la línea mide ${w} px`);
+  }
+  assert.ok(gray[240 * n + 260] < 128 && gray[240 * n + 266] < 128, "el ojo sigue siendo un punto negro");
+});
+
+test("paquetes: toda figura de página completa trae su línea fina al día", async () => {
+  const { THIN_VERSION } = await import("../js/core/thinLines.js");
+  for (const f of fs.readdirSync("assets").filter(x => /^figuras-/.test(x)))
+    for (const g of JSON.parse(fs.readFileSync(`assets/${f}`, "utf8")).figures)
+      if (g.use === "figura") assert.ok(g.thinHref && g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
+});

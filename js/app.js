@@ -21,7 +21,7 @@ import { drawTextPage } from "./core/textPages.js";
 import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
 import { kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
-import { loadImageFile, figureFromImage, withStamp, withThinInk } from "./core/figureImport.js";
+import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
 import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
@@ -507,14 +507,14 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   const fig = entry?.fig;
   if (!fig || !entry.use || entry.use === "ninguno" || entry.use === "extra") return out;
   const stamp = fig.stampHref || fig.href;
-  // Con «Afinar los trazos gruesos», la figura rellena usa su versión de contornos finos
-  if (entry.use === "figura") out.figure = thinOn() && fig.thinHref ? { ...fig, href: fig.thinHref } : fig;
+  // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
+  if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref } : fig;
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
   else if (entry.use === "medallon") out.centerArt = { type: "image", href: stamp, scale: s.centerArtScale, ...fitOf(fig) };
   return out;
 }
 
-// «Vaciar los trazos muy gruesos» (Libro, paso 3). Desactivado por defecto: conviene revisar el resultado.
+// «Afinar el trazo de las figuras a página completa» (Libro, paso 3). Activado por defecto.
 function thinOn() {
   return !!document.getElementById("bookFigureThin")?.checked;
 }
@@ -522,7 +522,7 @@ function thinOn() {
 async function ensureThinFigures(list = userFigures) {
   if (!thinOn()) return;
   for (const m of list) {
-    if (m?.fig && !m.fig.thinHref) {
+    if (m?.fig && m.use === "figura" && !hasThin(m.fig)) {
       try { await withThinInk(m.fig); } catch (e) { console.warn("Afinado de ilustración:", e); }
     }
   }
@@ -616,10 +616,10 @@ function updateImmediate() {
 let thinPending = false;
 function prepareActiveThin() {
   const m = userFigures[activeFigure];
-  if (thinPending || !thinOn() || !m?.fig || m.fig.thinHref || m.use !== "figura") return;
+  if (thinPending || !thinOn() || !m?.fig || hasThin(m.fig) || m.use !== "figura") return;
   thinPending = true;
   withThinInk(m.fig).catch(e => console.warn("Afinado de ilustración:", e))
-    .finally(() => { thinPending = false; if (m.fig.thinHref) scheduleRender(); });
+    .finally(() => { thinPending = false; if (hasThin(m.fig)) scheduleRender(); });
 }
 
 // Los deslizadores muestran su valor en la etiqueta (Shoelace sólo lo enseña al arrastrar)
@@ -2105,7 +2105,7 @@ function bindUI() {
   const CHECK_SETTINGS = { titlePage: "bookTitlePage", copyright: "bookCopyright", belongsPage: "bookBelongsPage",
     welcomePage: "bookWelcomePage", reviewPage: "bookReviewPage", colorTest: "bookColorTest",
     pageNumbers: "bookPageNumbers", nature: "bookNature", vary: "bookVary", chapters: "bookChapters",
-    mixUses: "bookMixUses", figureThin: "bookFigureThin", autoQuality: "bookAutoQuality" };
+    mixUses: "bookMixUses", figureFine: "bookFigureThin", autoQuality: "bookAutoQuality" };
   const GROUP_SETTINGS = { compositions: ".bookComp", styles: ".bookStyle", frames: ".bookFrame" };
   let bookTexts = {}; // textos del libro cambiados por el usuario (bookTexts.js)
   const bookLang = () => bookLanguageEl?.value || "es";
@@ -3559,6 +3559,8 @@ function bindUI() {
       href: m.fig?.href || "",
       stampHref: m.fig?.stampHref || "",
       stampV: m.fig?.stampV,
+      thinHref: m.fig?.thinHref,
+      thinV: m.fig?.thinV,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
     }));
 
@@ -3612,6 +3614,8 @@ function bindUI() {
           href: f.href,
           stampHref: f.stampHref || f.href,
           stampV: f.stampV,
+          thinHref: f.thinHref,
+          thinV: f.thinV,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),
           w: f.w || 100,
           h: f.h || 100,
