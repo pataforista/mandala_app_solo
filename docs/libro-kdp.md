@@ -238,3 +238,16 @@ Esto es orientación, no asesoría legal. Ante la duda, no lo uses.
 
 Exporta el resultado en blanco y negro e impórtalo con el tipo «Dibujo / grabado».
 Revisa la licencia de cada herramienta antes de vender lo que generen.
+
+## Textos del libro
+
+«Datos e impresión → Editar los textos del libro» (o «Textos» en «Editar páginas») abre una pestaña
+por página: título, derechos, «pertenece a», bienvenida, prueba de color, capítulos, misteriosos,
+mural y reseña. Los campos vienen escritos y la página se dibuja al lado con la misma función que el
+PDF (`js/core/textPages.js`).
+
+- Se guarda sólo lo que cambia (`js/core/bookTexts.js`), por idioma, en el navegador y en el proyecto.
+- Un texto de contenido borrado vuelve al original. Los datos de contacto y la dedicatoria, vacíos, no
+  se imprimen.
+- Un texto largo reduce su letra hasta caber; cada campo tiene un tope para que siga siendo legible.
+- Las notas científicas de «Simetrías de la naturaleza» no se editan: citan cifras contadas en el dibujo.

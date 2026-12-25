@@ -7,7 +7,7 @@
 import { generateMandalaClassic } from "./mandalaClassic.js";
 import { pageTexts } from "../core/pageTexts.js";
 import { PathBuilder } from "../core/pathBuilder.js";
-import { svgText, wrapLines, FOOTER_BASELINE_MM } from "../core/svgText.js";
+import { svgText, wrapLines, fitSize, FOOTER_BASELINE_MM } from "../core/svgText.js";
 
 const COLS = "ABCDEFGH";
 const cache = new Map();
@@ -59,7 +59,7 @@ export function generateMuralPage(doc, opts) {
   const body = mural.body.map(b => b.replace(/url\(#([^)]+)\)/g, `url(#$1-${uid})`));
   doc.defs.push(...defs);
 
-  const T = pageTexts(opts.lang);
+  const T = pageTexts(opts.lang, opts.texts);
   if (guide) return muralGuide(doc, { cols, rows, m, tw, th, W, H, body, uid, stroke, T });
 
   const id = `mural-clip-${uid}`;
@@ -83,7 +83,7 @@ export function generateMuralPage(doc, opts) {
 
 function muralGuide(doc, { cols, rows, m, tw, th, W, H, body, uid, stroke, T }) {
   const page = doc.page;
-  doc.body.push(svgText(page.wMm / 2, m + 12, T.muralGuideTitle, { size: 7, weight: "bold" }));
+  doc.body.push(svgText(page.wMm / 2, m + 12, T.muralGuideTitle, { size: fitSize(T.muralGuideTitle, page.wMm - 2 * m, 7), weight: "bold" }));
   const steps = T.muralSteps(cols * rows, Math.round(W / 10), Math.round(H / 10));
   let y = m + 21;
   for (const s of steps) for (const l of wrapLines(s, page.wMm - 2 * m - 10, 3.6)) { doc.body.push(svgText(page.wMm / 2, y, l, { size: 3.6 })); y += 5; }

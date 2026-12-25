@@ -226,6 +226,26 @@
 
     sl-dialog.editor { --width: min(1240px, 97vw); --body-spacing: 16px; }
     sl-dialog.editor::part(panel) { max-height: 96vh; max-width: 97vw; }
+    #textsDialog { --width: min(980px, 97vw); }
+    .tx-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; margin-top: 14px; align-items: start; }
+    .tx-field { margin-bottom: 12px; }
+    .tx-field label { display: block; margin-bottom: 4px; font-size: 0.85rem; font-weight: 600; }
+    .tx-field input, .tx-field textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--m3-outline); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 0.9rem; line-height: 1.45; }
+    .tx-field textarea { resize: vertical; }
+    .tx-field input:focus-visible, .tx-field textarea:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 1px; }
+    .tx-foot { display: flex; justify-content: space-between; gap: 8px; }
+    .tx-reset { padding: 4px 0; border: 0; background: none; color: var(--m3-primary); font: inherit; font-size: 0.78rem; text-decoration: underline; cursor: pointer; }
+    .tx-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 0.9rem; cursor: pointer; }
+    .tx-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--m3-primary); }
+    .tx-side { position: sticky; top: 0; }
+    #textsPreview > * { display: block; width: 100%; height: auto; border: 1px solid var(--m3-outline); background: #fff; }
+    #textsPreview.off { opacity: 0.45; }
+    #textsNote { margin-top: 6px; text-align: center; }
+    @media (max-width: 700px) {
+      .tx-body { grid-template-columns: minmax(0, 1fr); }
+      .tx-side { position: static; max-width: 280px; margin: 0 auto; }
+      .tx-field input, .tx-field textarea { font-size: 16px; }
+    }
     .ed-bar { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 8px; padding: 10px 16px 6px; background: var(--sl-panel-background-color, #fff); border-bottom: 1px solid var(--m3-outline); }
     .ed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .ed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1164,6 +1184,8 @@
               <sl-input id="bookTitle" label="Título" size="small" help-text="Va en la hoja de título. Vacío: «Mandalas para Colorear» (o «Mandala Coloring Book» en inglés)."></sl-input>
               <sl-input id="bookSubtitle" label="Subtítulo (opcional)" size="small"></sl-input>
               <sl-input id="bookAuthor" label="Autor o sello (opcional)" size="small"></sl-input>
+              <sl-button id="btnEditTexts" size="small" style="width:100%; margin:4px 0 2px;"><sl-icon slot="prefix" name="pencil-square"></sl-icon>Editar los textos del libro</sl-button>
+              <p id="bookTextsInfo" class="hint" style="margin-bottom:8px;"></p>
               <sl-select id="bookLanguage" class="advanced-only" label="Idioma de los textos impresos" value="es" size="small">
                 <sl-option value="es">Español</sl-option>
                 <sl-option value="en">English</sl-option>
@@ -1437,6 +1459,7 @@
         <div class="ed-group">
           <sl-icon-button id="edUndo" name="arrow-counterclockwise" label="Deshacer (Ctrl+Z)" title="Deshacer (Ctrl+Z)" disabled></sl-icon-button>
           <sl-icon-button id="edRedo" name="arrow-clockwise" label="Rehacer (Ctrl+Y)" title="Rehacer (Ctrl+Y)" disabled></sl-icon-button>
+          <sl-button id="edTexts" size="small"><sl-icon slot="prefix" name="pencil-square"></sl-icon>Textos</sl-button>
           <sl-button id="edAdd" size="small" variant="primary"><sl-icon slot="prefix" name="plus-lg"></sl-icon>Añadir páginas</sl-button>
         </div>
       </div>
@@ -1482,6 +1505,20 @@
       </sl-select>
       <sl-button id="pickConfirm" variant="primary" disabled>Añadir</sl-button>
     </div>
+  </sl-dialog>
+
+  <!-- Textos del libro: los campos y la vista previa los pone js/ui/bookTextsDialog.js -->
+  <sl-dialog id="textsDialog" class="editor" label="Textos del libro">
+    <p class="hint" style="margin-bottom:10px;">Ya vienen escritos y los cambios se guardan solos. Un texto muy largo reduce su letra para caber en la página.</p>
+    <div id="textsTabs" class="ed-group" role="group" aria-label="Página que quieres editar"></div>
+    <div class="tx-body">
+      <div id="textsForm"></div>
+      <div class="tx-side">
+        <div id="textsPreview" role="img" aria-label="Vista previa de la página"></div>
+        <p id="textsNote" class="hint" aria-live="polite"></p>
+      </div>
+    </div>
+    <sl-button slot="footer" id="textsClose" variant="primary">Listo</sl-button>
   </sl-dialog>
 
   <!-- Modal de Proyectos de Libro -->

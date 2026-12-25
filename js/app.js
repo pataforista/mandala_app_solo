@@ -16,6 +16,9 @@ import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCOR
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
 import { MYSTERY_SHAPES } from "./generators/mysteryMandala.js";
 import { pageTexts } from "./core/pageTexts.js";
+import { countTextEdits, pageTextEdits, resolveTexts, sanitizeTexts } from "./core/bookTexts.js";
+import { drawTextPage } from "./core/textPages.js";
+import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
 import { kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk } from "./core/figureImport.js";
@@ -2109,8 +2112,10 @@ function bindUI() {
     pageNumbers: "bookPageNumbers", nature: "bookNature", vary: "bookVary", chapters: "bookChapters",
     mixUses: "bookMixUses", figureThin: "bookFigureThin", autoQuality: "bookAutoQuality" };
   const GROUP_SETTINGS = { compositions: ".bookComp", styles: ".bookStyle", frames: ".bookFrame" };
+  let bookTexts = {}; // textos del libro cambiados por el usuario (bookTexts.js)
+  const bookLang = () => bookLanguageEl?.value || "es";
   const collectBookSettings = () => {
-    const out = {};
+    const out = { texts: bookTexts };
     for (const [k, id] of Object.entries(SELECT_SETTINGS)) { const el = document.getElementById(id); if (el) out[k] = el.value ?? ""; }
     for (const [k, id] of Object.entries(CHECK_SETTINGS)) { const el = document.getElementById(id); if (el) out[k] = !!el.checked; }
     for (const [k, sel] of Object.entries(GROUP_SETTINGS)) out[k] = checkedValues(sel);
@@ -2121,6 +2126,7 @@ function bindUI() {
     for (const [k, id] of Object.entries(SELECT_SETTINGS)) { const el = document.getElementById(id); if (el && s[k] !== undefined) el.value = String(s[k]); }
     for (const [k, id] of Object.entries(CHECK_SETTINGS)) { const el = document.getElementById(id); if (el && s[k] !== undefined) el.checked = !!s[k]; }
     for (const [k, sel] of Object.entries(GROUP_SETTINGS)) setChecked(sel, s[k]);
+    if (s.texts !== undefined) bookTexts = sanitizeTexts(s.texts);
     // Un tema guardado que ya no existe (p. ej. «navidad», retirado) vuelve a «Sin tema»
     if (bookThemeEl && !BOOK_THEMES[bookThemeEl.value]) bookThemeEl.value = "none";
     refreshMuralUI();
@@ -2314,7 +2320,7 @@ function bindUI() {
     if (sp.mural) extra.push(`mural de ${sp.mural.cols}×${sp.mural.rows} hojas + guía`);
     if (extra.length) bookSummaryEl.innerHTML += `<br>✨ ${bookCount()} mandalas + ${extra.join(", ")}.`;
     const chs = chaptersFor(regularCount());
-    if (chs.length) bookSummaryEl.innerHTML += `<br>📚 ${chs.length} capítulos con portadilla: ` + chs.map(c => `${escapeXml(c.title)} (${c.size})`).join(" · ") + ".";
+    if (chs.length) bookSummaryEl.innerHTML += `<br>📚 ${chs.length} capítulos con portadilla: ` + chs.map(c => `${escapeXml(pageTexts(bookLang(), pageTextEdits(bookTexts, bookLang())).chapterTitles[c.key] || c.title)} (${c.size})`).join(" · ") + ".";
     if (tips.length) bookSummaryEl.innerHTML += "<br>" + tips.join("<br>");
     const chosen = chosenFigures();
     const info = document.getElementById("bookImagesInfo");
@@ -2369,6 +2375,9 @@ function bindUI() {
 
     const b6 = document.getElementById("stepBadge6");
     if (b6) b6.textContent = `${total} págs ${bad.length ? "⚠️ avisos" : "✅ listo"}`;
+
+    const textsInfo = document.getElementById("bookTextsInfo"), nTexts = countTextEdits(bookTexts, bookLang());
+    if (textsInfo) textsInfo.textContent = nTexts ? `${plural(nTexts, "texto cambiado", "textos cambiados")} por ti.` : "Derechos, dedicatoria, bienvenida, capítulos, reseña…";
 
     // Actualizar Ficha de Receta en Vivo (Live Recipe)
     const recipeTotalEl = document.getElementById("recipeTotalPages");
@@ -2506,8 +2515,8 @@ function bindUI() {
     const chosenUses = bookFigureUses(chosen, baseSeed);
     const vary = bookVaryEl.checked;
     // lang: idioma de los rótulos impresos dentro de las páginas (crece, misterio, mural…)
-    const lang = bookLanguageEl?.value || "es";
-    const base = { ...buildOpts(state), lang };
+    const lang = bookLang(), texts = pageTextEdits(bookTexts, lang);
+    const base = { ...buildOpts(state), lang, texts };
     const comps = allowedCompositions();
     const {
       prof, prod, theme, styles: stylesToUse, styleWeights: styleWeightsToUse,
@@ -2589,7 +2598,7 @@ function bindUI() {
           frameStyle: specialFrame,
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
           ...(pg.silhouette ? { silhouette: pg.silhouette } : {}) };
-        log({ composition: specialLabel(special), style: o.styleMode, image: "", source: "" });
+        log({ composition: specialLabel(special, texts), style: o.styleMode, image: "", source: "" });
         return o;
       }
       // Mismo redondeo de pétalos que la vista previa en calidad alta (WYSIWYG)
@@ -2716,7 +2725,7 @@ function bindUI() {
   const twinTargets = (book, twins) => curatorTwinTargets(twins, (k) => book.plan[k].special?.group == null && !book.locked(k));
 
   const pageLabel = (opts) => opts.special
-    ? `✨ ${specialLabel(opts.special)}`
+    ? `✨ ${specialLabel(opts.special, opts.texts)}`
     : (opts.from === "favorito" ? "❤ Favorito · " : opts.from === "diseno" ? "Tu diseño · " : "") + `${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
 
   // ---------- Curaduría automática (bookCurator.js) ----------
@@ -2786,7 +2795,8 @@ function bindUI() {
     const { uid, chapter, ...pg } = book.plan[i];
     // Las soluciones citan páginas y dibujos de los misteriosos
     const refs = pg.special?.type === "solutions" ? book.makeOpts(i).special.entries : 0;
-    return JSON.stringify([env, pg, book.overrides.get(book.ovKey(i)) || 0, refs]);
+    // Los textos editados sólo cambian las páginas especiales
+    return JSON.stringify([env, pg, book.overrides.get(book.ovKey(i)) || 0, refs, pg.special ? pageTextEdits(bookTexts, bookLang()) : 0]);
   };
   const measureOf = (key, svg, opts) => {
     if (!measures.has(key)) {
@@ -2953,6 +2963,36 @@ function bindUI() {
   for (const [el, type] of [[bookGrowthEl, "grow"], [bookMysteryEl, "mystery"], [bookNatureEl, "nature"], [bookMuralEl, "mural"]]) {
     el?.addEventListener("sl-change", () => bookPreview.show(type));
   }
+  // ---------- Textos del libro ----------
+  const textsDialog = setupBookTextsDialog({
+    get: () => bookTexts,
+    set: (edits) => { bookTexts = edits; saveBookSettings(); },
+    lang: bookLang,
+    onChange: () => { updateBookSummary(); if (reviewDialog?.open) syncEditor(); },
+    hasChapter: (key) => buildBook().plan.some(p => p.special?.type === "chapter" && p.special.title === pageTexts("es").chapterTitles[key]),
+    draw: (page, field) => {
+      const type = field.special || page.special, { wMm, hMm } = getCurrentDoc().page;
+      if (type) {
+        // Página real del libro; en los capítulos, la del título que se está editando
+        const book = buildBook(), of = book.plan.map((p, i) => ({ sp: p.special, i })).filter(({ sp }) => sp?.type === type && (type !== "mural" || sp.guide));
+        const own = field.chapter && pageTexts("es").chapterTitles[field.chapter];
+        const hit = of.find(({ sp }) => sp.title === own) || of[0];
+        if (!hit) return null;
+        const box = document.createElement("div");
+        box.innerHTML = pageSvg(book, hit.i).sheet;
+        return box.firstElementChild;
+      }
+      const pxPerMm = 150 / 25.4, canvas = document.createElement("canvas");
+      canvas.width = Math.round(wMm * pxPerMm); canvas.height = Math.round(hMm * pxPerMm);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawTextPage(ctx, page.id, { wMm, hMm, marginMm: bookMargin(bookPageCount(bookLayoutOpts())), pxPerMm }, {
+        title: (bookTitleEl?.value || "").trim(), subtitle: (bookSubtitleEl?.value || "").trim(), author: (bookAuthorEl?.value || "").trim(),
+        texts: resolveTexts(bookTexts, bookLang()) });
+      return canvas;
+    },
+  });
+  for (const id of ["btnEditTexts", "edTexts"]) document.getElementById(id)?.addEventListener("click", () => textsDialog.open());
   const SESSION_TAB = "mandala_tab";
   const enterTab = (name) => {
     try { sessionStorage.setItem(SESSION_TAB, name); } catch (_) {}
@@ -3391,7 +3431,8 @@ function bindUI() {
         blackBack: backMode() === "negro",
         marginMm,
         dpi: parseInt(bookDpiEl?.value, 10) || 300,
-        language: bookLanguageEl?.value || "es",
+        language: bookLang(),
+        texts: bookTexts,
         onProgress: progress,
         signal,
       });
@@ -3549,7 +3590,7 @@ function bindUI() {
       bindUI();
     }
     if (data.bookSettings) {
-      applyBookSettings(data.bookSettings);
+      applyBookSettings({ texts: {}, ...data.bookSettings }); // un proyecto sin textos propios usa los de serie
       saveBookSettings();
     }
     if (Array.isArray(data.userFigures)) {

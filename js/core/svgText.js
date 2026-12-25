@@ -30,6 +30,9 @@ export function wrapLines(text, maxW, sizeMm) {
   return lines;
 }
 
+/** Tamaño (≤ size) con el que una línea en negrita cabe en maxW (mm). */
+export const fitSize = (text, maxW, size) => Math.min(size, maxW / Math.max(1, String(text).length * (CHAR_EM + 0.05)));
+
 /** Una línea de texto. anchor: start | middle | end. */
 export function svgText(x, y, text, { size = 3.5, weight = "normal", anchor = "middle", fill = "#000", italic = false } = {}) {
   return `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-family="${FONT}" font-size="${size.toFixed(2)}" font-weight="${weight}"${italic ? ' font-style="italic"' : ""} text-anchor="${anchor}" fill="${fill}">${escapeXml(text)}</text>`;

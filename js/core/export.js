@@ -4,37 +4,11 @@ import { renderDocToSvgString } from "./svgRender.js";
 import { bookLayout } from "./kdp.js";
 import { encodeGrayPng, rgbaToGray } from "./grayPng.js";
 import { mulberry32 } from "./prng.js";
+import { BOOK_TEXTS, resolveTexts } from "./bookTexts.js";
+import { BOOK_FONT, drawStar, drawTextBlock, drawTextPage } from "./textPages.js";
 
 
-// Traducciones para las páginas internas del libro
-export const BOOK_TEXTS = {
-  es: {
-    belongsTitle: "Este libro pertenece a",
-    welcomeTitle: "Bienvenido",
-    welcomeText: "Este libro es una invitación a ralentizar el ritmo, soltar la prisa y dejarte llevar por el placer de colorear.\n\nCada página ha sido diseñada para ofrecerte un espacio de calma, con trazos claros y diseños que te guiarán sin exigirte.\n\nNo hay reglas. Colorea como quieras, cuando quieras. Lo importante es que disfrutes del proceso.\n\nQue estas páginas te traigan momentos de paz y creatividad.",
-    reviewTitle: "¿Te ha gustado este libro?",
-    reviewText: "Tu opinión nos ayuda a seguir creando.\n\nSi este libro te ha acompañado en momentos de calma y creatividad, te agradeceríamos que dejaras una reseña.\n\nCada reseña es un regalo para nosotros y una ayuda para otros amantes del coloreo que buscan su próximo libro.\n\n¡Gracias por colorear con nosotros!",
-    copyrightPrefix: "Copyright ©",
-    copyrightRights: "Todos los derechos reservados.",
-    copyrightNotice: "Ninguna parte de esta publicación puede reproducirse, almacenarse en un sistema de recuperación ni transmitirse en ninguna forma ni por ningún medio sin el permiso previo por escrito del editor.",
-    defaultTitle: "Mandalas para Colorear",
-    defaultQuote: "Respira y sonríe",
-    colorTestTitle: "Prueba tus colores",
-  },
-  en: {
-    belongsTitle: "This book belongs to",
-    welcomeTitle: "Welcome",
-    welcomeText: "This book is an invitation to slow down, let go of the rush, and lose yourself in the pleasure of coloring.\n\nEach page has been designed to offer you a space of calm, with clear lines and designs that will guide you without demanding.\n\nThere are no rules. Color however you like, whenever you like. What matters is that you enjoy the process.\n\nMay these pages bring you moments of peace and creativity.",
-    reviewTitle: "Did you enjoy this book?",
-    reviewText: "Your opinion helps us keep creating.\n\nIf this book has accompanied you in moments of calm and creativity, we would appreciate you leaving a review.\n\nEach review is a gift to us and a help to other coloring lovers looking for their next book.\n\nThank you for coloring with us!",
-    copyrightPrefix: "Copyright ©",
-    copyrightRights: "All rights reserved.",
-    copyrightNotice: "No part of this publication may be reproduced, stored in a retrieval system, or transmitted in any form or by any means, without the prior written permission of the publisher.",
-    defaultTitle: "Mandala Coloring Book",
-    defaultQuote: "Breathe and smile",
-    colorTestTitle: "Color Test",
-  },
-};
+export { BOOK_TEXTS, BOOK_FONT };
 
 export function downloadTextFile(filename, text) {
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -467,43 +441,6 @@ async function canvasToGrayPng(canvas) {
   return encodeGrayPng(rgbaToGray(data, width, height), width, height);
 }
 
-// Texto dibujado como imagen: KDP exige fuentes incrustadas y las fuentes estándar
-// de jsPDF (Helvetica, Times) no se incrustan. Rasterizado, no hay fuente que incrustar.
-// Fuente por defecto para textos del libro: serif clásica para impresión
-// Georgia y Times New Roman están disponibles en todos los sistemas operativos
-export const BOOK_FONT = "Georgia, 'Times New Roman', serif";
-
-function drawTextBlock(ctx, text, { x, y, maxW, sizePx, weight = "normal", font = BOOK_FONT, color = "#000", lineGap = 1.25 }) {
-  ctx.fillStyle = color;
-  ctx.font = `${weight} ${Math.round(sizePx)}px ${font}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  const lines = [];
-  for (const para of String(text).split("\n")) {
-    let line = "";
-    for (const word of para.split(/\s+/)) {
-      const t = line ? `${line} ${word}` : word;
-      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = word; } else line = t;
-    }
-    lines.push(line);
-  }
-  lines.forEach((l, i) => ctx.fillText(l, x, y + i * sizePx * lineGap));
-  return y + lines.length * sizePx * lineGap;
-}
-
-// Dibuja una estrella de 5 puntas centrada en (cx, cy) con el tamaño dado
-function drawStar(ctx, cx, cy, size) {
-  const spikes = 5, outerR = size, innerR = size * 0.45;
-  ctx.beginPath();
-  for (let i = 0; i < spikes * 2; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
-    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.closePath(); ctx.fill();
-}
-
 // Dibuja un motivo decorativo pequeño (para rellenar letras en página de frase)
 function drawMotif(ctx, type, cx, cy, size, rng) {
   ctx.strokeStyle = "#333";
@@ -563,11 +500,13 @@ function drawMotif(ctx, type, cx, cy, size, rng) {
   }
 }
 
+const TEXT_PAGE_LABELS = { title: "Hoja de título", copyright: "Página de derechos", belongs: "Página «Pertenece a»", welcome: "Página de bienvenida", review: "Página de reseña", colorTest: "Prueba de color" };
+
 /**
  * Libro completo para imprimir en Amazon KDP (tapa blanda, interior B/N, sin sangrado).
  * Orden: [título][copyright|blanco][prueba de color][blanco][m1][blanco][m2]…, siempre par.
  * opts: { preset, genOpts(i) -> opciones del generador, title, subtitle, author,
- *         titlePage, copyrightPage, copyrightText, colorTest, blankBack, blackBack, pageNumbers,
+ *         titlePage, copyrightPage, texts (cambios del usuario, bookTexts.js), colorTest, blankBack, blackBack, pageNumbers,
  *         dpi, marginMm, onProgress }
  * blackBack: el reverso de cada mandala lleva un panel negro dentro de los márgenes
  * (sin sangrado KDP no admite tinta hasta el corte). Oculta lo que traspase el marcador.
@@ -579,10 +518,10 @@ export async function downloadBookPdf(filename, generateFn, count, opts) {
   const {
     preset, genOpts, title: titleIn = "", subtitle = "", author = "",
     titlePage = true, copyrightPage = false, belongsPage = false, welcomePage = false, reviewPage = false,
-    copyrightText = "", colorTest = false, language = "es", quotePage = false, quoteText = "",
+    texts = null, colorTest = false, language = "es", quotePage = false, quoteText = "",
     blankBack = true, blackBack = false, keepBack = [], pageNumbers = false, dpi = 300, onProgress = null, marginMm = 10, signal = null,
   } = opts;
-  const t = BOOK_TEXTS[language] || BOOK_TEXTS.es;
+  const t = resolveTexts(texts, language);
   // Sin título, el de serie en el idioma del libro (un libro en inglés no lleva título en español)
   const title = String(titleIn || "").trim() || t.defaultTitle;
 
@@ -630,72 +569,11 @@ export async function downloadBookPdf(filename, generateFn, count, opts) {
     const pageNo = p + 1;
     let canvas;
     let label;
-    if (page.kind === "title") {
+    const textKind = page.kind === "mandala" ? (colorTest && page.index === 0 ? "colorTest" : null) : TEXT_PAGE_LABELS[page.kind] ? page.kind : null;
+    if (textKind) {
       canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const maxW = (wMm - 2 * marginMm - 10) * pxPerMm;
-      let y = drawTextBlock(ctx, title, { x: wPx / 2, y: hPx * 0.4, maxW, sizePx: Math.min(wMm, hMm) / 11 * pxPerMm, weight: "bold" });
-      if (subtitle) y = drawTextBlock(ctx, subtitle, { x: wPx / 2, y: y + 4 * pxPerMm, maxW, sizePx: 6 * pxPerMm });
-      if (author) drawTextBlock(ctx, author, { x: wPx / 2, y: hPx * 0.8, maxW, sizePx: 5 * pxPerMm });
-      label = "Hoja de título";
-    } else if (page.kind === "copyright") {
-      canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const year = new Date().getFullYear();
-      const text = copyrightText ||
-        `${t.copyrightPrefix} ${year} ${author || title}. ${t.copyrightRights}\n` +
-        t.copyrightNotice;
-      drawTextBlock(ctx, text, { x: wPx / 2, y: hPx * 0.7, maxW: (wMm - 2 * marginMm - 20) * pxPerMm, sizePx: 3.4 * pxPerMm, lineGap: 1.45 });
-      label = "Página de derechos";
-    } else if (page.kind === "belongs") {
-      canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const maxW = (wMm - 2 * marginMm - 20) * pxPerMm;
-      // Título decorativo con línea debajo
-      drawTextBlock(ctx, t.belongsTitle, { x: wPx / 2, y: hPx * 0.35, maxW, sizePx: 7 * pxPerMm, weight: "bold" });
-      // Línea para escribir el nombre (centrada, con decoraciones en los extremos)
-      const lineY = hPx * 0.48;
-      const lineW = maxW * 0.6;
-      const lineX = (wPx - lineW) / 2;
-      ctx.strokeStyle = "#333"; ctx.lineWidth = 0.8 * pxPerMm;
-      ctx.beginPath(); ctx.moveTo(lineX, lineY); ctx.lineTo(lineX + lineW, lineY); ctx.stroke();
-      // Pequeñas decoraciones en los extremos de la línea
-      const dotR = 2 * pxPerMm;
-      ctx.fillStyle = "#333";
-      ctx.beginPath(); ctx.arc(lineX - dotR * 1.5, lineY, dotR, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(lineX + lineW + dotR * 1.5, lineY, dotR, 0, Math.PI * 2); ctx.fill();
-      // Pequeño mandala decorativo debajo
-      ctx.strokeStyle = "#999"; ctx.lineWidth = 0.4 * pxPerMm;
-      const cx = wPx / 2, cy = hPx * 0.62, r = 12 * pxPerMm;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5, r * 0.35, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, r * 0.25, 0, Math.PI * 2); ctx.stroke();
-      label = "Página «Pertenece a»";
-    } else if (page.kind === "welcome") {
-      canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const maxW = (wMm - 2 * marginMm - 20) * pxPerMm;
-      drawTextBlock(ctx, t.welcomeTitle, { x: wPx / 2, y: hPx * 0.2, maxW, sizePx: 9 * pxPerMm, weight: "bold" });
-      drawTextBlock(ctx, t.welcomeText, { x: wPx / 2, y: hPx * 0.35, maxW, sizePx: 4 * pxPerMm, lineGap: 1.6, color: "#333" });
-      label = "Página de bienvenida";
-    } else if (page.kind === "review") {
-      canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const maxW = (wMm - 2 * marginMm - 20) * pxPerMm;
-      drawTextBlock(ctx, t.reviewTitle, { x: wPx / 2, y: hPx * 0.25, maxW, sizePx: 7 * pxPerMm, weight: "bold" });
-      drawTextBlock(ctx, t.reviewText, { x: wPx / 2, y: hPx * 0.4, maxW, sizePx: 4 * pxPerMm, lineGap: 1.6, color: "#333" });
-      // Estrellas decorativas
-      const starY = hPx * 0.72;
-      const starSize = 5 * pxPerMm;
-      ctx.fillStyle = "#333";
-      for (let i = 0; i < 5; i++) {
-        const sx = wPx / 2 + (i - 2) * starSize * 2.5;
-        drawStar(ctx, sx, starY, starSize);
-      }
-      label = "Página de reseña";
+      drawTextPage(canvas.getContext("2d"), textKind, { wMm, hMm, marginMm, pxPerMm }, { title, subtitle, author, texts: t });
+      label = TEXT_PAGE_LABELS[textKind];
     } else if (page.kind === "quote") {
       // Página de frase: letras de contorno para colorear. Una frase larga (las de los temas
       // pasan de 80 caracteres) se corta en varias líneas; antes iba en una sola, la letra
@@ -782,21 +660,6 @@ export async function downloadBookPdf(filename, generateFn, count, opts) {
         ctx.fillText(`— ${author}`, wPx / 2, lineY(lines.length - 1) + lineGap / 2 + authorSize * 1.2);
       }
       label = "Página de frase";
-    } else if (page.kind === "mandala" && colorTest && page.index === 0) {
-      // Página para probar colores: 24 círculos en rejilla
-      canvas = blankCanvas(wPx, hPx);
-      const ctx = canvas.getContext("2d");
-      const usableW = wMm - 2 * marginMm - 10, cols = 4, rows = 6;
-      const cell = Math.min(usableW / cols, (hMm - 2 * marginMm - 40) / rows);
-      const x0 = (wMm - cell * cols) / 2, y0 = marginMm + 30;
-      drawTextBlock(ctx, t.colorTestTitle || "Prueba tus colores", { x: wPx / 2, y: (marginMm + 18) * pxPerMm, maxW: usableW * pxPerMm, sizePx: 7 * pxPerMm, weight: "bold" });
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 0.5 * pxPerMm;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        ctx.beginPath();
-        ctx.arc((x0 + (c + 0.5) * cell) * pxPerMm, (y0 + (r + 0.5) * cell) * pxPerMm, cell * 0.38 * pxPerMm, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      label = "Prueba de color";
     } else if (page.kind === "mandala") {
       const i = page.index - (colorTest ? 1 : 0);
       const doc = createDoc({ preset, seed: i, marginMm });
