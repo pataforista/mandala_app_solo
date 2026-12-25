@@ -11,7 +11,7 @@ const PRECACHE = [
   { url: 'assets/icons/icon-512.png', revision: 'bbf769826f' },
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
-  { url: 'index.html', revision: 'd39692bacc' },
+  { url: 'index.html', revision: '0b47f79bd5' },
   { url: 'js/app.js', revision: '240dea91f8' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },

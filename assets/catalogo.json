@@ -23,31 +23,31 @@
     "id": "espacio",
     "file": "assets/figuras-espacio.json",
     "name": "Exploración Espacial y Cosmos",
-    "count": 32,
+    "count": 26,
     "theme": "espacio",
     "icon": "🚀",
     "defaultUse": "figura",
-    "description": "20 iconos espaciales (planetas, astronautas, naves, telescopios, satélites, rovers) + 12 fenómenos cósmicos y galaxias de fondo."
+    "description": "14 iconos espaciales (planetas, astronauta, naves, telescopio, satélites) + 12 fenómenos cósmicos y galaxias de fondo."
   },
   {
     "id": "misticas",
     "file": "assets/figuras-misticas.json",
     "name": "Místico, Tarot y Alquimia",
-    "count": 43,
+    "count": 41,
     "theme": "mistico",
     "icon": "🔮",
     "defaultUse": "figura",
-    "description": "43 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
+    "description": "41 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
   },
   {
     "id": "mitologia",
     "file": "assets/figuras-mitologia.json",
     "name": "Criaturas y Leyendas Mitológicas",
-    "count": 45,
+    "count": 36,
     "theme": "mitologia",
     "icon": "🐉",
     "defaultUse": "figura",
-    "description": "45 monstruos y seres de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, esfinge, cíclope, etc.)."
+    "description": "36 criaturas de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, esfinge, kraken, etc.)."
   },
   {
     "id": "dinosaurios",
