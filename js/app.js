@@ -21,6 +21,7 @@ import { drawTextPage } from "./core/textPages.js";
 import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
 import { kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
+import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
 import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
@@ -510,7 +511,9 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
   if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref || fig.href } : fig;
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
-  else if (entry.use === "medallon") out.centerArt = { type: "image", href: stamp, scale: s.centerArtScale, ...fitOf(fig) };
+  // El medallón mide el doble que las copias del anillo: si el dibujo ya es de trazo grueso (tiene versión
+  // afinada), el sello lo ennegrecería.
+  else if (entry.use === "medallon") out.centerArt = { type: "image", href: hasThin(fig) && fig.thinHref ? fig.href : stamp, scale: s.centerArtScale, ...fitOf(fig) };
   return out;
 }
 
@@ -880,7 +883,7 @@ function renderFigureChecks() {
   const m = userFigures[activeFigure];
   if (!m) { box.innerHTML = ""; return; }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  box.innerHTML = `<div style="font-weight:600;margin-top:6px;">Imagen ${userFigures.indexOf(m) + 1}</div>
+  box.innerHTML = `<div style="font-weight:600;margin-top:6px;">${esc(figureLabel(m.name) || `Imagen ${userFigures.indexOf(m) + 1}`)}</div>
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
       <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
@@ -904,13 +907,15 @@ function renderFigureList() {
     wrap.style.cssText = "position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:96px;";
     const thumb = document.createElement("img");
     thumb.src = m.fig.href;
-    thumb.title = `Imagen ${i + 1} — clic para verla en la vista previa`;
+    const label = figureLabel(m.name) || `Imagen ${i + 1}`;
+    thumb.alt = label;
+    thumb.title = `${label}: clic para verla en la vista previa`;
     thumb.style.cssText = `width:52px;height:52px;border-radius:8px;object-fit:contain;background:#fff;cursor:pointer;border:2px solid ${i === activeFigure ? "var(--m3-primary, #5D7096)" : "#ccc"};`;
     thumb.onclick = () => { activeFigure = i; renderFigureList(); update(); };
     const del = document.createElement("button");
     del.textContent = "×";
     del.title = "Quitar";
-    del.setAttribute("aria-label", `Quitar la imagen ${i + 1}`);
+    del.setAttribute("aria-label", `Quitar ${label}`);
     del.style.cssText = "position:absolute;top:-6px;right:16px;width:18px;height:18px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer;";
     del.onclick = () => {
       userFigures.splice(i, 1);
@@ -921,7 +926,7 @@ function renderFigureList() {
     };
     // Uso elegido a mano para esta imagen (también decide si entra en el libro)
     const sel = document.createElement("select");
-    sel.setAttribute("aria-label", `Uso de la imagen ${i + 1}`);
+    sel.setAttribute("aria-label", `Uso de ${label}`);
     sel.style.cssText = "width:96px;font-size:11px;padding:2px;border-radius:6px;";
     for (const [v, t] of FIGURE_USES) sel.add(new Option(t, v, false, (m.use || "ninguno") === v));
     sel.onchange = () => { m.use = sel.value; activeFigure = i; renderFigureList(); update(); document.dispatchEvent(new Event("figures-changed")); };
@@ -931,7 +936,11 @@ function renderFigureList() {
     const used = (m.use || "ninguno") !== "ninguno";
     dot.textContent = !used ? "· sin uso" : st.ready ? "✅ lista" : "❌ revisar";
     dot.style.cssText = `font-size:10px;color:${!used ? "#6B7480" : st.ready ? "var(--state-ok)" : "var(--state-bad)"};`;
-    wrap.append(thumb, del, sel, dot);
+    const cap = document.createElement("span");
+    cap.textContent = label;
+    cap.title = label;
+    cap.style.cssText = "max-width:96px;font-size:11px;line-height:1.2;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;";
+    wrap.append(thumb, del, cap, sel, dot);
     list.appendChild(wrap);
   });
   renderFigureChecks();

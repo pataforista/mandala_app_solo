@@ -25,10 +25,15 @@ export function appFiles() {
     ...walk("assets/icons"), ...walk("js"), ...walk("vendor").filter(f => !/LICENSE/.test(f))].sort();
 }
 
+/** Paquetes de figuras: el service worker sólo guarda su versión, para saber cuándo renovarlos. */
+export const packageFiles = () => fs.readdirSync("assets").filter(f => f.endsWith(".json")).sort().map(f => `assets/${f}`);
+
 /** sw.js con la lista de archivos y revisiones al día. */
 export function withPrecache(swSource) {
   const list = appFiles().map(url => `  { url: '${url}', revision: '${fileRevision(url)}' },`).join("\n");
-  return swSource.replace(/const PRECACHE = \[[\s\S]*?\];/, () => `const PRECACHE = [\n${list}\n];`);
+  const packs = packageFiles().map(f => `  '${f}': '${fileRevision(f)}',`).join("\n");
+  return swSource.replace(/const PRECACHE = \[[\s\S]*?\];/, () => `const PRECACHE = [\n${list}\n];`)
+    .replace(/const PACKAGE_REVS = \{[\s\S]*?\};/, () => `const PACKAGE_REVS = {\n${packs}\n};`);
 }
 
 if (process.argv[1] && process.argv[1].endsWith("sw-revisions.mjs")) {

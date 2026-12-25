@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { both, P, L, m, ml, S, C, mc, E, me, D, md, R, at, star, petal, moon } from "./arte/trazos.mjs";
 import { animales } from "./arte/animales.mjs";
-import { dinosaurios } from "./arte/dinosaurios.mjs";
+import { dinosaurios, dinosauriosAnillo } from "./arte/dinosaurios.mjs";
 import { espacio } from "./arte/espacio.mjs";
 import { marinas } from "./arte/marinas.mjs";
 import { misticas } from "./arte/misticas.mjs";
@@ -103,7 +103,7 @@ for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, mari
 
 /** Adornos de fondo por paquete: se imprimen pequeños, con trazo grueso y menos píxeles. */
 export const EXTRAS = { naturaleza: adornos.naturaleza, infantiles: adornos.infantiles, espacio: adornos.espacio, marinas: adornos.marinas, dinosaurios: adornos.dinosaurios };
-const INK_EXTRA = [8.4, 7.4, 6.4, 5.4, 4.6], MAX_INK_EXTRA = 0.36; // el más grueso que no empasta el adorno
+const INK_EXTRA = [7.6, 7, 6.4, 5.8, 5.2, 4.6], MAX_INK_EXTRA = 0.32; // el más grueso que no empasta el adorno
 const PX = 1700, PX_EXTRA = 900;
 
 // El contorno de un tubo es una línea ancha con otra blanca encima: su borde sigue al trazo elegido
@@ -152,7 +152,7 @@ async function main() {
   const { withStamp } = await import("../js/core/figureImport.js");
   const { checkFigure } = await import("../js/core/figureChecks.js");
   const { THIN_VERSION } = await import("../js/core/thinLines.js");
-  const inkOf = (href) => page.evaluate(async (href) => { // fracción de tinta de la estampa
+  const inkOf = (href) => page.evaluate(async (href) => { // fracción de tinta del dibujo
     const im = new Image(); im.src = href; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
     const x = c.getContext("2d"); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n / (d.length / 4);
   }, href);
@@ -164,25 +164,31 @@ async function main() {
         document.body.innerHTML = svg; const b = document.querySelector("svg > g").getBBox();
         return Math.max(106, Math.ceil(Math.max(-b.x, -b.y, b.x + b.width, b.y + b.height) + 4));
       }, SVG(draw())), k = half / 106;
+      // Dibujo con menos detalle para el sello de los anillos, si la figura lo tiene
+      const ringDraw = !extra && pack === "dinosaurios" ? dinosauriosAnillo[name] : null;
       let fig, r;
       for (const ink of inks) {
-        const { b64, thin, w, h } = await page.evaluate(async ([svg, fine, px]) => {
+        const { b64, thin, ring, w, h } = await page.evaluate(async ([svg, fine, simple, px]) => {
           const read = async (svg) => {
           const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await im.decode();
           const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, px, px);
           return x.getImageData(0, 0, px, px).data;
           };
-          const d = await read(svg), t = await read(fine); let x0 = px, y0 = px, x1 = 0, y1 = 0;
+          const d = await read(svg), t = await read(fine), a = simple && await read(simple); let x0 = px, y0 = px, x1 = 0, y1 = 0;
           for (let i = 0; i < px * px; i++) if (d[i * 4] < 128) { const u = i % px, v = (i / px) | 0; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
           x0 = Math.max(0, x0 - 8); y0 = Math.max(0, y0 - 8); const w = Math.min(px, x1 + 9) - x0, h = Math.min(px, y1 + 9) - y0;
           // Seis grises bastan para un borde suave y el archivo pesa mucho menos
           const cut = (d) => { let s = ""; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) s += String.fromCharCode(Math.round(d[((v + y0) * px + u + x0) * 4] / 51) * 51); return btoa(s); };
-          return { b64: cut(d), thin: cut(t), w, h };
-        }, [SVG(draw(), ink * k, half), SVG(draw(), FINE * k, half), px]);
+          return { b64: cut(d), thin: cut(t), ring: a && cut(a), w, h };
+        }, [SVG(draw(), ink * k, half), SVG(draw(), FINE * k, half), ringDraw && SVG(ringDraw(), ink * k, half), px]);
         const gray = new Uint8Array(Buffer.from(b64, "base64"));
         fig = await withStamp({ name, use: figs.find(f => f.name === name)?.use ?? (extra ? "extra" : pack === "misticas" || pack === "dinosaurios" ? "anillos" : "figura"), source: "Mandala Studio (dibujo propio)", rightsConfirmed: true, theme: THEMES[pack], srcLong: Math.max(w, h), w, h, cls: regions(gray, w, h), href: bytesToDataUrl(await encodeGrayPng(gray, w, h)), ...(extra ? {} : { thinHref: bytesToDataUrl(await encodeGrayPng(new Uint8Array(Buffer.from(thin, "base64")), w, h)), thinV: THIN_VERSION }) });
+        if (ring) {
+          const g = new Uint8Array(Buffer.from(ring, "base64")), { stampHref, stampV } = await withStamp({ name, w, h, srcLong: fig.srcLong, cls: regions(g, w, h), href: bytesToDataUrl(await encodeGrayPng(g, w, h)) });
+          Object.assign(fig, { stampHref, stampV });
+        }
         r = checkFigure(fig, fig.use, fig);
-        if (!extra || (r.ready && await inkOf(fig.stampHref) <= MAX_INK_EXTRA)) break;
+        if (!extra || (r.ready && await inkOf(fig.href) <= MAX_INK_EXTRA)) break;
       }
       if (!r.ready) console.log("REVISAR", pack, name, r.checks.filter(c => c.level === "error").map(c => c.msg).join(" "));
       const i = figs.findIndex(f => f.name === name);

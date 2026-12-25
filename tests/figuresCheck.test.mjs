@@ -143,3 +143,12 @@ test("adornos de fondo dibujados por código: rehacen todos los de cada paquete,
     for (const f of figs) assert.ok(f.source === "Mandala Studio (dibujo propio)" && f.stampHref && checkFigure(f, f.use, f).ready, `${pack}/${f.name}: no está listo`);
   }
 });
+
+test("ilustraciones de la biblioteca: nombres con significado y etiqueta legible", async () => {
+  const { figureLabel } = await import("../js/core/figureNames.js");
+  const { readdirSync, readFileSync } = await import("node:fs");
+  assert.equal(figureLabel("pez-leon"), "Pez león"); assert.equal(figureLabel("barco-papel"), "Barco de papel"); assert.equal(figureLabel("anillos-saturno"), "Anillos de Saturno");
+  assert.equal(figureLabel("Mi foto 1.PNG"), "Mi foto 1"); assert.equal(figureLabel(""), "");
+  for (const f of readdirSync("assets").filter(x => /^(figuras|adornos)-/.test(x))) for (const { name } of JSON.parse(readFileSync(`assets/${f}`, "utf8")).figures)
+    assert.ok(/^[a-z]+(-[a-z0-9]+)*$/.test(name) && !/^(adorno|extra|dinosaurio)-\d+$/.test(name), `${f}: ${name}`);
+});

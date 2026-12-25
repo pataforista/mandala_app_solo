@@ -99,3 +99,5 @@ Pruebas: `npm test`.
 - Los **dibujos de dinosaurios hechos por código** son el punto débil: legibles, pero sin la gracia de un dibujo
   hecho por una persona. Los íconos de `zenIcons.mjs` (braquiosaurio, estegosaurio, T. rex, triceratops,
   pterosaurio) son un intento más limpio, pero tampoco llegan a «bonitos»; por eso no están activos.
+
+> **Paquetes de figuras:** tras cambiar un `assets/*.json` ejecuta `npm run sw:rev`; `sw.js` guarda la versión de cada paquete y así la app baja el nuevo a la primera. Los nombres se escriben sin acentos y `js/core/figureNames.js` los muestra legibles.

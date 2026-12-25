@@ -12,7 +12,7 @@ const PRECACHE = [
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
   { url: 'index.html', revision: '65192b12cd' },
-  { url: 'js/app.js', revision: '240dea91f8' },
+  { url: 'js/app.js', revision: 'edfccd8f44' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },
   { url: 'js/core/bookEdits.js', revision: 'a6739bb2af' },
@@ -22,6 +22,7 @@ const PRECACHE = [
   { url: 'js/core/export.js', revision: '381580fc19' },
   { url: 'js/core/figureChecks.js', revision: 'ae634b1361' },
   { url: 'js/core/figureImport.js', revision: 'e96291397a' },
+  { url: 'js/core/figureNames.js', revision: '8351c2ae02' },
   { url: 'js/core/figurePack.js', revision: '0387e69544' },
   { url: 'js/core/geometry.js', revision: 'f31624b54e' },
   { url: 'js/core/grayPng.js', revision: '59c33165da' },
@@ -139,6 +140,18 @@ const PRECACHE = [
 
 const CACHE = 'mandala-app-v1';
 const PACKAGES = 'figure-packages';
+// Versión de cada paquete de figuras (la escribe «npm run sw:rev»)
+const PACKAGE_REVS = {
+  'assets/adornos-infantiles.json': '3585ed3370',
+  'assets/adornos-naturaleza.json': '6283977979',
+  'assets/catalogo.json': '4f00696187',
+  'assets/figuras-animales.json': 'fdf459ca20',
+  'assets/figuras-dinosaurios.json': '1a08be54c4',
+  'assets/figuras-espacio.json': '93513f99a9',
+  'assets/figuras-marinas.json': '58700a2ecd',
+  'assets/figuras-misticas.json': '94eb1a6b0e',
+  'assets/figuras-mitologia.json': '5056b03a80',
+};
 const NETWORK_TIMEOUT_MS = 4000;
 
 // Algunos alojamientos (Cloudflare Pages) redirigen index.html a «/» y x.html a «/x». El navegador
@@ -205,22 +218,34 @@ async function networkFirst(event) {
   return Promise.race([fresh, slow]);
 }
 
-// Paquetes de figuras (varios MB): se guardan al primer uso y se refrescan en segundo plano
-async function packageFirstFromCache(event) {
+// Paquetes de figuras (varios MB): se guardan al primer uso con su versión. La copia vale mientras la
+// versión coincida; si el paquete cambió se descarga, y sin conexión se usa la copia que haya.
+async function packageByRevision(event) {
+  const { pathname } = new URL(event.request.url);
+  const file = Object.keys(PACKAGE_REVS).find(f => pathname.endsWith(`/${f}`)) || pathname;
+  const key = new Request(new URL(`${file}?rev=${PACKAGE_REVS[file] || 0}`, self.registration.scope));
   const cache = await caches.open(PACKAGES);
-  const saved = await cache.match(event.request);
-  const update = fetch(event.request).then(async (res) => {
-    if (res.ok) await cache.put(event.request, res.clone());
+  const saved = await cache.match(key);
+  if (saved) return saved;
+  try {
+    const res = await fetch(event.request, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const copy = res.clone();
+    event.waitUntil((async () => {
+      for (const old of await cache.keys(key, { ignoreSearch: true })) await cache.delete(old);
+      await cache.put(key, copy);
+    })().catch(() => {}));
     return res;
-  });
-  if (!saved) return update;
-  event.waitUntil(update.catch(() => {}));
-  return saved;
+  } catch (err) {
+    const old = await cache.match(key, { ignoreSearch: true });
+    if (old) return old;
+    throw err;
+  }
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith(/\/assets\/.+\.json$/.test(url.pathname) ? packageFirstFromCache(event) : networkFirst(event));
+  event.respondWith(/\/assets\/.+\.json$/.test(url.pathname) ? packageByRevision(event) : networkFirst(event));
 });
