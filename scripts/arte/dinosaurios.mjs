@@ -2,60 +2,8 @@
 // sonrisa y pocas manchas grandes. Cada parte es un tubo de grosor variable (puntos [x, y, radio]);
 // las partes se funden en un único contorno, y eso deja zonas amplias para colorear.
 import { both, P, L, C, D, E, R, at, petal } from "./trazos.mjs";
-let plain = false; // versión de los anillos: la misma silueta con menos detalle
-const simple = (f) => { const was = plain; plain = true; const s = f(); plain = was; return s; };
-const n1 = (v) => +v.toFixed(1);
+import { plain, simple, limb, blend, small, flip, seq, tube, stub, toes, spike, plate, row, spots, face, fangs, walker, swim, wave, heart } from "./garabato.mjs";
 
-// ---------- Cuerpo ----------
-/** Tubo suave por los puntos [x, y, r]. t = 0…1 a lo largo; v = 1 en el lomo, −1 en el vientre (yendo de cola a cabeza). */
-function limb(pts, step = 9) {
-  const q = [];
-  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i - 1] || pts[i], b = pts[i], c = pts[i + 1], d = pts[i + 2] || c;
-    for (let k = 0; k < step; k++) { const t = k / step; q.push([0, 1, 2].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } }
-  q.push(pts.at(-1).slice());
-  const len = [0]; for (let i = 1; i < q.length; i++) len.push(len[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
-  const dir = (i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  const side = (i, v) => { const [x, y, r] = q[i], [dx, dy] = dir(i); return [x + dy * r * v, y - dx * r * v]; };
-  const find = (t) => { const s = t * len.at(-1); let i = 1; while (i < q.length - 1 && len[i] < s) i++; const k = Math.max(0, Math.min(1, (s - len[i - 1]) / (len[i] - len[i - 1] || 1))); return [i, k]; };
-  const pos = (t, v = 0) => { const [i, k] = find(t), a = side(i - 1, v), b = side(i, v); return [n1(a[0] + (b[0] - a[0]) * k), n1(a[1] + (b[1] - a[1]) * k)]; };
-  const turn = (t) => { const [i] = find(t), [dx, dy] = dir(i); return n1(Math.atan2(dy, dx) * 180 / Math.PI); };
-  const line = (v, t0, t1, n = 16) => Array.from({ length: n + 1 }, (_, i) => `${i ? "L" : "M"}${pos(t0 + (t1 - t0) * i / n, v).join(" ")}`).join("");
-  const outline = P(`M${q.map((_, i) => side(i, 1).map(n1).join(" ")).join("L")}L${q.map((_, i) => side(q.length - 1 - i, -1).map(n1).join(" ")).join("L")}Z`) + C(...q[0].map((v) => Math.max(0.3, n1(v))).map((v, j) => j < 2 ? n1(q[0][j]) : v)) + C(...q.at(-1).map(n1));
-  return { outline, pos, turn,
-    edge: (v, t0, t1) => L(line(v, t0, t1)),
-    band: (t, v0 = 1, v1 = -1, k = 0.035) => { const a = pos(t, v0), b = pos(t, v1), c = pos(t + k, (v0 + v1) / 2); return L(`M${a.join(" ")}Q${c.join(" ")} ${b.join(" ")}`); },
-    /** Pieza s (dibujada hacia arriba) apoyada en (t, v) y perpendicular al cuerpo. */
-    put: (t, v, s, k = 1, tilt = 0) => at(...pos(t, v), s, k, turn(t) + tilt),
-    dot: (t, v, r) => C(...pos(t, v), r) };
-}
-/** Funde varias formas en un solo contorno. */
-const blend = (...s) => `<g style="stroke-width:calc(var(--ink) * var(--k, 1) * 2px)">${s.join("")}</g><g stroke="none">${s.join("")}</g>`;
-/** Escala una figura entera sin adelgazar el trazo; sx = −1 la voltea. */
-const small = (x, y, k, s, sx = 1) => `<g transform="translate(${x} ${y}) scale(${k * sx} ${k})" style="--k:${n1(100 / k) / 100};stroke-width:calc(var(--ink) * 1px / ${k})">${s}</g>`;
-const flip = (s) => small(0, 0, 1, s, -1);
-const seq = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * (n > 1 ? i / (n - 1) : 0));
-const tube = (...pts) => limb(pts).outline;
-
-// ---------- Piezas ----------
-/** Pata corta; toe > 0 le añade un pie hacia delante. */
-const stub = (x, y, r = 12, b = 90, toe = 0) => P(`M${x - r} ${y}L${n1(x - r * 0.92)} ${b - 6}Q${n1(x - r * 0.9)} ${b} ${n1(x - r * 0.4)} ${b}H${n1(x + r * 0.5 + toe)}Q${n1(x + r + toe)} ${b} ${n1(x + r * 0.95 + toe * 0.9)} ${b - 6}Q${n1(x + r * 0.9 + toe * 0.4)} ${b - 11} ${n1(x + r * 0.92)} ${b - 14}L${x + r} ${y}Z`);
-const toes = (x, r = 12, b = 90, toe = 0) => plain ? "" : [0.05, 0.55].map((k) => L(`M${n1(x + r * k + toe * 0.8)} ${b}v-5`)).join("");
-/** Púa de punta redonda y placa de hoja, dibujadas hacia arriba. */
-const spike = (h, w = h * 0.68) => P(`M${n1(-w)} 6L-2 ${n1(-h + 2.5)}Q0 ${n1(-h - 0.5)} 2 ${n1(-h + 2.5)}L${n1(w)} 6Z`);
-const plate = (h) => P(`M${n1(-h * 0.26)} 8C${n1(-h * 0.62)} ${n1(-h * 0.45)} ${n1(-h * 0.3)} ${n1(-h * 0.85)} 0 ${n1(-h)}C${n1(h * 0.3)} ${n1(-h * 0.85)} ${n1(h * 0.62)} ${n1(-h * 0.45)} ${n1(h * 0.26)} 8Z`);
-/** n piezas a lo largo del lomo, mayores en el centro. */
-const row = (b, t0, t1, n, h, piece = spike) => seq(t0, t1, n).map((t, i) => b.put(t, 0.92, piece((piece === spike ? h + 3 : h) * (0.65 + 0.35 * Math.sin(Math.PI * (i + 0.5) / n))))).join("");
-const spots = (list) => list.filter((_, i) => !plain || i % 2 === 0).map(([x, y, r]) => C(x, y, r)).join("");
-const dashes = (list) => plain ? "" : list.map(([x, y]) => L(`M${x} ${y}q3 2 6 0`)).join("");
-/** Cara de perfil: ojo de punto, sonrisa y mejilla. */
-const face = (x, y, { mouth = 15, dy = 13, eye = 4.4, cheek = 5, nose } = {}) => D(x, y, eye) + L(`M${x + mouth - 9} ${y + dy - 2}Q${x + mouth} ${y + dy + 5} ${x + mouth + 9} ${y + dy - 3}`) + (cheek && !plain ? C(x - 5, y + dy - 1, cheek) : "") + (nose && !plain ? D(...nose, 1.5) : "");
-const fangs = (list) => list.map(([x, y]) => P(`M${x - 3} ${y}L${x} ${y + 6.5}L${x + 3} ${y}Z`)).join("");
-
-/** Cuadrúpedo: b, tubo de cola a cabeza; legs = [trasera, delantera]; back, lo que asoma tras el lomo. */
-function walker(b, { legs, r = 12, y = 52, back = "", more = "", front = "" }) {
-  const [p, q] = legs;
-  return blend(stub(p + r * 2.1, y, r * 0.86, 86)) + blend(stub(q + r * 1.8, y, r * 0.86, 86)) + back + blend(b.outline, stub(p, y, r), stub(q, y, r), more) + toes(p, r) + toes(q, r) + front;
-}
 /** Bípedo rechoncho y erguido. */
 const STAND = [[-92, 62, 2], [-74, 68, 9], [-44, 56, 21], [-10, 36, 34], [2, 2, 29], [6, -30, 27], [10, -52, 28]];
 function stander({ back = () => "", head = tube([10, -56, 28], [38, -54, 24], [56, -51, 19]), deco = "", mouth, arms, top = "", eye = [28, -66], nose = [66, -60] } = {}) {
@@ -70,11 +18,6 @@ function runner({ back = () => "", head = tube([44, -50, 20], [66, -46, 15], [80
   return blend(stub(16, 30, 9.5, 86, 9)) + back(b) + blend(b.outline, stub(-14, 32, 11.5, 90, 10), head) + toes(-14, 11.5, 90, 10) + top + (arms ?? blend(tube([30, 6, 6], [42, 14, 5.4], [50, 10, 5])))
     + (mouth ?? L("M88 -38C78 -32 66 -33 58 -38")) + D(...eye, 4.4) + (plain ? "" : D(83, -48, 1.5) + C(eye[0] - 5, eye[1] + 14, 4.4)) + (deco || spots([[-12, 10, 6.5], [8, -2, 5], [-34, 8, 5], [-54, 4, 3.8], [12, 18, 4.4], [-22, 26, 4]]));
 }
-const flipper = (x, y, l, t) => at(x, y, P(`M-9 0C-14 ${n1(-l * 0.5)} -10 ${n1(-l * 0.95)} 1 ${-l}C12 ${n1(-l * 0.9)} 13 ${n1(-l * 0.45)} 9 0Q0 8 -9 0Z`) + (plain ? "" : L(`M0 ${n1(-l * 0.4)}V${n1(-l * 0.72)}`)), 1, t);
-/** Nadador: aletas del otro lado, cuerpo y aletas de este. */
-const swim = (b, far, near, { more = "", front = "", back = "" } = {}) => far.map((a) => flipper(...a)).join("") + back + blend(b.outline, more) + near.map((a) => flipper(...a)).join("") + front;
-const wave = (y) => plain ? "" : L(`M-86 ${y}q9 -9 18 0t18 0M50 ${y}q9 -9 18 0t18 0`);
-const heart = (x, y, k) => at(x, y, P("M0 12C-20 -4 -16 -18 -7 -18C-2 -18 0 -14 0 -11C0 -14 2 -18 7 -18C16 -18 20 -4 0 12Z"), k);
 
 const longneck = () => { const b = limb([[-96, 50, 2], [-80, 60, 8], [-54, 50, 20], [-14, 34, 34], [20, 26, 30], [40, -2, 17], [45, -36, 13], [50, -64, 14], [62, -76, 15.5], [76, -73, 12.5]]);
   return walker(b, { legs: [-32, 18], r: 13, back: row(b, 0.1, 0.86, 13, 9), front: face(63, -81, { mouth: 14, dy: 12, cheek: 4, nose: [81, -79] }) + spots([[-14, 18, 8], [12, 10, 6.5], [-36, 32, 6], [-6, 40, 5], [-56, 46, 4.4], [38, -34, 4], [14, 32, 4.6]]) }); };
@@ -127,6 +70,3 @@ export const dinosaurios = {
   // De frente: su gola ya es un mandala
   "triceratops-frontal": () => at(0, -6, R(14, C(0, -76, 13)) + C(0, 0, 76) + (plain ? "" : seq(54, 306, 13).map((t) => at(0, 0, C(0, -66, 4.4), 1, t)).join(""))) + both(P("M16 -30C18 -58 32 -78 52 -88C56 -62 50 -36 36 -18Z") + (plain ? "" : L("M26 -46L45 -40M34 -64L51 -60"))) + blend(E(0, 14, 48, 42), E(0, 40, 34, 32)) + P("M-9 34C-9 20 -4 8 0 2C4 8 9 20 9 34Q0 40 -9 34Z") + both(D(26, 10, 6) + (plain ? "" : `<circle cx="28" cy="8" r="2" stroke="none"/>` + C(36, 26, 6.5))) + L("M-14 52Q0 62 14 52"),
 };
-
-/** La misma silueta con menos detalle: a 25 mm, en los anillos, lo fino se cerraría en negro. */
-export const dinosauriosAnillo = Object.fromEntries(Object.entries(dinosaurios).map(([k, f]) => [k, () => simple(f)]));

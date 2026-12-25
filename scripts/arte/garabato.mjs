@@ -1,0 +1,104 @@
+// scripts/arte/garabato.mjs
+// Estilo «garabato tierno», común a dinosaurios, animales, criaturas marinas y mitología: siluetas
+// redondas de una sola línea, patas cortas, ojo de punto, sonrisa y zonas amplias para colorear.
+// Cada parte es un tubo de grosor variable (puntos [x, y, radio]); las partes se funden en un contorno.
+import { both, P, L, C, D, E, at, petal } from "./trazos.mjs";
+export let plain = false; // versión de los anillos: la misma silueta con menos detalle
+export const simple = (f) => { const was = plain; plain = true; const s = f(); plain = was; return s; };
+export const n1 = (v) => +v.toFixed(1);
+
+// ---------- Cuerpo ----------
+/** Tubo suave por los puntos [x, y, r]. t = 0…1 a lo largo; v = 1 en el lomo, −1 en el vientre (yendo de cola a cabeza). */
+export function limb(pts, step = 9) {
+  const q = [];
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i - 1] || pts[i], b = pts[i], c = pts[i + 1], d = pts[i + 2] || c;
+    for (let k = 0; k < step; k++) { const t = k / step; q.push([0, 1, 2].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } }
+  q.push(pts.at(-1).slice());
+  const len = [0]; for (let i = 1; i < q.length; i++) len.push(len[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  const dir = (i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const side = (i, v) => { const [x, y, r] = q[i], [dx, dy] = dir(i); return [x + dy * r * v, y - dx * r * v]; };
+  const find = (t) => { const s = t * len.at(-1); let i = 1; while (i < q.length - 1 && len[i] < s) i++; const k = Math.max(0, Math.min(1, (s - len[i - 1]) / (len[i] - len[i - 1] || 1))); return [i, k]; };
+  const pos = (t, v = 0) => { const [i, k] = find(t), a = side(i - 1, v), b = side(i, v); return [n1(a[0] + (b[0] - a[0]) * k), n1(a[1] + (b[1] - a[1]) * k)]; };
+  const turn = (t) => { const [i] = find(t), [dx, dy] = dir(i); return n1(Math.atan2(dy, dx) * 180 / Math.PI); };
+  const line = (v, t0, t1, n = 16) => Array.from({ length: n + 1 }, (_, i) => `${i ? "L" : "M"}${pos(t0 + (t1 - t0) * i / n, v).join(" ")}`).join("");
+  const outline = P(`M${q.map((_, i) => side(i, 1).map(n1).join(" ")).join("L")}L${q.map((_, i) => side(q.length - 1 - i, -1).map(n1).join(" ")).join("L")}Z`) + C(...q[0].map((v) => Math.max(0.3, n1(v))).map((v, j) => j < 2 ? n1(q[0][j]) : v)) + C(...q.at(-1).map(n1))
+    // Círculos por dentro: en los giros cerrados el contorno se cruza y el relleno dejaría agujeros
+    + q.filter((_, i) => i % 3 === 1 && i < q.length - 1).map(([x, y, r]) => C(n1(x), n1(y), n1(Math.max(0.2, r * 0.94)))).join("");
+  return { outline, pos, turn,
+    edge: (v, t0, t1) => L(line(v, t0, t1)),
+    band: (t, v0 = 1, v1 = -1, k = 0.035) => { const a = pos(t, v0), b = pos(t, v1), c = pos(t + k, (v0 + v1) / 2); return L(`M${a.join(" ")}Q${c.join(" ")} ${b.join(" ")}`); },
+    /** Pieza s (dibujada hacia arriba) apoyada en (t, v) y perpendicular al cuerpo. */
+    put: (t, v, s, k = 1, tilt = 0) => at(...pos(t, v), s, k, turn(t) + tilt),
+    dot: (t, v, r) => C(...pos(t, v), r) };
+}
+/** Funde varias formas en un solo contorno. */
+export const blend = (...s) => `<g style="stroke-width:calc(var(--ink) * var(--k, 1) * 2px)">${s.join("")}</g><g stroke="none">${s.join("")}</g>`;
+/** Escala una figura entera sin adelgazar el trazo; sx = −1 la voltea. */
+export const small = (x, y, k, s, sx = 1) => `<g transform="translate(${x} ${y}) scale(${k * sx} ${k})" style="--k:${n1(100 / k) / 100};stroke-width:calc(var(--ink) * 1px / ${k})">${s}</g>`;
+export const flip = (s) => small(0, 0, 1, s, -1);
+export const seq = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * (n > 1 ? i / (n - 1) : 0));
+export const tube = (...pts) => limb(pts).outline;
+
+// ---------- Piezas ----------
+/** Pata corta; toe > 0 le añade un pie hacia delante. */
+export const stub = (x, y, r = 12, b = 90, toe = 0) => P(`M${x - r} ${y}L${n1(x - r * 0.92)} ${b - 6}Q${n1(x - r * 0.9)} ${b} ${n1(x - r * 0.4)} ${b}H${n1(x + r * 0.5 + toe)}Q${n1(x + r + toe)} ${b} ${n1(x + r * 0.95 + toe * 0.9)} ${b - 6}Q${n1(x + r * 0.9 + toe * 0.4)} ${b - 11} ${n1(x + r * 0.92)} ${b - 14}L${x + r} ${y}Z`);
+export const toes = (x, r = 12, b = 90, toe = 0) => plain ? "" : [0.05, 0.55].map((k) => L(`M${n1(x + r * k + toe * 0.8)} ${b}v-5`)).join("");
+/** Púa de punta redonda y placa de hoja, dibujadas hacia arriba. */
+export const spike = (h, w = h * 0.68) => P(`M${n1(-w)} 6L-2 ${n1(-h + 2.5)}Q0 ${n1(-h - 0.5)} 2 ${n1(-h + 2.5)}L${n1(w)} 6Z`);
+export const plate = (h) => P(`M${n1(-h * 0.26)} 8C${n1(-h * 0.62)} ${n1(-h * 0.45)} ${n1(-h * 0.3)} ${n1(-h * 0.85)} 0 ${n1(-h)}C${n1(h * 0.3)} ${n1(-h * 0.85)} ${n1(h * 0.62)} ${n1(-h * 0.45)} ${n1(h * 0.26)} 8Z`);
+/** n piezas a lo largo del lomo, mayores en el centro. */
+export const row = (b, t0, t1, n, h, piece = spike) => seq(t0, t1, n).map((t, i) => b.put(t, 0.92, piece((piece === spike ? h + 3 : h) * (0.65 + 0.35 * Math.sin(Math.PI * (i + 0.5) / n))))).join("");
+export const spots = (list) => list.filter((_, i) => !plain || i % 2 === 0).map(([x, y, r]) => C(x, y, r)).join("");
+export const dashes = (list) => plain ? "" : list.map(([x, y]) => L(`M${x} ${y}q3 2 6 0`)).join("");
+/** Cara de perfil: ojo de punto, sonrisa y mejilla. */
+export const face = (x, y, { mouth = 15, dy = 13, eye = 4.4, cheek = 5, nose } = {}) => D(x, y, eye) + L(`M${x + mouth - 9} ${y + dy - 2}Q${x + mouth} ${y + dy + 5} ${x + mouth + 9} ${y + dy - 3}`) + (cheek && !plain ? C(x - 5, y + dy - 1, cheek) : "") + (nose && !plain ? D(...nose, 1.5) : "");
+export const fangs = (list) => list.map(([x, y]) => P(`M${x - 3} ${y}L${x} ${y + 6.5}L${x + 3} ${y}Z`)).join("");
+
+/** Cuadrúpedo: b, tubo de cola a cabeza; legs = [trasera, delantera]; back, lo que asoma tras el lomo. */
+export function walker(b, { legs, r = 12, y = 52, back = "", more = "", front = "" }) {
+  const [p, q] = legs;
+  return blend(stub(p + r * 2.1, y, r * 0.86, 86)) + blend(stub(q + r * 1.8, y, r * 0.86, 86)) + back + blend(b.outline, stub(p, y, r), stub(q, y, r), more) + toes(p, r) + toes(q, r) + front;
+}
+export const flipper = (x, y, l, t) => at(x, y, P(`M-9 0C-14 ${n1(-l * 0.5)} -10 ${n1(-l * 0.95)} 1 ${-l}C12 ${n1(-l * 0.9)} 13 ${n1(-l * 0.45)} 9 0Q0 8 -9 0Z`) + (plain ? "" : L(`M0 ${n1(-l * 0.4)}V${n1(-l * 0.72)}`)), 1, t);
+/** Nadador: aletas del otro lado, cuerpo y aletas de este. */
+export const swim = (b, far, near, { more = "", front = "", back = "" } = {}) => far.map((a) => flipper(...a)).join("") + back + blend(b.outline, more) + near.map((a) => flipper(...a)).join("") + front;
+export const wave = (y) => plain ? "" : L(`M-86 ${y}q9 -9 18 0t18 0M50 ${y}q9 -9 18 0t18 0`);
+export const heart = (x, y, k) => at(x, y, P("M0 12C-20 -4 -16 -18 -7 -18C-2 -18 0 -14 0 -11C0 -14 2 -18 7 -18C16 -18 20 -4 0 12Z"), k);
+
+// ---------- Caras de frente y piezas para animales ----------
+/** Detalle que desaparece en la versión de los anillos. */
+export const det = (s) => plain ? "" : s;
+export const O = (x, y, a, b = a, t = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${t} ${x} ${y})" fill="#000" stroke="none"/>`;
+export const eyes = (x, y, r = 5) => both(D(x, y, r)) + det([x, -x].map((u) => `<circle cx="${n1(u + r * 0.3)}" cy="${n1(y - r * 0.32)}" r="${n1(r * 0.28)}" stroke="none"/>`).join(""));
+export const shut = (x, y, w = 7) => both(L(`M${x - w} ${y}Q${x} ${y + w} ${x + w} ${y}`));
+export const cheeks = (x, y, r = 5) => det(both(C(x, y, r)));
+/** Boca de «w» bajo el hocico. */
+export const smile = (y, w = 8, x = 0) => L(`M${x - w} ${y}Q${n1(x - w * 0.5)} ${n1(y + w * 0.8)} ${x} ${y}Q${n1(x + w * 0.5)} ${n1(y + w * 0.8)} ${x + w} ${y}`);
+export const grin = (y, w = 8, x = 0) => L(`M${x - w} ${y}Q${x} ${n1(y + w)} ${x + w} ${y}`);
+export const whiskers = (x, y, l = 20) => det(both(L(`M${x} ${y}l${l} -4M${x} ${y + 7}l${l} 3`)));
+export const ear = (x, y, len, w, t, inner = 0.6) => both(at(x, y, petal(-6, len, w, 0.4) + (inner && !plain ? petal(2, len * inner + 4, w * 0.5, 0.4) : ""), 1, t));
+export const roundEar = (x, y, r, k = 0.52) => both(C(x, y, r) + det(C(x, y, r * k)));
+/** Lana o nube: círculos fundidos. */
+export const wool = (...c) => blend(c.map((a) => C(...a)).join(""));
+/** Anillos de una cola o franjas de un tubo. */
+export const rings = (b, ts) => ts.filter((_, i) => !plain || i % 2 === 0).map((t) => b.band(t)).join("");
+export const tail = (pts, ts = []) => { const b = limb(pts); return blend(b.outline) + rings(b, ts); };
+/** Plumas en abanico: ángulos (0 = arriba) y largo de cada una. */
+export const fan = (x, y, list, w = 11) => list.map(([t, l]) => at(x, y, petal(0, l, w, 0.75), 1, t)).join("");
+/** Ala de plumas vista de lado, que nace en (x, y) y se abre hacia arriba y atrás. */
+export const wingUp = (x, y, k = 1, t = 0) => at(x, y, fan(0, 0, plain ? [[-92, 58 * k], [-62, 70 * k], [-30, 76 * k]] : [[-104, 50 * k], [-82, 62 * k], [-60, 72 * k], [-38, 78 * k], [-16, 78 * k]], 12 * k + (plain ? 5 : 0)) + det(fan(0, 0, [[-84, 32 * k], [-54, 38 * k], [-24, 40 * k]], 10 * k)), 1, t);
+/** Ala de murciélago hacia la izquierda; con mir() sirve la pareja. */
+export const batWing = (x, y, k = 1, t = 0) => { const q = (...a) => a.map((v) => n1(v * k)).join(" "); return at(x, y, P(`M${q(4, 4)}C${q(0, -30)} ${q(-14, -58)} ${q(-42, -74)}C${q(-50, -56)} ${q(-62, -42)} ${q(-80, -34)}C${q(-68, -30)} ${q(-60, -20)} ${q(-58, -6)}C${q(-46, -14)} ${q(-36, -12)} ${q(-30, 2)}C${q(-20, -6)} ${q(-8, -2)} ${q(4, 14)}Z`) + det(L(`M${q(-40, -68)}Q${q(-52, -34)} ${q(-56, -12)}M${q(-38, -66)}Q${q(-36, -30)} ${q(-30, -4)}`)), 1, t); };
+export const antler = (x, y, k = 1, sx = 1) => { const q = (a, b, r) => [x + a * k * sx, y + b * k, r]; return blend(tube(q(0, 6, 4.4), q(8, -18, 4.2), q(26, -32, 3.8), q(30, -52, 3)), tube(q(8, -16, 3.8), q(2, -38, 3)), tube(q(24, -30, 3.8), q(46, -36, 3))); };
+/** Cuerno de carnero en espiral, hacia la derecha. */
+export const ramHorn = (x, y, k = 1, sx = 1) => { const b = limb(seq(0, 1, 11).map((u) => { const a = (-150 + 400 * u) * Math.PI / 180, r = (27 - 19 * u) * k; return [x + sx * (22 * k + r * Math.cos(a)), y + r * Math.sin(a), (9 - 5.5 * u) * k]; })); return blend(b.outline) + rings(b, [0.12, 0.24, 0.36, 0.5]); };
+/**
+ * Animal sentado de frente: cabeza grande, cuerpo de pera y patitas. behind: cola y alas; ears: tras la
+ * cabeza; hold: lo que abraza; mark: manchas de la cara, bajo los ojos.
+ */
+export function sit(o = {}) {
+  const { behind = "", ears = "", hw = 46, hh = 39, hy = -36, fluff = "", bw = 33, by = 46, bh = 42, belly = 0.6, chest = "", arms = "down", hold = "", feet = 19, mark = "", ex = 18, er = 5, muzzle = [19, 13], nose = 5.5, face, cheek = 31, front = "" } = o;
+  const arm = arms === "hold" ? tube([bw - 8, by - 20, 7], [bw - 2, by - 6, 7], [17, by + 3, 6.5]) : tube([bw - 8, by - 20, 7], [bw - 1, by - 4, 7], [bw - 9, by + 11, 6.5]);
+  return behind + blend(tube([0, by - bh + 18, bw * 0.8], [0, by + bh - bw, bw]), feet ? both(E(feet, 84, 14, 8.5)) : "") + (belly ? det(E(0, by + 10, bw * belly, bh * 0.56)) : "") + chest + hold + (arms ? both(blend(arm)) : "") + ears + blend(E(0, hy, hw, hh), fluff) + mark
+    + (face ?? (muzzle ? E(0, hy + 18, ...muzzle) : "") + O(0, hy + 12, nose, nose * 0.72) + smile(hy + 19) + cheeks(cheek, hy + 16)) + (er ? eyes(ex, hy + 2, er) : "") + front;
+}
