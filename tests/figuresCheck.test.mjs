@@ -89,6 +89,11 @@ test("línea fina: el contorno grueso queda parejo, cerrado y centrado; el ojo s
     assert.ok(w >= n * THIN_LINE * 0.5 && w <= n * THIN_LINE * 2, `a ${a}° la línea mide ${w} px`);
   }
   assert.ok(gray[240 * n + 260] < 128 && gray[240 * n + 266] < 128, "el ojo sigue siendo un punto negro");
+  // Un bulto pegado al contorno (una nariz): se vacía, salvo que se señale para dejarlo negro
+  const face = ring(24);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (Math.hypot(x - 540, y - 300) < 34) face[y * n + x] = 0;
+  assert.ok(thinLines(face, n, n).gray[300 * n + 540] > 128, "sin señalar queda para colorear");
+  assert.ok(thinLines(face, n, n, undefined, { noses: [[0.9, 0.5]] }).gray[300 * n + 540] < 128, "señalada queda negra");
 });
 
 test("alternar usos: una figura de trazo denso nunca va a página completa y no hay dos iguales seguidas", async () => {

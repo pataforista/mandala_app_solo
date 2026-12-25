@@ -9,6 +9,14 @@ import { packFigures, unpackFigures } from "../js/core/figurePack.js";
 import { encodeGrayPng, bytesToDataUrl } from "../js/core/grayPng.js";
 import { thinLines, THIN_VERSION } from "../js/core/thinLines.js";
 
+// Narices y pupilas que tocan el contorno: se señalan a mano, [x, y] en fracción del lado largo
+const NOSES = {
+  oso: [[0.961, 0.25]], ciervo: [[0.048, 0.39]], zorro: [[0.968, 0.26]], buho: [[0.387, 0.187], [0.539, 0.187]],
+  tejon: [[0.955, 0.245]], ardilla: [[0.07, 0.44]], erizo: [[0.961, 0.413]], mapache: [[0.861, 0.255]],
+  "zorro-artico": [[0.068, 0.323]], equidna: [[0.035, 0.465]], mofeta: [[0.04, 0.6]], "panda-rojo": [[0.177, 0.31]],
+  suricata: [[0.661, 0.135]],
+};
+
 /** PNG de 8 bits en grises (los que escribe encodeGrayPng, con cualquier filtro) → bytes. */
 export function decodeGrayPng(href) {
   const b = Buffer.from(href.split(",")[1], "base64"), w = b.readUInt32BE(16), h = b.readUInt32BE(20);
@@ -36,7 +44,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let n = 0;
     for (const f of figs) {
       if (f.use === "extra" || f.noPage || (!force && f.thinV === THIN_VERSION)) continue;
-      const { gray, w, h } = decodeGrayPng(f.href), thin = thinLines(gray, w, h).gray;
+      const { gray, w, h } = decodeGrayPng(f.href), thin = thinLines(gray, w, h, undefined, { noses: NOSES[f.name] }).gray;
       f.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, w, h)) : undefined; // ya era fina: vale href
       f.thinV = THIN_VERSION; n++;
     }

@@ -40,7 +40,7 @@ const PRECACHE = [
   { url: 'js/core/svgRender.js', revision: '09cf57fbda' },
   { url: 'js/core/svgText.js', revision: '96d87dbe10' },
   { url: 'js/core/textPages.js', revision: '297cf8d446' },
-  { url: 'js/core/thinLines.js', revision: '19b00ccfe4' },
+  { url: 'js/core/thinLines.js', revision: 'bcc341d0f9' },
   { url: 'js/core/urlState.js', revision: 'c78423eb93' },
   { url: 'js/core/variety.js', revision: 'c893d6f07f' },
   { url: 'js/generators/figureFill.js', revision: 'f1f8165ae5' },

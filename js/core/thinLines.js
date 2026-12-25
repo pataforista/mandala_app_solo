@@ -8,7 +8,7 @@ import { distanceTransform } from "./lineArt.js";
 export const THIN_LINE = 0.0072;
 
 /** Versión del algoritmo: los dibujos afinados con otra se vuelven a calcular. */
-export const THIN_VERSION = 1;
+export const THIN_VERSION = 2;
 
 /** Tres medias móviles ≈ gaussiana. Devuelve Float32Array 0–1. */
 function blur(src, w, h, r) {
@@ -83,12 +83,15 @@ function pruneSpurs(sk, d, w) {
  * src: el dibujo en grises tal como se imprime (no cls: ahí un trazo grueso puede ser ya dos
  * líneas con un hueco que el dibujo final no muestra). Devuelve { gray, ratio }: el dibujo afinado
  * (0 negro … 255 blanco) y cuántas veces más grueso era el trazo; gray es null si no hacía falta.
+ * noses: puntos [x, y] (en fracción del lado largo) de bultos que se quedan negros aunque toquen el
+ * contorno: la nariz de un zorro, las pupilas de un búho.
  */
-export function thinLines(src, w, h, lineFrac = THIN_LINE) {
+export function thinLines(src, w, h, lineFrac = THIN_LINE, { noses = [] } = {}) {
   const long = Math.max(w, h), half = (long * lineFrac) / 2;
   // Lienzo con margen: el esqueleto necesita el borde libre
   const pad = 3, W = w + 2 * pad, H = h + 2 * pad, raw = new Uint8Array(W * H);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (src[y * w + x] < 128) raw[(y + pad) * W + x + pad] = 1;
+  // Umbral alto: las líneas muy finas del original son grises y con 128 salían a trozos
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (src[y * w + x] < 190) raw[(y + pad) * W + x + pad] = 1;
   // Se alisa el temblor del contorno: si no, el eje lo hereda y le salen espinas
   const soft = blur(raw, W, H, Math.max(1, Math.round(long * 0.0016)));
   const ink = new Uint8Array(W * H);
@@ -111,13 +114,14 @@ export function thinLines(src, w, h, lineFrac = THIN_LINE) {
       visit(comp);
     }
   };
-  // Detalles sueltos (un ojo, una luna de adorno): se quedan como estaban
-  const solid = new Uint8Array(W * H), tiny = long * 0.055;
+  // Detalles sueltos (un ojo, una luna de adorno): se quedan como estaban. Si es redondo, siempre;
+  // si es alargado, sólo cuando es tan grueso como el trazo (una rayita sí se afina)
+  const solid = new Uint8Array(W * H), tiny = long * 0.07;
   flood(ink, (comp) => {
     let x0 = W, x1 = 0, y0 = H, y1 = 0, top = 0;
     for (const i of comp) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (d[i] > top) top = d[i]; }
     const size = Math.max(x1 - x0, y1 - y0);
-    if (size <= tiny && top * 5 > size) for (const i of comp) solid[i] = 1;
+    if (size <= tiny && (top * 2.7 > size || (top * 5 > size && top > typical * 0.8))) for (const i of comp) solid[i] = 1;
   });
   // Masas: lo bastante más ancho que el trazo típico (cascos, cuernos, picos) como para que
   // quepan dos líneas y un hueco. Pasan a contorno cerrado y así se colorean.
@@ -128,9 +132,12 @@ export function thinLines(src, w, h, lineFrac = THIN_LINE) {
   // Una unión o una punta algo gruesa no da para un hueco: basta la línea (vaciada parecía una
   // burbuja). Se vacía sólo lo que destaca de verdad: un pico, un casco, la nariz de un oso.
   flood(mass, (comp) => {
-    if (comp.length > 9 * R * R) return;
+    let sx = 0, sy = 0; for (const i of comp) { sx += i % W; sy += (i / W) | 0; }
+    const cx = sx / comp.length - pad, cy = sy / comp.length - pad;
+    if (noses.some(([x, y]) => Math.hypot(cx - x * long, cy - y * long) < long * 0.03)) { for (const i of comp) { mass[i] = 0; solid[i] = 1; } return; }
+    if (comp.length > 14 * R * R) return;
     let top = 0; for (const i of comp) if (d[i] > top) top = d[i];
-    if (top <= Math.max(typical * 2.5, long * 0.018)) for (const i of comp) mass[i] = 0;
+    if (top <= Math.max(typical * 2.5, long * 0.022)) for (const i of comp) mass[i] = 0;
   });
   const dMass = distanceTransform(Uint8Array.from(mass, v => 1 - v), W, H, false);
   for (let i = 0; i < sk.length; i++) if (dMass[i] > half * 2) sk[i] = 0;
