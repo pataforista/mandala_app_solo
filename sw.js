@@ -11,7 +11,7 @@ const PRECACHE = [
   { url: 'assets/icons/icon-512.png', revision: 'bbf769826f' },
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
-  { url: 'index.html', revision: '65192b12cd' },
+  { url: 'index.html', revision: '403e12f3fc' },
   { url: 'js/app.js', revision: 'edfccd8f44' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },
@@ -144,7 +144,7 @@ const PACKAGES = 'figure-packages';
 const PACKAGE_REVS = {
   'assets/adornos-infantiles.json': '3585ed3370',
   'assets/adornos-naturaleza.json': '6283977979',
-  'assets/catalogo.json': '4f00696187',
+  'assets/catalogo.json': '5c8c4582ee',
   'assets/figuras-animales.json': 'fdf459ca20',
   'assets/figuras-dinosaurios.json': '1191fa631c',
   'assets/figuras-espacio.json': '93513f99a9',

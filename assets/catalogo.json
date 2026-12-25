@@ -53,7 +53,7 @@
     "id": "dinosaurios",
     "file": "assets/figuras-dinosaurios.json",
     "name": "Dinosaurios y Prehistoria",
-    "count": 37,
+    "count": 41,
     "theme": "prehistorico",
     "icon": "🦕",
     "defaultUse": "anillos",
