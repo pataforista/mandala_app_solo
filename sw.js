@@ -44,7 +44,7 @@ const PRECACHE = [
   { url: 'js/core/thinLines.js', revision: 'bcc341d0f9' },
   { url: 'js/core/urlState.js', revision: 'c78423eb93' },
   { url: 'js/core/variety.js', revision: 'c893d6f07f' },
-  { url: 'js/generators/figureFill.js', revision: 'b16f0c0e41' },
+  { url: 'js/generators/figureFill.js', revision: 'f8d8ed9ffd' },
   { url: 'js/generators/mandalaClassic.js', revision: 'c6c46cea8f' },
   { url: 'js/generators/mandalaLayers.js', revision: 'b88a4157c4' },
   { url: 'js/generators/mandalaRadial.js', revision: '41e2fe2287' },
@@ -145,12 +145,12 @@ const PACKAGE_REVS = {
   'assets/adornos-infantiles.json': '3585ed3370',
   'assets/adornos-naturaleza.json': '6283977979',
   'assets/catalogo.json': '5c8c4582ee',
-  'assets/figuras-animales.json': 'ca2ec80b50',
-  'assets/figuras-dinosaurios.json': 'b0b0445e24',
-  'assets/figuras-espacio.json': '93513f99a9',
-  'assets/figuras-marinas.json': 'bd18ce9e03',
-  'assets/figuras-misticas.json': '94eb1a6b0e',
-  'assets/figuras-mitologia.json': '75439edb37',
+  'assets/figuras-animales.json': '624d5051ff',
+  'assets/figuras-dinosaurios.json': 'bab64143b6',
+  'assets/figuras-espacio.json': '5e443e7027',
+  'assets/figuras-marinas.json': '8bbcdd62ab',
+  'assets/figuras-misticas.json': 'e4cede155d',
+  'assets/figuras-mitologia.json': '837d142873',
 };
 const NETWORK_TIMEOUT_MS = 4000;
 

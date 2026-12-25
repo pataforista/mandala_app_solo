@@ -16,6 +16,8 @@ import { encodeGrayPng, rgbaToGray } from "../js/core/grayPng.js";
 import { stampRaster, STAMP_VERSION } from "../js/core/lineArt.js";
 import { imageToLineArt, processFigure } from "../js/core/lineArt.js";
 import { packFigures, unpackFigures } from "../js/core/figurePack.js";
+import fs from "node:fs";
+import { drawFigure } from "../js/generators/figureFill.js";
 import { mulberry32 } from "../js/core/prng.js";
 
 const BASE = { complexity: 130, strokeWidthMm: 0.55, petals: 12, styleMode: "floral", includeFrames: true, pageBorder: true, textures: true };
@@ -997,4 +999,26 @@ test("mandala misterioso: 41 figuras, la lista del libro coincide con la del dib
   const plan = addSpecialPages(planBook({ count: 40, seed: 9 }), { seed: 9, mystery: 35 });
   const used = plan.filter(p => p.special?.type === "mystery").map(p => p.special.shape);
   assert.equal(new Set(used).size, 35);
+});
+
+test("figura en la página: la cara (clase 3) queda libre y el resto de la figura no se vacía", () => {
+  // Cuadrado con un contorno y, dentro, una «cara» sin línea que la separe del cuerpo
+  const w = 300, h = 300, cls = new Uint8Array(w * h).fill(2);
+  const face = (x, y) => x >= 100 && x < 200 && y >= 60 && y < 140;
+  for (let y = 10; y < 290; y++) for (let x = 10; x < 290; x++) cls[y * w + x] = x < 14 || y < 14 || x >= 286 || y >= 286 ? 0 : face(x, y) ? 3 : 1;
+  const A = { x0: 0, y0: 0, x1: 200, y1: 200 }, k = (200 / 300) * 0.98, f0 = 2;
+  const run = (c) => {
+    const minis = [];
+    const parts = drawFigure({ figure: { href: "data:,", cls: c, w, h }, A, seed: 5, density: 0.3, fillOutside: false, sub: (x, y, r) => { minis.push([x, y, r]); return []; } });
+    return { minis, parts };
+  };
+  const { minis, parts } = run(cls);
+  const X0 = f0 + 100 * k, X1 = f0 + 200 * k, Y0 = f0 + 60 * k, Y1 = f0 + 140 * k;
+  for (const [x, y, r] of minis) assert.ok(Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Y0 - y, 0, y - Y1)) >= r, "un mandala pisa la cara");
+  let n = 0;
+  for (const p of parts) for (const m of p.matchAll(/[ML] ?(-?[\d.]+)[ ,](-?[\d.]+)/g)) { n++; assert.ok(!(+m[1] > X0 && +m[1] < X1 && +m[2] > Y0 && +m[2] < Y1), "un adorno pisa la cara"); }
+  assert.ok(n > 20 && minis.length > 5, "el cuerpo debía seguir decorado");
+  // Los paquetes traen la cara marcada
+  const fox = unpackFigures(fs.readFileSync("assets/figuras-animales.json", "utf8")).find(f => f.name === "zorro");
+  assert.ok(fox.cls.reduce((a, v) => a + (v === 3), 0) > fox.cls.length * 0.008);
 });

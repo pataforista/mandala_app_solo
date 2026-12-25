@@ -122,6 +122,32 @@ function regions(gray, w, h) {
   return cls;
 }
 
+/**
+ * Zona de la cara (se ejecuta en la página, con el SVG ya puesto): por cada ojo negro, el casco convexo
+ * de los rasgos cercanos que quedan a su altura o por debajo (otro ojo, nariz, boca), con un
+ * pequeño margen. Devuelve polígonos en unidades del dibujo; la frente y las mejillas se siguen decorando.
+ */
+function faceHulls() {
+  const g = document.querySelector("svg > g"), root = g.getCTM().inverse(), items = [];
+  for (const e of g.querySelectorAll("circle,ellipse,path")) {
+    const b = e.getBBox(), m = root.multiply(e.getCTM()), k = Math.hypot(m.a, m.b);
+    const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const solid = e.getAttribute("fill") === "#000", open = e.getAttribute("fill") === "none";
+    const w = (x1 - x0) / k, h = (y1 - y0) / k;
+    items.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, x0, x1, y0, y1, k, solid, eye: solid && e.tagName === "circle" && w >= 7, part: solid || (open && Math.max(w, h) <= 34) });
+  }
+  const hull = (pts) => {
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = (q) => { const o = []; for (const p of q) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } o.pop(); return o; };
+    return [...half(pts), ...half([...pts].reverse())];
+  };
+  return items.filter((i) => i.eye).map((o) => {
+    const near = items.filter((i) => i.part && Math.hypot(i.x - o.x, i.y - o.y) <= 40 * o.k && i.y >= o.y - 5 * o.k), q = 3 * o.k;
+    return hull(near.flatMap((i) => [[i.x0 - q, i.y0 - q], [i.x1 + q, i.y0 - q], [i.x0 - q, i.y1 + q], [i.x1 + q, i.y1 + q]]));
+  });
+}
+
 async function main() {
   const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   const sheet = arg("--sheet"), only = arg("--only");
@@ -154,11 +180,12 @@ async function main() {
         document.body.innerHTML = svg; const b = document.querySelector("svg > g").getBBox();
         return Math.max(106, Math.ceil(Math.max(-b.x, -b.y, b.x + b.width, b.y + b.height) + 4));
       }, SVG(draw())), k = half / 106;
+      const faces = extra ? [] : await page.evaluate(faceHulls);
       // Dibujo con menos detalle para el sello de los anillos, si la figura lo tiene
       const ringDraw = !extra && simple(draw) !== draw() ? () => simple(draw) : null;
       let fig, r;
       for (const ink of inks) {
-        const { b64, thin, ring, w, h } = await page.evaluate(async ([svg, fine, simple, px]) => {
+        const { b64, thin, ring, face, w, h } = await page.evaluate(async ([svg, fine, simple, px, faces, half]) => {
           const read = async (svg) => {
           const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await im.decode();
           const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, px, px);
@@ -169,10 +196,19 @@ async function main() {
           x0 = Math.max(0, x0 - 8); y0 = Math.max(0, y0 - 8); const w = Math.min(px, x1 + 9) - x0, h = Math.min(px, y1 + 9) - y0;
           // Seis grises bastan para un borde suave y el archivo pesa mucho menos
           const cut = (d) => { let s = ""; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) s += String.fromCharCode(Math.round(d[((v + y0) * px + u + x0) * 4] / 51) * 51); return btoa(s); };
-          return { b64: cut(d), thin: cut(t), ring: a && cut(a), w, h };
-        }, [SVG(draw(), ink * k, half), SVG(draw(), FINE * k, half), ringDraw && SVG(ringDraw(), ink * k, half), px]);
+          let face = null;
+          if (faces.length) { // máscara de la cara, a la escala del dibujo
+            const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, px, px); x.fillStyle = "#000";
+            const u = (v) => (v + half) * px / (2 * half);
+            for (const f of faces) { x.beginPath(); for (const [a, b] of f) x.lineTo(u(a), u(b)); x.fill(); }
+            face = cut(x.getImageData(0, 0, px, px).data);
+          }
+          return { b64: cut(d), thin: cut(t), ring: a && cut(a), face, w, h };
+        }, [SVG(draw(), ink * k, half), SVG(draw(), FINE * k, half), ringDraw && SVG(ringDraw(), ink * k, half), px, faces, half]);
         const gray = new Uint8Array(Buffer.from(b64, "base64"));
         fig = await withStamp({ name, use: figs.find(f => f.name === name)?.use ?? (extra ? "extra" : pack === "misticas" || pack === "dinosaurios" ? "anillos" : "figura"), source: "Mandala Studio (dibujo propio)", rightsConfirmed: true, theme: THEMES[pack], srcLong: Math.max(w, h), w, h, cls: regions(gray, w, h), href: bytesToDataUrl(await encodeGrayPng(gray, w, h)), ...(extra ? {} : { thinHref: bytesToDataUrl(await encodeGrayPng(new Uint8Array(Buffer.from(thin, "base64")), w, h)), thinV: THIN_VERSION }) });
+        // La cara queda como «hueco que se deja en blanco»: el relleno de la página no pone nada encima
+        if (face) { const f = Buffer.from(face, "base64"); for (let i = 0; i < f.length; i++) if (f[i] < 128 && fig.cls[i] === 1) fig.cls[i] = 3; }
         if (ring) {
           const g = new Uint8Array(Buffer.from(ring, "base64")), { stampHref, stampV } = await withStamp({ name, w, h, srcLong: fig.srcLong, cls: regions(g, w, h), href: bytesToDataUrl(await encodeGrayPng(g, w, h)) });
           Object.assign(fig, { stampHref, stampV });
