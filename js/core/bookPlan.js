@@ -433,6 +433,24 @@ export function weightCopies(options, weights) {
   return raw.map(w => (w > 0 ? Math.max(1, Math.round(w * Math.max(1, scale))) : 0));
 }
 
+/**
+ * Presentación de cada ilustración del libro: la elegida a mano o, con «alternar», un reparto
+ * barajado entre figura rellena, corona y medallón, sin repetir dos seguidas. Las figuras de
+ * trazo muy denso (fig.noPage) sólo van en corona o medallón.
+ */
+export function assignFigureUses(list, mix, rng) {
+  if (!mix) return list.map(m => m.use);
+  const all = ["figura", "anillos", "medallon"], next = shuffleBag(rng, all, [2, 1.5, 1]);
+  let last = null;
+  return list.map(m => {
+    if (!all.includes(m.use) || !m.fig?.cls) return m.use;
+    let u = next();
+    for (let k = 0; k < 6 && u === last; k++) u = next();
+    if (m.fig.noPage && u === "figura") u = last === "anillos" ? "medallon" : "anillos";
+    return (last = u);
+  });
+}
+
 /** Bolsa barajada: reparte todas las opciones antes de repetir; evita repetir la anterior. */
 export function shuffleBag(rng, options, weights = null) {
   // Los pesos se traducen en copias: peso 2 ⇒ aparece el doble de veces por ronda

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Guarda en los paquetes la versión de línea fina (thinHref) de cada figura de página completa,
+// Guarda en los paquetes la versión de línea fina (thinHref) de cada figura que puede ir a página completa,
 // para que la app no tenga que calcularla (~1 s por figura). Sólo rehace las que falten.
 //
 //   node scripts/thinFigures.mjs assets/figuras-*.json [--force]
@@ -35,9 +35,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const figs = unpackFigures(fs.readFileSync(file, "utf8"));
     let n = 0;
     for (const f of figs) {
-      if (f.use !== "figura" || (!force && f.thinHref && f.thinV === THIN_VERSION)) continue;
+      if (f.use === "extra" || f.noPage || (!force && f.thinV === THIN_VERSION)) continue;
       const { gray, w, h } = decodeGrayPng(f.href), thin = thinLines(gray, w, h).gray;
-      f.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, w, h)) : f.href;
+      f.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, w, h)) : undefined; // ya era fina: vale href
       f.thinV = THIN_VERSION; n++;
     }
     if (n) fs.writeFileSync(file, JSON.stringify(packFigures(figs)));

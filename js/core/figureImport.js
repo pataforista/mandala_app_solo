@@ -62,7 +62,7 @@ export async function withStamp(fig) {
 }
 
 /** ¿Tiene ya su versión de línea fina, hecha con el algoritmo actual? */
-export const hasThin = (fig) => !!fig?.thinHref && fig.thinV === THIN_VERSION;
+export const hasThin = (fig) => fig?.thinV === THIN_VERSION;
 
 /**
  * Añade fig.thinHref: el dibujo con el trazo afinado (ver thinLines.js), para la figura a
@@ -86,7 +86,7 @@ export async function withThinInk(fig) {
   const gray = rgbaToGray(data, fig.w, fig.h);
   const thin = thinLines(gray, fig.w, fig.h).gray;
   canvas.width = canvas.height = 0;
-  fig.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, fig.w, fig.h)) : fig.href;
+  fig.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, fig.w, fig.h)) : undefined; // ya era fina: vale href
   fig.thinV = THIN_VERSION;
   return fig;
 }

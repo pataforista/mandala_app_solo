@@ -11,7 +11,7 @@ import { StateHistory } from "./core/history.js";
 import { saveToFavorites, getFavorites, deleteFavorite } from "./core/storage.js";
 import { ImageProcessor } from "./core/imageProcessor.js";
 import { PathBuilder } from "./core/pathBuilder.js";
-import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, shuffleBag } from "./core/bookPlan.js";
+import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses } from "./core/bookPlan.js";
 import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCORE, CURATE_TRIES } from "./core/bookCurator.js";
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
 import { MYSTERY_SHAPES } from "./generators/mysteryMandala.js";
@@ -508,7 +508,7 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   if (!fig || !entry.use || entry.use === "ninguno" || entry.use === "extra") return out;
   const stamp = fig.stampHref || fig.href;
   // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
-  if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref } : fig;
+  if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref || fig.href } : fig;
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
   else if (entry.use === "medallon") out.centerArt = { type: "image", href: stamp, scale: s.centerArtScale, ...fitOf(fig) };
   return out;
@@ -522,7 +522,7 @@ function thinOn() {
 async function ensureThinFigures(list = userFigures) {
   if (!thinOn()) return;
   for (const m of list) {
-    if (m?.fig && m.use === "figura" && !hasThin(m.fig)) {
+    if (m?.fig && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
       try { await withThinInk(m.fig); } catch (e) { console.warn("Afinado de ilustración:", e); }
     }
   }
@@ -2258,14 +2258,8 @@ function bindUI() {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
-  // Presentación de cada ilustración del libro: la elegida a mano o, con «alternar», un
-  // reparto barajado entre figura rellena, corona y medallón (nunca dos iguales seguidas)
-  const MIX_USES = ["figura", "anillos", "medallon"];
-  const bookFigureUses = (list, seed) => {
-    if (!bookMixUsesEl?.checked) return list.map(m => m.use);
-    const next = shuffleBag(mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0), MIX_USES, [2, 1.5, 1]);
-    return list.map(m => (MIX_USES.includes(m.use) && m.fig?.cls ? next() : m.use));
-  };
+  const bookFigureUses = (list, seed) =>
+    assignFigureUses(list, !!bookMixUsesEl?.checked, mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0));
 
   const updateBookSummary = () => {
     if (!bookSummaryEl) return;
@@ -3561,6 +3555,7 @@ function bindUI() {
       stampV: m.fig?.stampV,
       thinHref: m.fig?.thinHref,
       thinV: m.fig?.thinV,
+      noPage: m.fig?.noPage,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
     }));
 
@@ -3616,6 +3611,7 @@ function bindUI() {
           stampV: f.stampV,
           thinHref: f.thinHref,
           thinV: f.thinV,
+          noPage: f.noPage,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),
           w: f.w || 100,
           h: f.h || 100,

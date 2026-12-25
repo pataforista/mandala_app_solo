@@ -91,9 +91,21 @@ test("línea fina: el contorno grueso queda parejo, cerrado y centrado; el ojo s
   assert.ok(gray[240 * n + 260] < 128 && gray[240 * n + 266] < 128, "el ojo sigue siendo un punto negro");
 });
 
+test("alternar usos: una figura de trazo denso nunca va a página completa y no hay dos iguales seguidas", async () => {
+  const { assignFigureUses } = await import("../js/core/bookPlan.js");
+  const { mulberry32 } = await import("../js/core/prng.js");
+  const list = Array.from({ length: 24 }, (_, i) => ({ use: "anillos", fig: { cls: [], noPage: i % 3 === 0 } }));
+  for (let s = 1; s <= 50; s++) {
+    const uses = assignFigureUses(list, true, mulberry32(s));
+    uses.forEach((u, i) => { assert.ok(!(list[i].fig.noPage && u === "figura")); assert.ok(!i || u !== uses[i - 1]); });
+    assert.ok(uses.includes("figura"), "las demás sí se alternan");
+  }
+  assert.deepEqual(assignFigureUses(list, false), list.map(m => m.use));
+});
+
 test("paquetes: toda figura de página completa trae su línea fina al día", async () => {
   const { THIN_VERSION } = await import("../js/core/thinLines.js");
   for (const f of fs.readdirSync("assets").filter(x => /^figuras-/.test(x)))
     for (const g of JSON.parse(fs.readFileSync(`assets/${f}`, "utf8")).figures)
-      if (g.use === "figura") assert.ok(g.thinHref && g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
+      if (g.use !== "extra" && !g.noPage) assert.ok(g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
 });
