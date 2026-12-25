@@ -114,3 +114,19 @@ test("paquetes: toda figura de página completa trae su línea fina al día", as
     for (const g of JSON.parse(fs.readFileSync(`assets/${f}`, "utf8")).figures)
       if (g.use !== "extra" && !g.noPage) assert.ok(g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
 });
+
+test("figuras dibujadas por código: están todas en su paquete, listas y con línea fina", async () => {
+  const { DRAWINGS } = await import("../scripts/drawFigures.mjs");
+  const { unpackFigures } = await import("../js/core/figurePack.js");
+  const { checkFigure } = await import("../js/core/figureChecks.js");
+  const { THIN_VERSION } = await import("../js/core/thinLines.js");
+  const { readFileSync } = await import("node:fs");
+  for (const [pack, list] of Object.entries(DRAWINGS)) {
+    const figs = unpackFigures(readFileSync(new URL(`../assets/figuras-${pack}.json`, import.meta.url), "utf8"));
+    for (const name of Object.keys(list)) {
+      const f = figs.find(x => x.name === name);
+      assert.ok(f, `${pack}/${name}: falta`);
+      assert.ok(checkFigure(f, f.use, f).ready && f.thinHref && f.thinV === THIN_VERSION, `${pack}/${name}: no está lista`);
+    }
+  }
+});

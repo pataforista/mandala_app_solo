@@ -80,6 +80,7 @@ dibujos con IA debe comprobar los términos de la herramienta para uso comercial
 |---|---|
 | `scripts/exportZenFigures.mjs` | Convierte figuras (del motor de Zentangle o SVG) en un paquete importable |
 | `scripts/importSheet.mjs` | Separa los animales de una lámina de línea y los empaqueta como figuras |
+| `scripts/drawFigures.mjs` | Figuras propias para mandala dibujadas por código (simétricas o radiales); `--sheet x.png` saca una lámina |
 | `scripts/checkFigures.mjs` | Semáforo de coloreabilidad de un paquete (zonas cerradas ≥ 4 mm a 45 mm de alto) |
 | `scripts/svgPath.mjs` | Lector de SVG → comandos M/L/Q/C/Z |
 | `scripts/zenOverrides.mjs` | Figuras redibujadas por código (ufo, greyalien, pulpo, wendigo, conejo, mosasaurio, terópodos) |

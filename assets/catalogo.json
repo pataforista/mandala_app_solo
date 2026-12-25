@@ -3,61 +3,61 @@
     "id": "animales",
     "file": "assets/figuras-animales.json",
     "name": "Animales del Bosque y Safari",
-    "count": 37,
+    "count": 45,
     "theme": "naturaleza",
     "icon": "🦊",
     "defaultUse": "figura",
-    "description": "37 animales de línea nítida (oso, ciervo, zorro, búho, koala, tigre, capibara, camello, rinoceronte, camaleón, etc.) listos para mandalas con figura rellena o medallón."
+    "description": "45 animales de línea nítida (mariposa, león, gato y panda de frente, oso, ciervo, zorro, búho, koala, tigre, capibara, camello, rinoceronte, camaleón, etc.) listos para mandalas con figura rellena o medallón."
   },
   {
     "id": "marinas",
     "file": "assets/figuras-marinas.json",
     "name": "Criaturas y Arrecifes del Océano",
-    "count": 58,
+    "count": 63,
     "theme": "oceano",
     "icon": "🌊",
     "defaultUse": "figura",
-    "description": "45 criaturas marinas (delfín, pulpo, ballenas, tiburones, mantarraya, tortuga, caballito, etc.) + 13 corales y fondos submarinos."
+    "description": "50 criaturas y motivos marinos (concha, timón, medusa, delfín, pulpo, ballenas, tiburones, mantarraya, tortuga, caballito, etc.) + 13 corales y fondos submarinos."
   },
   {
     "id": "espacio",
     "file": "assets/figuras-espacio.json",
     "name": "Exploración Espacial y Cosmos",
-    "count": 26,
+    "count": 42,
     "theme": "espacio",
     "icon": "🚀",
     "defaultUse": "figura",
-    "description": "14 iconos espaciales (planetas, astronauta, naves, telescopio, satélites) + 12 fenómenos cósmicos y galaxias de fondo."
+    "description": "30 motivos espaciales (planetas, soles, lunas, naves, sistema solar) + 12 fenómenos cósmicos y galaxias de fondo."
   },
   {
     "id": "misticas",
     "file": "assets/figuras-misticas.json",
     "name": "Místico, Tarot y Alquimia",
-    "count": 41,
+    "count": 49,
     "theme": "mistico",
     "icon": "🔮",
     "defaultUse": "figura",
-    "description": "41 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
+    "description": "49 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
   },
   {
     "id": "mitologia",
     "file": "assets/figuras-mitologia.json",
     "name": "Criaturas y Leyendas Mitológicas",
-    "count": 36,
+    "count": 47,
     "theme": "mitologia",
     "icon": "🐉",
     "defaultUse": "figura",
-    "description": "36 criaturas de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, esfinge, kraken, etc.)."
+    "description": "47 criaturas y símbolos de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, esfinge, kraken, etc.)."
   },
   {
     "id": "dinosaurios",
     "file": "assets/figuras-dinosaurios.json",
     "name": "Dinosaurios y Prehistoria",
-    "count": 32,
+    "count": 37,
     "theme": "prehistorico",
     "icon": "🦕",
     "defaultUse": "anillos",
-    "description": "26 dinosaurios y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
+    "description": "26 dinosaurios, 5 fósiles y huellas, y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
   },
   {
     "id": "naturaleza",
