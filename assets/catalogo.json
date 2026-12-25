@@ -73,11 +73,11 @@
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",
-    "count": 100,
+    "count": 97,
     "theme": "naturaleza",
     "icon": "🌿",
     "defaultUse": "extra",
-    "description": "100 hojas, flores, setas, piñas, bellotas y ramas para enriquecer los fondos de páginas para adultos y botánica."
+    "description": "97 hojas, flores, setas, piñas, bellotas y ramas para enriquecer los fondos de páginas para adultos y botánica."
   },
   {
     "id": "infantiles",
