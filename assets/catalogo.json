@@ -43,11 +43,11 @@
     "id": "mitologia",
     "file": "assets/figuras-mitologia.json",
     "name": "Criaturas y Leyendas Mitológicas",
-    "count": 65,
+    "count": 69,
     "theme": "mitologia",
     "icon": "🐉",
     "defaultUse": "figura",
-    "description": "65 criaturas y símbolos de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, kraken) y del Egipto antiguo (esfinge, Anubis, Bastet, Horus)."
+    "description": "69 criaturas y símbolos de leyenda (dragón, cíclope, grifo, hidra, minotauro, fénix, pegaso, medusa, kraken) y del Egipto antiguo (esfinge, Anubis, Bastet, Horus)."
   },
   {
     "id": "dinosaurios",

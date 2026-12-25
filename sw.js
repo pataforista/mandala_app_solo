@@ -11,7 +11,7 @@ const PRECACHE = [
   { url: 'assets/icons/icon-512.png', revision: 'bbf769826f' },
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
-  { url: 'index.html', revision: 'f04f6726b5' },
+  { url: 'index.html', revision: 'd8d25461dd' },
   { url: 'js/app.js', revision: 'edfccd8f44' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },
@@ -22,7 +22,7 @@ const PRECACHE = [
   { url: 'js/core/export.js', revision: '381580fc19' },
   { url: 'js/core/figureChecks.js', revision: 'ae634b1361' },
   { url: 'js/core/figureImport.js', revision: 'e96291397a' },
-  { url: 'js/core/figureNames.js', revision: '6976a21277' },
+  { url: 'js/core/figureNames.js', revision: '23e9a221d8' },
   { url: 'js/core/figurePack.js', revision: '0387e69544' },
   { url: 'js/core/geometry.js', revision: 'f31624b54e' },
   { url: 'js/core/grayPng.js', revision: '59c33165da' },
@@ -144,13 +144,13 @@ const PACKAGES = 'figure-packages';
 const PACKAGE_REVS = {
   'assets/adornos-infantiles.json': '3585ed3370',
   'assets/adornos-naturaleza.json': '6283977979',
-  'assets/catalogo.json': '25b9a17d15',
-  'assets/figuras-animales.json': '624d5051ff',
+  'assets/catalogo.json': '975000df35',
+  'assets/figuras-animales.json': '3eb8bf531c',
   'assets/figuras-dinosaurios.json': 'bab64143b6',
   'assets/figuras-espacio.json': '5e443e7027',
-  'assets/figuras-marinas.json': '8bbcdd62ab',
+  'assets/figuras-marinas.json': 'daa36854bc',
   'assets/figuras-misticas.json': 'e4cede155d',
-  'assets/figuras-mitologia.json': '9fb28ff7d3',
+  'assets/figuras-mitologia.json': '4398283fcf',
 };
 const NETWORK_TIMEOUT_MS = 4000;
 

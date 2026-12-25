@@ -96,9 +96,15 @@ export const ramHorn = (x, y, k = 1, sx = 1) => { const b = limb(seq(0, 1, 11).m
  * Animal sentado de frente: cabeza grande, cuerpo de pera y patitas. behind: cola y alas; ears: tras la
  * cabeza; hold: lo que abraza; mark: manchas de la cara, bajo los ojos.
  */
+/** Brazo que nace del cuerpo: tubo con el hombro abierto, sin línea que lo separe. */
+export const arm = (...pts) => { const [[x, y, r], [u, v]] = pts, l = Math.hypot(u - x, v - y) || 1; return blend(tube(...pts)) + `<circle cx="${n1(x - (u - x) / l * 2.4)}" cy="${n1(y - (v - y) / l * 2.4)}" r="${n1(r + 0.4)}" stroke="none"/>`; };
 export function sit(o = {}) {
   const { behind = "", ears = "", hw = 46, hh = 39, hy = -36, fluff = "", bw = 33, by = 46, bh = 42, belly = 0.6, chest = "", arms = "down", hold = "", feet = 19, mark = "", ex = 18, er = 5, muzzle = [19, 13], nose = 5.5, face, cheek = 31, front = "" } = o;
-  const arm = arms === "hold" ? tube([bw - 8, by - 20, 7], [bw - 2, by - 6, 7], [17, by + 3, 6.5]) : tube([bw - 8, by - 20, 7], [bw - 1, by - 4, 7], [bw - 9, by + 11, 6.5]);
-  return behind + blend(tube([0, by - bh + 18, bw * 0.8], [0, by + bh - bw, bw]), feet ? both(E(feet, 84, 14, 8.5)) : "") + (belly ? det(E(0, by + 10, bw * belly, bh * 0.56)) : "") + chest + hold + (arms ? both(blend(arm)) : "") + ears + blend(E(0, hy, hw, hh), fluff) + mark
+  // Felinos y perrunos: patas delanteras rectas apoyadas entre las traseras
+  const paws = arms === "paws", legs = () => both(L(`M${bw + 5} 76C${bw + 8} 58 ${bw - 1} 47 ${bw - 12} 44`)) + both(arm([10.5, 34, 8], [11, 58, 9], [11.5, 81, 10])) + det(both(L("M8 84v6M15 84v6")));
+  const down = tube([bw - 11, by - 20, 8], [bw - 1, by - 4, 8], [bw - 7, by + 10, 7.5]), y = by + 10;
+  // Brazos caídos: forman parte de la silueta y por dentro sólo se dibuja la línea del brazo y la mano
+  const inner = L(`M${n1(bw - 15)} ${by - 12}Q${n1(bw - 8)} ${by - 2} ${n1(bw - 14)} ${y}A7.5 7.5 0 0 0 ${n1(bw - 3)} ${y + 6}`);
+  return behind + blend(tube([0, by - bh + 18, bw * 0.8], [0, by + bh - bw, paws ? bw + 1 : bw]), arms === "down" ? both(down) : "", feet ? both(paws ? E(bw + 2, 84, 15, 8.5) : E(feet, 84, 14, 8.5)) : "") + (belly && !paws ? det(E(0, by + 10, bw * belly, bh * 0.56)) : "") + chest + hold + (arms === "hold" ? both(arm([bw - 17, by - 20, 7], [bw - 3, by - 6, 7.5], [16, by + 4, 7])) : paws ? legs() : arms ? both(inner) : "") + ears + blend(E(0, hy, hw, hh), fluff) + mark
     + (face ?? (muzzle ? E(0, hy + 18, ...muzzle) : "") + O(0, hy + 12, nose, nose * 0.72) + smile(hy + 19) + cheeks(cheek, hy + 16)) + (er ? eyes(ex, hy + 2, er) : "") + front;
 }
