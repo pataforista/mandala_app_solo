@@ -83,10 +83,10 @@
     "id": "infantiles",
     "file": "assets/adornos-infantiles.json",
     "name": "Adornos Infantiles",
-    "count": 75,
+    "count": 74,
     "theme": "infantil",
     "icon": "🎈",
     "defaultUse": "extra",
-    "description": "75 motivos divertidos y sencillos para decorar fondos en libros para niños."
+    "description": "74 motivos divertidos y sencillos para decorar fondos en libros para niños."
   }
 ]
