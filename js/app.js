@@ -1481,7 +1481,6 @@ function bindUI() {
     misticas: { file: "assets/figuras-misticas.json", name: "Místico y Tarot", defaultUse: "figura" },
     mitologia: { file: "assets/figuras-mitologia.json", name: "Mitología y Leyendas", defaultUse: "figura" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
-    zentangle: { file: "assets/figuras-zentangle.json", name: "Zentangle", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },
   };

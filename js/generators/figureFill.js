@@ -1,5 +1,5 @@
 // js/generators/figureFill.js
-// Figura rellena de mandalas (estilo de la tortuga o el mono "zentangle"): la imagen
+// Figura rellena de mandalas (una tortuga, un mono): la imagen
 // del usuario, ya convertida a contorno por processFigure, se coloca en la página y
 // cada región cerrada de su interior se llena con mandalas pequeños, flores y puntos.
 //

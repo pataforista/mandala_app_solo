@@ -153,19 +153,6 @@ export const BOOK_THEMES = {
       subtitle: "Gigantes Prehistóricos, Helechos y Huellas para Colorear"
     }
   },
-  zentangle: {
-    name: "Animales con texturas",
-    description: "Animales con textura zentangle en coronas y medallones, con hojas y setas de fondo",
-    packages: ["zentangle", "naturaleza"],
-    styles: ["floral", "celtico", "islamico", "sashiko"],
-    styleWeights: [2, 1.5, 1, 1],
-    backgrounds: ["flor_vida", "mosaico", "bosque", "vinas"],
-    scatterTheme: "bosque",
-    titlePreset: {
-      title: "Animales con Texturas",
-      subtitle: "Mandalas y Texturas para Colorear con Calma",
-    }
-  },
   infantil: {
     name: "Infantil y Animales Amigables",
     description: "Para niños: animales simpáticos, corazones, estrellas y burbujas",

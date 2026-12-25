@@ -28,6 +28,7 @@ test("cada tema del libro: paquetes del catálogo, fondos dibujables y opción e
   }
   // Navidad se retiró: no debe quedar el tema
   assert.ok(!BOOK_THEMES.navidad);
+  assert.ok(!BOOK_THEMES.zentangle, "esta app es sólo de mandalas");
 });
 
 test("cada paquete de ilustraciones se puede marcar en la pestaña del libro", () => {

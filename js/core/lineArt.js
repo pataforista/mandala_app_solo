@@ -119,7 +119,7 @@ export function imageToLineArt(rgba, w, h, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Figuras para rellenar con mandalas (estilo "zentangle": tortuga, mono…)
+// Figuras para rellenar con mandalas (tortuga, mono…)
 // ---------------------------------------------------------------------------
 
 /**
