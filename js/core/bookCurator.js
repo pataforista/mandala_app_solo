@@ -11,7 +11,7 @@ import { fingerprintSimilarity, TWIN_THRESHOLD } from "./variety.js";
 
 export const WEAK_SCORE = 60;   // por debajo, la página es floja (rojo en la revisión)
 export const GOOD_SCORE = 75;   // la búsqueda se detiene al llegar aquí
-export const CURATE_TRIES = 8;  // diseños alternativos por página, como máximo
+export const CURATE_TRIES = 12; // diseños alternativos por página, como máximo
 // Pulido: las páginas «naranja» (60–69) prueban unos pocos diseños más, sólo cambiando el
 // dibujo (no el encuadre). Cuesta poco: tras las correcciones de los motores son ~3 %.
 export const POLISH_SCORE = 70;

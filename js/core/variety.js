@@ -84,4 +84,5 @@ export function similarPairs(fps, { threshold = TWIN_THRESHOLD, window = Infinit
 }
 
 // Umbral calibrado con scripts/bench-variety.mjs (ver docs/proceso-calidad.md)
-export const TWIN_THRESHOLD = 0.9;
+// 0.85 detecta también pares que, aunque difieran en estilo, se ven demasiado parecidos al hojear.
+export const TWIN_THRESHOLD = 0.85;

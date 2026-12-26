@@ -410,7 +410,7 @@ export function bestSellerProfile(preset = "KDP_8_5x8_5") {
   // en blanco típico de los libros de mandalas» (ficha de 100 Amazing Patterns)
   const comps = square
     ? { centro: 6, fondo: 2, gigante: 1, constelacion: 1 }
-    : { centro: 4, fondo: 2, constelacion: 2, esquinas: 2, gigante: 1 };
+    : { centro: 4, fondo: 3, constelacion: 2, esquinas: 2, gigante: 2 };
   return {
     compositions: Object.keys(comps), compositionWeights: Object.values(comps),
     styles: Object.keys(BESTSELLER_STYLE_W), styleWeights: Object.values(BESTSELLER_STYLE_W),

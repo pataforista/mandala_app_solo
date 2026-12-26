@@ -5,11 +5,13 @@ import { readFileSync } from "node:fs";
 import { braidGap, echoGuard } from "../js/generators/styles/common.js";
 import { grammarOf } from "../js/generators/styles/index.js";
 import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
+import { generateMandalaRadial } from "../js/generators/mandalaRadial.js";
 import { levelToGeneratorOpts } from "../js/core/levels.js";
 import { flattenSubpaths } from "../js/core/commercialMetrics.js";
 import { createDoc, presets } from "../js/core/svgDoc.js";
+import { renderDocToSvgString } from "../js/core/svgRender.js";
 import { BOOK_TEXTS } from "../js/core/export.js";
-import { BOOK_THEMES } from "../js/core/bookPlan.js";
+import { BOOK_THEMES, BOOK_STYLES } from "../js/core/bookPlan.js";
 
 const C = 107.95;
 /** Página con un único motivo de banda; devuelve los subtrazos en mm centrados en el mandala. */
@@ -98,4 +100,14 @@ test("el collage dibuja con el mismo motor que la página suelta (conserva espir
   const src = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const body = src.slice(src.indexOf("function paintDesign"), src.indexOf("function guidesPath"));
   assert.equal((body.match(/runGenerator\(/g) || []).length, 2);
+});
+
+test("motor radial: cada estilo genera un mandala distinto con la misma semilla", () => {
+  const base = { ...levelToGeneratorOpts("adulto"), seed: 38, petals: 16, organicLevel: 0.2, textures: true, pageBorder: true, kaleidoscope: true };
+  const svgs = new Map(BOOK_STYLES.map((st) => {
+    const doc = createDoc({ preset: "KDP_8_5x11", seed: base.seed, marginMm: 12 });
+    generateMandalaRadial(doc, { ...base, styleMode: st });
+    return [st, renderDocToSvgString(doc)];
+  }));
+  assert.equal(new Set(svgs.values()).size, BOOK_STYLES.length, "los 7 estilos deben producir dibujos distintos en radial");
 });

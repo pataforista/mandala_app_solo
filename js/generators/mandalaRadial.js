@@ -29,13 +29,13 @@ const FLOWERS = {
 // Cada estilo del libro tiene su propia familia de flores, adorno, núcleo y crecimiento.
 // Así el motor radial deja de dibujar la misma flor sin importar el estilo elegido.
 const STYLE_RADIAL = {
-  sashiko:   { flowers: ["encaje", "dalia"],      decor: ["escamas", "perlas"],   core: "flor_vida",          grow: 1.0,  beads: true,  coreScale: 0.19 },
-  floral:    { flowers: ["loto", "hojas", "dalia"], decor: ["nervios", "gota", "eco"], core: "flor_radiante", grow: 1.12, beads: true,  coreScale: 0.16 },
-  geometric: { flowers: ["estrella", "sol"],      decor: ["eco", "nervios"],      core: "estrella_compuesta", grow: 1.08, beads: false, coreScale: 0.22 },
-  islamico:  { flowers: ["estrella", "loto"],     decor: ["escamas", "eco"],      core: "estrella_compuesta", grow: 1.16, beads: true,  coreScale: 0.24 },
-  azteca:    { flowers: ["sol", "estrella"],      decor: ["nervios", "escamas"],  core: "estrella_compuesta", grow: 1.22, beads: false, coreScale: 0.20 },
-  yantra:    { flowers: ["loto", "estrella"],     decor: ["eco", "gota"],         core: "flor_vida",          grow: 1.04, beads: false, coreScale: 0.26 },
-  celtico:   { flowers: ["encaje", "hojas"],      decor: ["escamas", "perlas", "eco"], core: "espiral_aurea", grow: 1.14, beads: true,  coreScale: 0.21 },
+  sashiko:   { flowers: ["encaje", "dalia"],        decor: ["escamas", "perlas"],      core: "flor_radiante",      grow: 1.0,  beads: true,  coreScale: 0.19 },
+  floral:    { flowers: ["loto", "hojas", "dalia"], decor: ["nervios", "gota", "eco"], core: "flor_radiante",      grow: 1.12, beads: true,  coreScale: 0.16 },
+  geometric: { flowers: ["estrella"],               decor: ["eco", "nervios"],         core: "estrella_compuesta", grow: 1.0,  beads: false, coreScale: 0.24 },
+  islamico:  { flowers: ["estrella", "loto"],       decor: ["escamas", "eco"],         core: "estrella_compuesta", grow: 1.16, beads: true,  coreScale: 0.24 },
+  azteca:    { flowers: ["sol"],                    decor: ["escamas", "nervios"],     core: "estrella_compuesta", grow: 1.24, beads: false, coreScale: 0.19 },
+  yantra:    { flowers: ["loto", "estrella"],       decor: ["eco", "gota"],            core: "estrella_compuesta", grow: 1.04, beads: false, coreScale: 0.25 },
+  celtico:   { flowers: ["encaje", "hojas"],        decor: ["escamas", "perlas", "eco"], core: "espiral_aurea",    grow: 1.14, beads: true,  coreScale: 0.21 },
 };
 
 export function generateMandalaRadial(doc, opts) {
