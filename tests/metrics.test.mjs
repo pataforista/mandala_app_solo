@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fitBandCount } from "../js/core/bandMetrics.js";
 import { measureSvg, commercialScore } from "../js/core/commercialMetrics.js";
+import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
 
 test("fitBandCount: elige sólo entre los candidatos (simetría armónica)", () => {
   const candidates = [6, 12, 24, 48];
@@ -52,11 +53,36 @@ test("measureSvg: los trazos tapados por un relleno blanco posterior o recortado
   assert.equal(measureSvg(vb(`${clip}<g clip-path="url(#c)">${pair}</g>`)).huecos, 0);
 });
 
+test("nivel experto: ninguna página floja en los tres motores y más celdas que adulto", async () => {
+  const { generateMandalaRadial } = await import("../js/generators/mandalaRadial.js");
+  const { generateMandalaLayers } = await import("../js/generators/mandalaLayers.js");
+  const { COLORING_PRESETS } = await import("../js/core/levels.js");
+  const { BOOK_STYLES } = await import("../js/core/bookPlan.js");
+  const { createDoc } = await import("../js/core/svgDoc.js");
+  const { renderDocToSvgString } = await import("../js/core/svgRender.js");
+  const { levelToGeneratorOpts } = await import("../js/core/levels.js");
+  const cells = {};
+  for (const level of ["adulto", "experto"]) {
+    const p = COLORING_PRESETS[level], layers = Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith("layer")));
+    for (const [engine, gen] of Object.entries({ classic: generateMandalaClassic, radial: generateMandalaRadial, layers: generateMandalaLayers }))
+      for (const styleMode of BOOK_STYLES) for (const seed of [38, 100]) {
+        const o = { ...levelToGeneratorOpts(level), ...layers, organicLevel: p.organic, textures: p.textures, pageBorder: true, kaleidoscope: true, seed, petals: 16, styleMode };
+        const doc = createDoc({ preset: "KDP_8_5x11", seed, marginMm: 10 });
+        gen(doc, o);
+        const m = measureSvg(renderDocToSvgString(doc)), { score, issues } = commercialScore(m, o);
+        assert.ok(score >= 60, `${level} ${engine} ${styleMode} seed=${seed}: ${score} (${issues.join("; ")})`);
+        cells[`${engine} ${level}`] = (cells[`${engine} ${level}`] || 0) + m.regiones;
+      }
+  }
+  // El clásico dibuja los libros: ahí la diferencia debe ser clara
+  for (const [engine, times] of [["classic", 1.4], ["layers", 1.1], ["radial", 1]])
+    assert.ok(cells[`${engine} experto`] > cells[`${engine} adulto`] * times, JSON.stringify(cells));
+});
+
 test("nivel experto: la puntuación propia mide celdas dentro del disco, astillas y puntos de contraste", async () => {
   const { expertScore, regionAreas } = await import("../js/core/commercialMetrics.js");
   const { createDoc } = await import("../js/core/svgDoc.js");
   const { renderDocToSvgString } = await import("../js/core/svgRender.js");
-  const { generateMandalaClassic } = await import("../js/generators/mandalaClassic.js");
   const { levelToGeneratorOpts, COLORING_PRESETS } = await import("../js/core/levels.js");
   const p = COLORING_PRESETS.experto, layers = Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith("layer")));
   const doc = createDoc({ preset: "KDP_8_5x8_5", seed: 38, marginMm: 12 });

@@ -102,8 +102,13 @@ Otras correcciones:
 - **Puntos negros sólidos** del fondo: no son celdas para colorear y ya no cuentan como tales.
 - **Motores radial y de capas:** respetan la celda mínima y el grosor mínimo de imprenta
   (0,5 mm; el de capas llegaba a 0,2 mm). Capas: 0 → 71; radial: 33 → 57. Tras la revisión del 25 de diciembre de 2026
-  (nivel Adulto, 8.5×11, 10 semillas por estilo): capas ≈ 88, radial ≈ 79; en Experto ambos siguen flojos (≈ 40–68). El libro
+  (nivel Adulto, 8.5×11, 10 semillas por estilo): capas ≈ 88, radial ≈ 79. El libro
   se dibuja siempre con el motor clásico; la app lo avisa si la vista previa usa otro.
+- **Nivel Experto** (26 de diciembre de 2026): los puntos de contraste caían sobre las líneas y ahora van en el
+  hueco más libre de cada banda, la estrella central ya no se cruza, y el nivel promete lo que se imprime
+  (0,8 mm y 5 mm²; con 0,4 mm y 2 mm² perdía 25 puntos fijos). Huecos < 1,2 mm en el clásico: 50 % → 20 %. Libro de
+  40 mandalas: de 25 páginas flojas tras el control a 0. Quedan astillas entre trazos que la puntuación comercial
+  no ve (`expertScore()`: 48 → 52), y el radial azteca es el más justo (media 69, mínima 62).
 
 Límite de la medición «lo impreso»: una celda tapada sólo en parte cuenta con su área completa,
 así que su tamaño se sobrestima un poco. La puntuación sigue sin medir belleza.

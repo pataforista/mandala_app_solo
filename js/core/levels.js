@@ -124,13 +124,15 @@ export const COLORING_PRESETS = {
     outlineMode: false,
   },
   experto: {
-    // Experto - Detallado
+    // Experto - Detallado: casi el doble de celdas que Adulto, con el mismo contorno imprimible.
+    // Con 0,4 mm y 2 mm² el motor ya subía el contorno a 0,8 mm, y las celdas de menos de 5 mm²
+    // (un 4 % del total) no se podían colorear
     complexity: 220,
     organic: 0.3,
-    strokeWidth: 0.4,
+    strokeWidth: 0.8,
     spacing: 0.15,
     densityFactor: 1.0,
-    minCellArea: 2.0,
+    minCellArea: 5.0,
     detailSimplification: 0.2,
     textures: true,
     frames: true,

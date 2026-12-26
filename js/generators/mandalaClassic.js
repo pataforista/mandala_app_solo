@@ -731,6 +731,7 @@ export function generateMandalaClassic(doc, opts) {
       if (inner.r1 - inner.r0 - g >= 6) ringR = inner.r1 -= g;
     }
     if (k >= kDraw) continue;
+    const bandStart = out.length;
     // Respiro: una banda de cada tres queda lisa (sin motivo) para descansar la vista. Sólo adulto
     // (ver respiroOn), nunca la silueta ni el núcleo. Se salta sólo el motivo: el círculo que cierra
     // la banda por dentro (disc, más abajo) se dibuja igual, porque es la línea que la separa de la
@@ -746,11 +747,25 @@ export function generateMandalaClassic(doc, opts) {
     }
     // Punto de contraste: un anillo de puntos negros en el centro de la banda, como las referencias.
     // Sólo en experto, sólo en bandas de al menos 7 mm, y con el paso mínimo de 1,2 mm.
-    if (expert && !respiro && k % 2 === 1 && b.r1 - b.r0 >= 7 && !grammar.noDots && b.motif !== "zarcillo") {
-      const rm = (b.r0 + b.r1) / 2, arc = 2 * Math.PI * rm, dr = 0.75;
-      if (arc / b.n >= 2.0 && rm > R * 0.2) {
+    // Cada anillo va donde más aire queda: en el punto medio fijo caían encima de las líneas.
+    if (expert && !respiro && k < B - 1 && b.r1 - b.r0 >= 7 && !grammar.noDots && b.motif !== "zarcillo" && b.r0 > R * 0.15) {
+      const dr = 0.75, step = TAU / b.n, ink = echoGuard([cx, cy]);
+      for (const frag of out.slice(bandStart)) {
+        const d = / d="([^"]*)"/.exec(frag)?.[1];
+        if (!d) continue;
+        if (frag.includes('fill="#fff"')) ink.cover(d);
+        ink.add(d);
+      }
+      let best = null;
+      for (const f of [0, 0.5]) for (let q = 1; q < 24; q++) {
+        const rr = b.r0 + ((b.r1 - b.r0) * q) / 24;
+        // Aire hasta el anillo interior, el exterior y las copias vecinas; dos celdas, por si alternan
+        const air = Math.min(rr - b.r0, b.r1 - rr, rr * step - dr, ...[0, 1].map(i => ink.clearance(...P(rr, b.off + (i + f) * step))));
+        if (!best || air > best.air + 1e-6) best = { rr, f, air };
+      }
+      if (best.air >= dr + 1.35) {
         const dots = mainPB();
-        for (let i = 0; i < b.n; i++) { const [x, y] = P(rm, b.off + ((i + 0.5) * 2 * Math.PI) / b.n); circle(dots, x, y, dr); }
+        for (let i = 0; i < b.n; i++) circle(dots, ...P(best.rr, b.off + (i + best.f) * step), dr);
         emit(dots, 0.2, "#000");
       }
     }
@@ -975,7 +990,10 @@ export function drawCore(cx, cy, rCore, N, rng, opts) {
     const step = TAU / nC;
     const m = mainPB(), d = detailPB(), v = detailPB();
     const rOuter = rCore * 0.88, rInner = rCore * 0.45;
-    const rOuter2 = rCore * 0.55, rInner2 = rCore * 0.28;
+    // Con detalle rico la estrella interior cabe dentro de la exterior y cada punta se parte en dos
+    // facetas; antes las dos se cruzaban y quedaban rayas sueltas
+    const rOuter2 = richDetail ? rInner - Math.max(1.8, rCore * 0.1) : rCore * 0.55, rInner2 = rCore * (richDetail ? 0.2 : 0.28);
+    const inner = detail && (!richDetail || rOuter2 - rInner2 > 1.5);
     // Estrella exterior
     for (let i = 0; i <= 2 * nC; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / nC;
@@ -984,7 +1002,7 @@ export function drawCore(cx, cy, rCore, N, rng, opts) {
     }
     m.close();
     // Estrella interior
-    if (detail) {
+    if (inner) {
       for (let i = 0; i <= 2 * nC; i++) {
         const a = -Math.PI / 2 + step / 2 + (i * Math.PI) / nC;
         const rr = i % 2 ? rInner2 : rOuter2;
@@ -995,7 +1013,7 @@ export function drawCore(cx, cy, rCore, N, rng, opts) {
     if (richDetail) {
       for (let i = 0; i < nC; i++) {
         const a = -Math.PI / 2 + i * step;
-        v.moveTo(...P(rInner * 0.9, a)).lineTo(...P(rInner2 * 1.1, a + step / 2));
+        v.moveTo(...P(inner ? rInner2 : 1, a)).lineTo(...P(rOuter, a));
       }
     }
     emit(m, mainW, "#fff"); emit(d, detailW); emit(v, vestW);

@@ -78,13 +78,15 @@ function withStore(mode, fn) {
 /**
  * ¿Se guardó este proyecto con otra versión del dibujo de los estilos? Un proyecto sin el campo
  * es anterior a las gramáticas (versión 1). Si devuelve true, sus páginas pueden verse distintas.
- * De la 4 a la 5 el motor clásico no cambió: un diseño clásico sin libro se ve igual y no avisa.
+ * De la 4 a la 5 el motor clásico sólo cambió con mucho detalle (experto): un diseño clásico más
+ * sencillo y sin libro se ve igual y no avisa.
  */
 export function stylesChangedSince(projectData, currentVersion) {
   if (!projectData) return false;
   const saved = projectData.grammarVersion ?? 1;
   if (saved === 4 && currentVersion === 5) {
-    return !!projectData.bookSettings || (projectData.state?.generatorType ?? "classic") !== "classic";
+    return !!projectData.bookSettings || (projectData.state?.generatorType ?? "classic") !== "classic"
+      || projectData.state?.detailSimplification < 0.6;
   }
   return saved !== currentVersion;
 }

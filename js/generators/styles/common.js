@@ -296,6 +296,12 @@ export function echoGuard([cx, cy], minDist = 1.35) {
       }
       grid = null;
     },
+    /** Distancia de un punto al trazo guardado más cercano. */
+    clearance(x, y) {
+      let best = Infinity;
+      for (const [u, v] of pts) { const q = (u - x) ** 2 + (v - y) ** 2; if (q < best) best = q; }
+      return Math.sqrt(best);
+    },
     filter(d) {
       if (!pts.length) return d;
       const subs = d.split(/(?=M )/), families = [];
