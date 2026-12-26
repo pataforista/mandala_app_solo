@@ -26,9 +26,22 @@ const FLOWERS = {
   encaje:   { weight: 1.5, a: 0.9, b: [0.45, 0.28], decor: ["escamas", "perlas", "eco"], pearls: true },
 };
 
+// Cada estilo del libro tiene su propia familia de flores, adorno, núcleo y crecimiento.
+// Así el motor radial deja de dibujar la misma flor sin importar el estilo elegido.
+const STYLE_RADIAL = {
+  sashiko:   { flowers: ["encaje", "dalia"],      decor: ["escamas", "perlas"],   core: "flor_vida",          grow: 1.0,  beads: true,  coreScale: 0.19 },
+  floral:    { flowers: ["loto", "hojas", "dalia"], decor: ["nervios", "gota", "eco"], core: "flor_radiante", grow: 1.12, beads: true,  coreScale: 0.16 },
+  geometric: { flowers: ["estrella", "sol"],      decor: ["eco", "nervios"],      core: "estrella_compuesta", grow: 1.08, beads: false, coreScale: 0.22 },
+  islamico:  { flowers: ["estrella", "loto"],     decor: ["escamas", "eco"],      core: "estrella_compuesta", grow: 1.16, beads: true,  coreScale: 0.24 },
+  azteca:    { flowers: ["sol", "estrella"],      decor: ["nervios", "escamas"],  core: "estrella_compuesta", grow: 1.22, beads: false, coreScale: 0.20 },
+  yantra:    { flowers: ["loto", "estrella"],     decor: ["eco", "gota"],         core: "flor_vida",          grow: 1.04, beads: false, coreScale: 0.26 },
+  celtico:   { flowers: ["encaje", "hojas"],      decor: ["escamas", "perlas", "eco"], core: "espiral_aurea", grow: 1.14, beads: true,  coreScale: 0.21 },
+};
+
 export function generateMandalaRadial(doc, opts) {
   const {
     seed = 1, petals = 12, stroke = "#000", strokeWidthMm = 0.6, complexity = 120, organicLevel = 0.25,
+    styleMode = "floral",
     includeFrames = true, pageBorder = true, kaleidoscope = true, textures = true,
     outlineMode = false, detailSimplification = 0.5, spacing = 0.3,
     spiroEnabled = false, spiroR = 60, spiror = 25, spiroDistance = 14, spiroResolution = 500, spiroMode = "hypo",
@@ -37,14 +50,17 @@ export function generateMandalaRadial(doc, opts) {
   const marginMm = Number.isFinite(page.marginMm) ? page.marginMm : 10;
   const { x: cx, y: cy } = opts.center ?? opts.centerMm ?? { x: page.wMm / 2, y: page.hMm / 2 };
   const R = opts.radius ?? opts.radiusMm ?? Math.min(page.wMm, page.hMm) / 2 - marginMm - (pageBorder ? 6 : 2);
-  const rng = mulberry32((seed >>> 0) ^ 0x7261);
+  const styleCfg = STYLE_RADIAL[styleMode] ?? null;
+  const rng = mulberry32((seed >>> 0) ^ 0x7261 ^ (styleCfg ? styleMode.charCodeAt(0) * 97 : 0));
   const N = clamp(Math.round(petals), 3, 48);
   const cF = clamp((complexity - 20) / 300, 0, 1);
   const k = R / 90; // tamaño respecto a una página completa (collage y portadillas son menores)
 
-  const mainW = Math.max(0.8, strokeWidthMm);
-  const detailW = Math.max(MIN_LINE_MM, strokeWidthMm * 0.6);
-  const minCell = Math.max(coloringMinCell(opts), 3);
+  const mainW = Math.max(0.85, strokeWidthMm);
+  // En niveles imprimibles (≥ 0,7 mm), el detalle conserva jerarquía visual sin bajar del umbral
+  // de imprenta que se pierde o sale gris en papel de KDP.
+  const detailW = Math.max(strokeWidthMm >= 0.7 ? 0.7 : MIN_LINE_MM, strokeWidthMm * 0.74);
+  const minCell = Math.max(coloringMinCell(opts), 3.5);
   const detail = !outlineMode && detailSimplification < 0.85;
   const rich = detail && detailSimplification <= 0.45;
 
@@ -61,26 +77,33 @@ export function generateMandalaRadial(doc, opts) {
   // ---------- Aro exterior («marcos interiores») ----------
   let rTop = R - mainW / 2;
   if (includeFrames) {
-    const h = Math.max(4.6, 5.4 * k);
+    const h = Math.max(5.2, 6.0 * k);
     disc(rTop);
     disc(rTop - h);
-    const beads = new PathBuilder({ minClosedArea: minCell });
-    const rad = h / 2 - 0.9, rm = rTop - h / 2, n = N * Math.max(1, Math.floor((TAU * rm) / (rad * 2 + 1.8) / N));
-    for (let i = 0; i < n; i++) circle(beads, ...P(rm, -Math.PI / 2 + ((i + 0.5) * TAU) / n - twist * (rm / R)), rad);
-    emit(beads, detailW);
+    if (!styleCfg || styleCfg.beads) {
+      const beads = new PathBuilder({ minClosedArea: minCell });
+      const rad = Math.max(1.2, h / 2 - 1.1), rm = rTop - h / 2;
+      const n = N * Math.max(1, Math.floor((TAU * rm) / (rad * 2 + 2.2) / N));
+      for (let i = 0; i < n; i++) circle(beads, ...P(rm, -Math.PI / 2 + ((i + 0.5) * TAU) / n - twist * (rm / R)), rad);
+      emit(beads, detailW);
+    } else {
+      // Aro doble geométrico para estilos sin perlas
+      disc(rTop - h * 0.5, detailW);
+    }
     rTop -= h;
   }
 
   // ---------- Filas de pétalos ----------
-  const names = Object.keys(FLOWERS);
-  let t = rng() * names.reduce((s, x) => s + FLOWERS[x].weight, 0);
-  const flower = FLOWERS[names.find(x => (t -= FLOWERS[x].weight) <= 0) ?? "loto"];
+  const pool = styleCfg ? styleCfg.flowers : Object.keys(FLOWERS);
+  let t = rng() * pool.reduce((s, x) => s + FLOWERS[x].weight, 0);
+  const flower = FLOWERS[pool.find(x => (t -= FLOWERS[x].weight) <= 0) ?? pool[0] ?? "loto"];
+  const decorPool = styleCfg ? styleCfg.decor : flower.decor;
   const org = clamp(organicLevel, 0, 1);
   const tipB = flower.b ? lerp(flower.b[0], flower.b[1], org) : 0;
-  const rCore = Math.max(R * (spiroEnabled ? 0.44 : 0.15), 6);
-  const gapMin = lerp(outlineMode ? 17 : 15, outlineMode ? 11 : 7.5, cF) * Math.max(0.6, k) * lerp(0.88, 1.28, clamp(spacing, 0, 1)); // más aire = menos filas
-  const rows = clamp(Math.round((rTop - rCore) / gapMin), 1, 9);
-  const grow = rng() < 0.5 ? 1 : 1.12; // filas iguales, o más anchas hacia fuera
+  const rCore = Math.max(R * (spiroEnabled ? 0.44 : (styleCfg?.coreScale ?? 0.16)), 7);
+  const gapMin = lerp(outlineMode ? 18 : 16, outlineMode ? 12 : 9.0, cF) * Math.max(0.65, k) * lerp(0.9, 1.3, clamp(spacing, 0, 1)); // más aire = menos filas
+  const rows = clamp(Math.round((rTop - rCore) / gapMin), 1, 8);
+  const grow = styleCfg ? styleCfg.grow : (rng() < 0.5 ? 1 : 1.12); // filas iguales, o más anchas hacia fuera
   const w = Array.from({ length: rows }, (_, i) => grow ** i), sum = w.reduce((a, b) => a + b, 0);
   const tips = []; // radio de la punta de cada fila, de dentro afuera
   w.reduce((r, x) => { const q = r + ((rTop - rCore) * x) / sum; tips.push(q); return q; }, rCore);
@@ -132,42 +155,42 @@ export function generateMandalaRadial(doc, opts) {
     };
 
     const pet = new PathBuilder(), fine = new PathBuilder({ minClosedArea: minCell }), open = new PathBuilder();
-    const drawn = flower.decor[Math.floor(rng() * flower.decor.length)];
+    const drawn = decorPool[Math.floor(rng() * decorPool.length)];
     const decor = textures ? drawn : "eco"; // sin texturas: sólo el contorno interior
     const short = flower.alternate && n % 2 === 0 && i === rows - 1;
     for (let j = 0; j < n; j++) {
       const a = off + j * step, tip = short && j % 2 ? rIn + gap * flower.alternate : rTip;
       outline(pet, a, base, tip, 1, tip);
       const arc = 2 * maxHalf * (rIn + gap * 0.3); // ancho visible en mm
-      if (!detail || arc < 6 || gap < 6) continue;
+      if (!detail || arc < 7.5 || gap < 7.5) continue;
       const g = tip - rIn;
       if (decor === "eco" || decor === "gota") {
-        const inset = Math.max(1.9, Math.min(g, arc) * 0.16);
+        const inset = Math.max(2.1, Math.min(g, arc) * 0.18);
         // Sin sitio para el eco no se dibuja nada: quedaría pegado al borde
         const top = echo(null, a, base, tip, inset);
-        if (top - rIn < 5 || halfAt(rIn + (top - rIn) * 0.25, tip) * rIn - inset < 1.7) continue;
+        if (top - rIn < 6 || halfAt(rIn + (top - rIn) * 0.25, tip) * rIn - inset < 1.9) continue;
         echo(fine, a, base, tip, inset);
-        if (rich && decor === "eco" && arc > 13 && g > 12) echo(fine, a, base, tip, inset * 2.2);
+        if (rich && decor === "eco" && arc > 15 && g > 14) echo(fine, a, base, tip, inset * 2.2);
         // Gota dentro del eco, con aire a los lados
         const rd = rIn + (top - rIn) * 0.35;
-        const rad = Math.min((halfAt(rd, tip) * rd - inset) * 0.55, (top - rIn) * 0.16);
+        const rad = Math.min((halfAt(rd, tip) * rd - inset) * 0.52, (top - rIn) * 0.15);
         if (decor === "gota" && Math.PI * rad * rad >= minCell) circle(fine, ...P(rd, a), rad);
       } else if (decor === "nervios") {
         // Nervio central y costillas que llegan al borde: cada tramo es una celda cerrada
-        const r0 = rIn - g * 0.35, end = tip - Math.max(2, g * 0.12);
+        const r0 = rIn - g * 0.35, end = tip - Math.max(2.5, g * 0.15);
         line([P(r0, a), P((r0 + end) / 2, a), P(tip, a)], open);
-        const ribs = clamp(Math.floor((end - rIn) / (rich ? 4.6 : 6.2)), 1, 6);
+        const ribs = clamp(Math.floor((end - rIn) / (rich ? 5.2 : 6.8)), 1, 5);
         for (let q = 0; q < ribs; q++) {
-          const r = rIn + ((end - rIn) * q) / ribs, up = Math.min(tip - 1, r + (end - rIn) / ribs * 0.75), h = halfAt(up, tip);
-          if (h * up < 2.6) continue;
+          const r = rIn + ((end - rIn) * q) / ribs, up = Math.min(tip - 1.5, r + (end - rIn) / ribs * 0.72), h = halfAt(up, tip);
+          if (h * up < 3.0) continue;
           for (const s of [-1, 1]) line([P(r, a), P(r + (up - r) * 0.35, a + s * h * 0.5), P(up, a + s * h)], open);
         }
       } else if (decor === "escamas") {
         // Arcos de borde a borde
-        const m = clamp(Math.floor(g / (rich ? 4.6 : 6)), 1, 5);
+        const m = clamp(Math.floor(g / (rich ? 5.2 : 6.6)), 1, 4);
         for (let q = 0; q < m; q++) {
-          const r = rIn + (g * (q + 0.35)) / (m + 0.35), h = halfAt(r, tip), bulge = Math.min(g / m * 0.45, h * r * 0.6);
-          if (h * r < 2.2 || r + bulge > tip - 1.6) continue;
+          const r = rIn + (g * (q + 0.35)) / (m + 0.35), h = halfAt(r, tip), bulge = Math.min(g / m * 0.42, h * r * 0.55);
+          if (h * r < 2.6 || r + bulge > tip - 2.0) continue;
           line(Array.from({ length: 13 }, (_, s) => { const v = s / 6 - 1; return P(r + bulge * (1 - v * v), a + v * h); }), open);
         }
       } else {
@@ -175,9 +198,9 @@ export function generateMandalaRadial(doc, opts) {
         let r = rIn + g * 0.12;
         for (let q = 0; q < 4; q++) {
           const rad = Math.min(g * 0.15, halfAt(r + g * 0.12, tip) * r * 0.42) * (1 - q * 0.12);
-          if (Math.PI * rad * rad < minCell || r + 2 * rad > tip - 1.8) break;
+          if (Math.PI * rad * rad < minCell || r + 2 * rad > tip - 2.0) break;
           circle(fine, ...P(r + rad, a), rad);
-          r += 2 * rad + 1.5;
+          r += 2 * rad + 1.8;
         }
       }
     }
@@ -186,7 +209,7 @@ export function generateMandalaRadial(doc, opts) {
       const rad = Math.min(2.6 * k, (TAU * rTip) / n * 0.12), rp = rTip - rad - (includeFrames ? 1.5 : 0.4);
       if (Math.PI * rad * rad >= minCell) for (let j = 0; j < n; j++) circle(fine, ...P(rp, off + (j + 0.5) * step), rad);
     }
-    emit(pet, lerp(mainW * 0.95, mainW * 1.1, rTip / R), "#fff");
+    emit(pet, lerp(mainW * 0.98, mainW * 1.12, rTip / R), "#fff");
     emit(fine, detailW);
     emit(open, detailW);
   }
@@ -194,7 +217,7 @@ export function generateMandalaRadial(doc, opts) {
   // ---------- Centro ----------
   disc(rCore);
   if (!spiroEnabled) {
-    const variant = flower.kite ? "estrella_compuesta" : "flor_radiante";
+    const variant = styleCfg?.core ?? (flower.kite ? "estrella_compuesta" : "flor_radiante");
     out.push(...drawCore(cx, cy, rCore * 0.96, Math.max(4, N), rng, { coreVariant: variant, detail, richDetail: rich, textures: false, mainW, detailW, vestW: detailW, minCell, stroke }));
   } else {
     // Espirógrafo: en su propio medallón, sin nada debajo. Lóbulos múltiplo de los pétalos y

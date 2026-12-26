@@ -17,8 +17,8 @@ const LAYERS = 8;
 export function layerPlan(intensities, R, { complexity = 130, outlineMode = false, spacing = 0.3, strokeWidthMm = 0.55 } = {}) {
   const I = Array.from({ length: LAYERS }, (_, i) => clamp(Number(intensities[i]) || 0, 0, 1));
   const cF = clamp((complexity - 20) / 300, 0, 1);
-  const coreRadius = Math.max(R * lerp(0.08, 0.28, I[0]), Math.min(5.5, R * 0.3));
-  const hMin = (outlineMode ? lerp(15, 11, cF) : lerp(11, 8, cF) + 4 * Math.max(0, strokeWidthMm - 0.6)) * Math.max(0.5, R / 90) * lerp(1, 1.5, clamp((spacing - 0.3) / 0.7, 0, 1)); // más aire = menos anillos
+  const coreRadius = Math.max(R * lerp(0.11, 0.28, I[0]), Math.min(7, R * 0.3));
+  const hMin = (outlineMode ? lerp(15, 11.5, cF) : lerp(12, 10.5, cF) + 4 * Math.max(0, strokeWidthMm - 0.6)) * Math.max(0.5, R / 90) * lerp(1, 1.5, clamp((spacing - 0.3) / 0.7, 0, 1)); // más aire = menos anillos
   const room = R - coreRadius;
   let on = I.slice(1).map((v, i) => ({ id: i + 2, v })).filter(l => l.v >= 0.05);
   if (!on.length) on = [{ id: 2, v: 1 }];

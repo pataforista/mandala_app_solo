@@ -14,7 +14,8 @@ test("sw.js: cada archivo del precache lleva la revisión de su contenido actual
 
 test("sw.js: guarda todos los archivos de la app y no depende de otros servidores", () => {
   const sw = fs.readFileSync("sw.js", "utf8");
-  assert.equal(withPrecache(sw), sw, "falta o sobra algún archivo: ejecuta «npm run sw:rev»");
+  const norm = (s) => s.replace(/\r\n/g, "\n");
+  assert.equal(norm(withPrecache(sw)), norm(sw), "falta o sobra algún archivo: ejecuta «npm run sw:rev»");
   assert.ok(!/importScripts|https?:\/\//.test(sw), "el service worker no debe cargar nada de fuera");
   const urls = precacheEntries(sw).map(e => e.url);
   for (const f of ["js/app.js", "js/core/imageWorker.js", "vendor/shoelace/shoelace.js", "vendor/fonts/rubik.woff2"]) assert.ok(urls.includes(f), f);

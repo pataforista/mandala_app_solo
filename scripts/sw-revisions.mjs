@@ -39,11 +39,13 @@ export function withPrecache(swSource) {
 if (process.argv[1] && process.argv[1].endsWith("sw-revisions.mjs")) {
   const sw = fs.readFileSync("sw.js", "utf8");
   const next = withPrecache(sw);
+  const norm = (s) => s.replace(/\r\n/g, "\n");
   if (process.argv.includes("--check")) {
-    if (next !== sw) { console.error("La lista de sw.js no está al día: ejecuta «npm run sw:rev»"); process.exit(1); }
+    if (norm(next) !== norm(sw)) { console.error("La lista de sw.js no está al día: ejecuta «npm run sw:rev»"); process.exit(1); }
     console.log("sw.js al día");
   } else {
-    fs.writeFileSync("sw.js", next);
-    console.log(next === sw ? "sw.js ya estaba al día" : "sw.js actualizado");
+    const out = sw.includes("\r\n") ? next.replace(/\r?\n/g, "\r\n") : next;
+    if (norm(next) !== norm(sw)) fs.writeFileSync("sw.js", out);
+    console.log(norm(next) === norm(sw) ? "sw.js ya estaba al día" : "sw.js actualizado");
   }
 }
