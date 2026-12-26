@@ -2,27 +2,27 @@
 // sonrisa y pocas manchas grandes. Cada parte es un tubo de grosor variable (puntos [x, y, radio]);
 // las partes se funden en un único contorno, y eso deja zonas amplias para colorear.
 import { both, P, L, C, D, E, R, at, petal } from "./trazos.mjs";
-import { plain, simple, limb, blend, small, flip, seq, tube, stub, toes, spike, plate, row, spots, face, fangs, walker, swim, wave, heart } from "./garabato.mjs";
+import { thigh, claws, belly, raptor, frontHead, plain, simple, limb, blend, small, flip, seq, tube, stub, toes, spike, plate, row, spots, face, fangs, walker, swim, wave, heart } from "./garabato.mjs";
 
 /** Bípedo rechoncho y erguido. */
 const STAND = [[-92, 62, 2], [-74, 68, 9], [-44, 56, 21], [-10, 36, 34], [2, 2, 29], [6, -30, 27], [10, -52, 28]];
 function stander({ back = () => "", head = tube([10, -56, 28], [38, -54, 24], [56, -51, 19]), deco = "", mouth, arms, top = "", eye = [28, -66], nose = [66, -60] } = {}) {
   const b = limb(STAND);
-  return blend(stub(22, 56, 12, 87, 7)) + back(b) + blend(b.outline, stub(-14, 58, 13.5, 91, 8), head) + toes(-14, 13.5, 91, 8) + top
+  return blend(thigh(16, 58, 13, 87)) + claws(16, 13, 87) + back(b) + blend(b.outline, thigh(-22, 56, 17, 92), head) + claws(-22, 17, 92) + belly(b, 0.58, 0.84, 7) + top
     + (arms ?? blend(tube([24, 2, 7], [38, 9, 6], [47, 5, 5.5])) ) + (mouth ?? L("M72 -46C58 -38 44 -38 32 -43") + fangs([[44, -40], [54, -41], [64, -43]])) + D(...eye, 4.8) + (plain ? "" : D(...nose, 1.6) + C(eye[0] - 5, eye[1] + 16, 5)) + (deco || spots([[-14, 22, 7], [-34, 48, 5.5], [-6, 48, 5], [-12, -8, 5.5], [-54, 60, 4], [4, 14, 4]]));
 }
 /** Bípedo ligero, con el cuerpo tendido. */
 const DASH = [[-96, -12, 2], [-76, 0, 7], [-46, 12, 17], [-10, 18, 28], [20, 6, 25], [36, -20, 18], [44, -46, 19]];
 function runner({ back = () => "", head = tube([44, -50, 20], [66, -46, 15], [80, -43, 11.5]), arms, mouth, top = "", deco = "", eye = [52, -57] } = {}) {
   const b = limb(DASH);
-  return blend(stub(16, 30, 9.5, 86, 9)) + back(b) + blend(b.outline, stub(-14, 32, 11.5, 90, 10), head) + toes(-14, 11.5, 90, 10) + top + (arms ?? blend(tube([30, 6, 6], [42, 14, 5.4], [50, 10, 5])))
+  return blend(thigh(14, 34, 12, 86)) + claws(14, 12, 86) + back(b) + blend(b.outline, thigh(-18, 34, 15, 91), head) + claws(-18, 15, 91) + belly(b, 0.64, 0.86, 6) + top + (arms ?? blend(tube([30, 6, 6], [42, 14, 5.4], [50, 10, 5])))
     + (mouth ?? L("M88 -38C78 -32 66 -33 58 -38")) + D(...eye, 4.4) + (plain ? "" : D(83, -48, 1.5) + C(eye[0] - 5, eye[1] + 14, 4.4)) + (deco || spots([[-12, 10, 6.5], [8, -2, 5], [-34, 8, 5], [-54, 4, 3.8], [12, 18, 4.4], [-22, 26, 4]]));
 }
 
 const longneck = () => { const b = limb([[-96, 50, 2], [-80, 60, 8], [-54, 50, 20], [-14, 34, 34], [20, 26, 30], [40, -2, 17], [45, -36, 13], [50, -64, 14], [62, -76, 15.5], [76, -73, 12.5]]);
   return walker(b, { legs: [-32, 18], r: 13, back: row(b, 0.1, 0.86, 13, 9), front: face(63, -81, { mouth: 14, dy: 12, cheek: 4, nose: [81, -79] }) + spots([[-14, 18, 8], [12, 10, 6.5], [-36, 32, 6], [-6, 40, 5], [-56, 46, 4.4], [38, -34, 4], [14, 32, 4.6]]) }); };
 const duckbill = (crest, back) => { const b = limb([[-96, 24, 2], [-78, 34, 9], [-48, 32, 20], [-10, 28, 32], [20, 8, 25], [35, -22, 16], [42, -48, 17], [58, -52, 15], [78, -45, 11.5], [86, -43, 10]]);
-  return blend(stub(10, 52, 10, 86)) + blend(stub(42, 16, 7, 84)) + (back ? back(b) : "") + blend(b.outline, stub(-18, 50, 14), stub(28, 14, 8), crest.shape || "") + toes(-18, 14) + (crest.art || "") + face(54, -58, { mouth: 24, dy: 15, cheek: 4.4, nose: [82, -48] }) + spots([[-12, 14, 7.5], [10, 4, 6], [-34, 24, 5.5], [-6, 36, 5], [-54, 30, 4], [24, -14, 4.4]]); };
+  return blend(thigh(8, 50, 12, 86)) + claws(8, 12, 86) + blend(tube([38, 14, 8], [48, 34, 6.6], [44, 54, 6])) + (back ? back(b) : "") + blend(b.outline, thigh(-26, 48, 16, 91), tube([26, 14, 10], [32, 38, 7.4], [26, 60, 6.6]), crest.shape || "") + claws(-26, 16, 91) + belly(b, 0.6, 0.76, 5) + (crest.art || "") + face(54, -58, { mouth: 24, dy: 15, cheek: 4.4, nose: [82, -48] }) + spots([[-12, 14, 7.5], [10, 4, 6], [-34, 24, 5.5], [-6, 36, 5], [-54, 30, 4], [24, -14, 4.4]]); };
 
 export const dinosaurios = {
   tiranosaurio: () => stander({ back: (b) => row(b, 0.1, 0.97, 12, 14) }),
@@ -60,8 +60,7 @@ export const dinosaurios = {
     return swim(b, [[18, 14, 30, 150]], [[-6, 8, 44, 192]], { back: P("M-72 24C-92 24 -100 42 -98 58C-86 58 -78 52 -74 44C-68 58 -54 66 -40 62C-42 44 -54 28 -72 24Z") + P("M-20 -36C-20 -62 -6 -78 12 -82C10 -66 14 -52 22 -38Z"), front: D(42, 0, 4.8) + L("M42 18Q54 24 66 44") + (plain ? "" : C(32, 12, 4.8)) + spots([[-6, -24, 8], [18, -18, 6], [-32, -14, 6], [-52, 4, 4.6], [-14, -4, 5]]) + wave(88) }); },
   pterodactilo: () => both(P("M8 -14C24 -50 56 -66 96 -58C100 -56 99 -52 96 -50C86 -40 82 -28 82 -12C70 -18 58 -14 52 0C42 -6 30 -2 22 14L6 22Z") + (plain ? "" : L("M22 -14C38 -36 60 -46 84 -48M24 2C36 -14 52 -24 70 -26")) + blend(stub(9, 40, 5.5, 74)) + toes(9, 5.5, 74)) + at(0, -56, P("M-8 4C-10 -20 -4 -34 0 -42C4 -34 10 -20 8 4Z"))
     + blend(E(0, 18, 21, 36), C(0, -34, 25)) + D(-10, -40, 4.4) + D(10, -40, 4.4) + P("M-8 -32Q0 -37 8 -32L1.5 -4Q0 -1 -1.5 -4Z") + (plain ? "" : both(C(17, -29, 4.2))) + spots([[0, 14, 6], [-9, 28, 4.4], [9, 28, 4.4], [0, 40, 4]]),
-  arqueopterix: () => both(seq(122, 58, 5).map((t, i) => at(14, -2, petal(4, 62 + 18 * Math.sin((i + 0.5) / 5 * Math.PI), 15, 0.75), 1, t)).join("") + (plain ? "" : seq(116, 66, 3).map((t) => at(14, -2, petal(0, 38, 13, 0.7), 1, t)).join(""))) + [148, 212, 180].map((t) => at(0, 38, petal(0, 58, 13, 0.75), 1, t)).join("") + [-30, 30, 0].map((t) => at(0, -62, petal(0, 32, 9), 1, t)).join("")
-    + blend(E(0, 20, 28, 36), C(0, -36, 29)) + D(-11, -40, 4.8) + D(11, -40, 4.8) + P("M-7 -31Q0 -35 7 -31L1 -20Q0 -19 -1 -20Z") + (plain ? "" : both(C(18, -28, 4.4))) + [[-12, 6], [2, 6], [-5, 18], [9, 18], [-12, 30], [2, 30]].map(([x, y]) => L(`M${x} ${y}q5 6 10 0`)).join(""),
+  "arqueopterix": () => raptor({ sec: [166, 128, 58], tail: [[-26, 56], [26, 56], [-13, 58], [13, 58], [0, 58]], head: frontHead({ crest: [-34, 34, -12, 12].map((t) => at(0, -62, petal(0, 32, 8), 1, t)).join("") }) }),
 
   "tiranosaurio-bebe": () => { const b = limb([[-72, 62, 2], [-58, 68, 8], [-32, 60, 18], [-4, 50, 28], [4, 22, 26]]);
     return blend(stub(18, 62, 11, 87, 6)) + row(b, 0.12, 0.8, 6, 12) + at(-26, -52, spike(16), 1, -42) + at(-10, -66, spike(16), 1, -18) + at(10, -70, spike(16), 1, 4) + at(-34, -32, spike(14), 1, -68) + blend(b.outline, stub(-12, 64, 12, 91, 7)) + toes(-12, 12, 91, 7) + blend(tube([4, -28, 43], [38, -22, 36], [54, -18, 30])) + blend(tube([22, 38, 6.5], [35, 45, 6], [43, 41, 5.5])) + D(30, -36, 7) + (plain ? "" : `<circle cx="32.4" cy="-38.6" r="2.2" stroke="none"/>` + C(20, -14, 7) + D(72, -30, 2)) + L("M78 -8C62 4 44 4 32 -4") + fangs([[48, 1], [60, 0]]) + spots([[-10, 54, 6], [-30, 60, 4.6], [2, 40, 4]]); },

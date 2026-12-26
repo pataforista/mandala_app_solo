@@ -113,3 +113,22 @@ export function sit(o = {}) {
   return behind + blend(tube([0, by - bh + 18, bw * 0.8], [0, by + bh - bw, paws ? bw + 1 : bw]), arms === "down" ? both(down) : "", feet ? both(paws ? E(bw + 2, 84, 15, 8.5) : E(feet, 84, 14, 8.5)) : "") + (belly && !paws ? det(E(0, by + 10, bw * belly, bh * 0.56)) : "") + chest + hold + (arms === "hold" ? both(arm([bw - 17, by - 20, 7], [bw - 3, by - 6, 7.5], [16, by + 4, 7])) : paws ? legs() : arms ? both(inner) : "") + ears + blend(E(0, hy, hw, hh), fluff) + mark
     + (face ?? (muzzle ? E(0, hy + 18, ...muzzle) : "") + O(0, hy + 12, nose, nose * 0.72) + smile(hy + 19) + cheeks(cheek, hy + 16)) + (er ? eyes(ex, hy + 2, er) : "") + front;
 }
+
+/** Pata de terópodo: muslo grande, caña fina hacia atrás y pie largo con garras. */
+export const thigh = (x, y, r = 14, b = 90) => tube([x, y - 4, r * 1.35], [x + r * 0.55, y + (b - y) * 0.34, r], [x - r * 0.35, y + (b - y) * 0.66, r * 0.56], [x, b - r * 0.55, r * 0.5]) + P(`M${n1(x - r * 0.6)} ${b}Q${n1(x - r * 0.9)} ${b - 12} ${n1(x)} ${b - 13}Q${n1(x + r * 1.5)} ${b - 12} ${n1(x + r * 1.75)} ${b - 3}Q${n1(x + r * 1.75)} ${b} ${n1(x + r * 1.4)} ${b}Z`);
+export const claws = (x, r = 14, b = 90) => plain ? "" : [0.45, 1].map((k) => L(`M${n1(x + r * k)} ${b}v-5`)).join("");
+/** Vientre en bandas: por dentro del borde v de un cuerpo, entre t0 y t1. */
+export const belly = (b, t0, t1, n = 7, v = -0.42, side = -1) => det(b.edge(v, t0, t1) + seq(t0 + 0.01, t1 - 0.01, n).map((t) => b.band(t, v, side, 0)).join(""));
+
+/** Cabeza de rapaz de perfil, con cuello; beak y crest a medida. */
+export const beakHook = P("M16 -70C32 -72 46 -64 44 -48C43 -42 38 -42 37 -47C35 -53 28 -50 19 -47Q13 -58 16 -70Z") + L("M17 -56Q28 -60 37 -56");
+export const sideHead = ({ crest = "", beak = beakHook, brow = true } = {}) => crest + blend(tube([0, -14, 17], [-3, -38, 13], [0, -58, 17], [8, -58, 15])) + beak + D(6, -60, 5) + det(`<circle cx="7.600" cy="-61.800" r="1.5" stroke="none"/>` + C(-3, -50, 4.2)) + (brow ? L("M-3 -68L13 -66") : "");
+export const frontHead = ({ crest = "", beak = P("M-9 -42Q0 -52 9 -42C12 -30 6 -22 0 -14C-6 -22 -12 -30 -9 -42Z") + mark(L("M-9 -34Q0 -28 9 -34")), brow = "" } = {}) => crest + blend(E(0, -42, 31, 28), tube([0, -26, 18], [0, -6, 20])) + eyes(15, -46, 5.4) + brow + beak + cheeks(21, -33, 4.4);
+/** Ave de alas abiertas: brazo del ala, secundarias colgando de él y primarias en abanico. */
+export function raptor({ arm: a = [[8, 0, 13], [36, -8, 13], [62, -22, 11], [74, -32, 7]], prim = [112, 14], n = 7, len = 46, w = 9.5, sec = [168, 124, 62], tail = [[-17, 54], [17, 54], [0, 54]], tailTip = "", chest = det([[0, 8], [-10, 19], [10, 19], [0, 30], [-9, 41], [9, 41]].map(([x, y]) => L(`M${x - 6} ${y}q6 8 12 0`)).join("")), collar = "", head = sideHead(), feet = true, behind = "", front = "", bar = "dots" } = {}) {
+  const b = limb(a), [wx, wy] = a[2];
+  const wing = seq(sec[0], sec[1], plain ? 3 : 5).map((t, i, l) => { const [x, y] = b.pos(0.12 + 0.62 * i / (l.length - 1), -0.2); return at(x, y, petal(0, sec[2] - i * 2, plain ? 16 : 12, 0.8) + det(L(`M0 ${-sec[2] * 0.55}V${-sec[2] * 0.8}`)), 1, t); }).join("")
+    + seq(prim[0], prim[1], plain ? n - 2 : n).map((t, i) => at(wx + 2, wy - 2, petal(0, len + i * 1.6, plain ? w * 1.3 : w, 0.85) + det(L(`M0 ${n1(-len * 0.58)}V${n1(-len * 0.82)}`)), 1, t)).join("") + blend(b.outline)
+    + det(bar === "dots" ? seq(0.28, 0.86, 5).map((t) => b.dot(t, 0, 4.2 - t * 1.4)).join("") : seq(0.2, 0.88, 6).map((t) => b.band(t, 0.95, -0.95, 0.05)).join(""));
+  return behind + tail.map(([t, l, x = 0]) => at(x, 44, petal(0, l, 11, 0.8) + det(L(`M0 ${n1(-l * 0.5)}V${n1(-l * 0.78)}`)) + tailTip, 1, 180 + t)).join("") + both(wing) + (feet ? both(blend(tube([15, 44, 9], [27, 60, 5.6])) + [-52, -18, 16].map((t) => at(29, 63, petal(-4, 19, 5.4, 0.5), 1, 180 + t)).join("")) : "") + blend(E(0, 20, 26, 36)) + chest + head + collar + front;
+}
