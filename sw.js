@@ -35,7 +35,7 @@ const PRECACHE = [
   { url: 'js/core/pageTexts.js', revision: 'c175a2d48f' },
   { url: 'js/core/pathBuilder.js', revision: '7c772dbd60' },
   { url: 'js/core/prng.js', revision: 'd5555758df' },
-  { url: 'js/core/projects.js', revision: '5d7166e54b' },
+  { url: 'js/core/projects.js', revision: '54ef1d36d4' },
   { url: 'js/core/storage.js', revision: '60d4eff0ae' },
   { url: 'js/core/svgDoc.js', revision: '8fc44b1f4c' },
   { url: 'js/core/svgRender.js', revision: '09cf57fbda' },

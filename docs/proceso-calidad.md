@@ -101,8 +101,9 @@ Otras correcciones:
   proporción aunque sus celdas fueran diminutas. Ahora prima que la celda se pueda colorear.
 - **Puntos negros sólidos** del fondo: no son celdas para colorear y ya no cuentan como tales.
 - **Motores radial y de capas:** respetan la celda mínima y el grosor mínimo de imprenta
-  (0,5 mm; el de capas llegaba a 0,2 mm). Capas: 0 → 71; radial: 33 → 57. Siguen por debajo del
-  clásico (≈ 82); la app lo avisa al armar un libro con ellos.
+  (0,5 mm; el de capas llegaba a 0,2 mm). Capas: 0 → 71; radial: 33 → 57. Tras la revisión del 25 de diciembre de 2026
+  (nivel Adulto, 8.5×11, 10 semillas por estilo): capas ≈ 88, radial ≈ 79; en Experto ambos siguen flojos (≈ 40–68). El libro
+  se dibuja siempre con el motor clásico; la app lo avisa si la vista previa usa otro.
 
 Límite de la medición «lo impreso»: una celda tapada sólo en parte cuenta con su área completa,
 así que su tamaño se sobrestima un poco. La puntuación sigue sin medir belleza.
