@@ -45,8 +45,8 @@ Pasa las páginas en la vista previa de la pestaña **Libro KDP** y pulsa **Edit
 
 - Arriba aparece la **media del libro** y cuántas páginas son flojas (< 60); el filtro **Flojas** las reúne.
 - **Control de calidad automático** (casilla activada por defecto): al abrir la revisión y al crear
-  el PDF, cada página roja o gemela se rehace sola. Se prueban hasta 8 diseños nuevos: los 4 primeros
-  cambian semilla, silueta y estructura; los 4 últimos además cambian el encuadre por uno más limpio
+  el PDF, cada página roja o gemela se rehace sola. Se prueban hasta 12 diseños nuevos: los 6 primeros
+  cambian semilla, silueta y estructura; los 6 últimos además cambian el encuadre por uno más limpio
   de los permitidos (centrado, fondo decorado, gigante). Gana el mejor que no repita otra página.
   Las páginas naranja (60–69) se pulen con 3 diseños más.
   **Rehacer flojas y parecidas** lanza la misma búsqueda a mano.
@@ -77,7 +77,7 @@ que crece + mural de 2×2 + portadillas; perfil «los más vendidos», capítulo
 | Trazo grueso · 8.5×11 · media | — | 83–84 | igual (nada que rehacer) |
 | Niños · 8.5×11 · media | 83 | 90–91 | igual |
 
-El control rehace las páginas flojas (< 60) y las gemelas con hasta 8 diseños; las «naranja»
+El control rehace las páginas flojas (< 60) y las gemelas con hasta 12 diseños; las «naranja»
 (60–69) se pulen con 3 diseños más, sin cambiar su encuadre.
 
 ### Correcciones de raíz en los motores
@@ -101,8 +101,14 @@ Otras correcciones:
   proporción aunque sus celdas fueran diminutas. Ahora prima que la celda se pueda colorear.
 - **Puntos negros sólidos** del fondo: no son celdas para colorear y ya no cuentan como tales.
 - **Motores radial y de capas:** respetan la celda mínima y el grosor mínimo de imprenta
-  (0,5 mm; el de capas llegaba a 0,2 mm). Capas: 0 → 71; radial: 33 → 57. Siguen por debajo del
-  clásico (≈ 82); la app lo avisa al armar un libro con ellos.
+  (0,5 mm; el de capas llegaba a 0,2 mm). Capas: 0 → 71; radial: 33 → 57. Tras la revisión del 25 de diciembre de 2026
+  (nivel Adulto, 8.5×11, 10 semillas por estilo): capas ≈ 88, radial ≈ 79. El libro
+  se dibuja siempre con el motor clásico; la app lo avisa si la vista previa usa otro.
+- **Nivel Experto** (26 de diciembre de 2026): los puntos de contraste caían sobre las líneas y ahora van en el
+  hueco más libre de cada banda, la estrella central ya no se cruza, y el nivel promete lo que se imprime
+  (0,8 mm y 5 mm²; con 0,4 mm y 2 mm² perdía 25 puntos fijos). Huecos < 1,2 mm en el clásico: 50 % → 20 %. Libro de
+  40 mandalas: de 25 páginas flojas tras el control a 0. Quedan astillas entre trazos que la puntuación comercial
+  no ve (`expertScore()`: 48 → 52), y el radial azteca es el más justo (media 69, mínima 62).
 
 Límite de la medición «lo impreso»: una celda tapada sólo en parte cuenta con su área completa,
 así que su tamaño se sobrestima un poco. La puntuación sigue sin medir belleza.
@@ -118,14 +124,15 @@ no sobre las etiquetas del plan:
 | Espectro angular por anillo | cuántas repeticiones tiene cada banda, aunque esté girada |
 | Mapa de tinta 6×8 | cómo se reparte el dibujo en la hoja: encuadre y fondo |
 
-Dos páginas con parecido ≥ 0,90 son gemelas. El umbral se fijó mirando pares reales: los de
+Dos páginas con parecido ≥ 0,85 son gemelas (hasta diciembre de 2026 el umbral era 0,90; se bajó para
+que el control rehaga también pares distinguibles pero muy parecidos). Referencia de pares reales: los de
 0,90 o más se veían casi iguales; los de 0,81–0,85 ya se distinguían. Para repetir la medición:
 `node scripts/bench-variety.mjs 10` (y `--antiguo` para comparar con el reparto anterior).
 
 | 10 libros de 50 páginas | Antes | Ahora |
 |---|---|---|
-| Pares gemelos (≥ 0,90) por libro | 1,4 | 0,4 (y la revisión los rehace) |
-| Pares parecidos (≥ 0,85) por libro | 5,0 | 2,1 |
+| Pares casi iguales (≥ 0,90) por libro | 1,4 | 0,4 |
+| Pares gemelos con el umbral actual (≥ 0,85) por libro | 5,0 | 2,1 (y la revisión los rehace) |
 
 Límite: la huella no ve el estilo de los motivos (un pétalo floral y uno geométrico del mismo
 tamaño cuentan igual). Datos insuficientes para afirmar que coincide con la percepción de

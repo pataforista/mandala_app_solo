@@ -772,7 +772,7 @@
             <sl-details class="menu-section">
               <div slot="summary" class="menu-row"><sl-icon name="flower1"></sl-icon><span class="menu-title">Forma</span><span class="menu-value" id="menuShape"></span></div>
               <div class="control-group">
-                <sl-range id="petals" label="Pétalos" min="6" max="96" step="2" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
+                <sl-range id="petals" label="Pétalos" min="6" max="32" step="2" value="12" help-text="Cuántas veces se repite el motivo alrededor del centro."></sl-range>
                 <sl-range id="complexity" label="Complejidad" min="20" max="320" value="130" help-text="Más alto = más anillos y piezas pequeñas."></sl-range>
                 <sl-checkbox id="outlineMode">
               <span style="font-weight: 600; color: var(--m3-primary);">Sólo contornos</span>
@@ -794,7 +794,7 @@
             <sl-details class="menu-section">
               <div slot="summary" class="menu-row"><sl-icon name="sliders"></sl-icon><span class="menu-title">Trazo y detalle</span><span class="menu-value" id="menuStroke"></span></div>
               <div class="control-group">
-                <sl-range id="strokeWidth" label="Grosor de línea (mm)" min="0.1" max="2.0" step="0.05" value="0.55" help-text="Mínimo recomendado para imprimir: 0.3 mm."></sl-range>
+                <sl-range id="strokeWidth" label="Grosor de línea (mm)" min="0.1" max="2.0" step="0.05" value="0.55" help-text="Para imprimir, 0,8 mm o más: una línea más fina se ve gris en papel."></sl-range>
                 <sl-range id="spacing" label="Espacio entre elementos" min="0" max="1" step="0.05" value="0.3" help-text="Más alto = más aire para colorear."></sl-range>
                 <sl-range id="densityFactor" label="Densidad de patrones" min="0.2" max="1.5" step="0.05" value="0.7" help-text="Más bajo = patrones más simples."></sl-range>
                 <sl-range id="minCellArea" label="Área mínima de celda (mm²)" min="1" max="8" step="0.5" value="3.0" help-text="Más alto = sin huecos diminutos."></sl-range>

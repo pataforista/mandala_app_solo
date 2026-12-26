@@ -879,7 +879,7 @@ test("temas y perfiles: estructuras completas y fuentes", () => {
   assert.ok(PRODUCT_PROFILES.mindful_patterns && PRODUCT_PROFILES.large_print_easy);
   for (const [k, p] of Object.entries(PRODUCT_PROFILES)) {
     assert.ok(p.name && p.description, `perfil ${k} tiene nombre y descripción`);
-    assert.ok(p.strokeBase >= 0.5, `perfil ${k} trazo base comercial`);
+    assert.ok(p.strokeBase >= 0.8, `perfil ${k} trazo base comercial`);
   }
 
   // Traducciones

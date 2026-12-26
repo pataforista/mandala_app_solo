@@ -543,13 +543,15 @@ function updateGeneratorUI() {
   const isRadial = state.generatorType === "radial";
   const isLayers = state.generatorType === "layers";
 
-  if (layersAccordionItem) layersAccordionItem.style.display = isLayers ? "block" : "none";
-  
-  if (styleModeEl) {
-    const styleModeGroup = styleModeEl.closest('.control-group > sl-select') || styleModeEl;
-    styleModeGroup.style.display = isRadial ? "none" : "block";
+  // Tope de pétalos de cada motor: más allá el deslizador se movía sin cambiar el dibujo
+  if (petalsEl) {
+    petalsEl.max = isRadial ? 48 : 32;
+    if (state.petals > petalsEl.max) state.petals = petalsEl.max;
+    petalsEl.value = state.petals;
   }
 
+  if (layersAccordionItem) layersAccordionItem.style.display = isLayers ? "block" : "none";
+  
   if (imageAccordionItem) imageAccordionItem.style.display = isLayers ? "block" : "none";
   // Composición, marco y medallón sólo existen en el motor clásico
   const isClassic = state.generatorType === "classic";
@@ -646,7 +648,7 @@ function refreshDesignMenu() {
     return (el?.querySelector(`sl-option[value="${el.value}"]`)?.textContent || "").split(/ \(| - |: /)[0].trim();
   };
   const set = (id, parts) => { const el = document.getElementById(id); if (el) el.textContent = parts.filter(Boolean).join(", "); };
-  set("menuStyle", [state.generatorType !== "radial" && nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
+  set("menuStyle", [nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
   set("menuShape", [`${state.petals} pétalos`]);
   set("menuStroke", [`${Number(state.strokeWidth).toFixed(2).replace(".", ",")} mm`]);
   set("menuEngine", [nameOf("generatorType")]);

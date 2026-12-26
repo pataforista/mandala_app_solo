@@ -2,7 +2,8 @@
 // son gemelas según la huella geométrica (js/core/variety.js), la misma que usa la revisión.
 //   node scripts/bench-variety.mjs [libros=10] [--antiguo]
 // --antiguo: sin silueta, estructura, tema de fondo ni capítulos (como antes), para comparar.
-// Calibración del umbral (0,90), revisada a ojo sobre los pares de un libro de 50 páginas:
+// El umbral de gemelas es TWIN_THRESHOLD (0,85 desde dic 2026; antes 0,90).
+// Calibración original, revisada a ojo sobre los pares de un libro de 50 páginas:
 // pares ≥ 0,90 se veían casi iguales; pares de 0,81–0,85 ya se distinguían al hojear.
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
@@ -33,7 +34,7 @@ for (let b = 1; b <= BOOKS; b++) {
   const sims = [];
   for (let i = 0; i < fps.length; i++) for (let j = i + 1; j < fps.length; j++) sims.push(fingerprintSimilarity(fps[i], fps[j]));
   sims.sort((x, y) => y - x);
-  rows.push({ libro: b, "gemelas (≥0,90)": sims.filter(s => s >= TWIN_THRESHOLD).length, "parecidas (≥0,85)": sims.filter(s => s >= 0.85).length,
+  rows.push({ libro: b, "gemelas (≥0,90)": sims.filter(s => s >= 0.9).length, "parecidas (≥0,85)": sims.filter(s => s >= TWIN_THRESHOLD).length,
     "parecido máx": sims[0].toFixed(3), mediana: sims[Math.floor(sims.length / 2)].toFixed(3) });
 }
 console.table(rows);

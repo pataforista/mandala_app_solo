@@ -35,7 +35,7 @@ const STYLE_RADIAL = {
   islamico:  { flowers: ["estrella", "loto"],       decor: ["escamas", "eco"],         core: "estrella_compuesta", grow: 1.16, beads: true,  coreScale: 0.24 },
   azteca:    { flowers: ["sol"],                    decor: ["escamas", "nervios"],     core: "estrella_compuesta", grow: 1.24, beads: false, coreScale: 0.19 },
   yantra:    { flowers: ["loto", "estrella"],       decor: ["eco", "gota"],            core: "estrella_compuesta", grow: 1.04, beads: false, coreScale: 0.25 },
-  celtico:   { flowers: ["encaje", "hojas"],        decor: ["escamas", "perlas", "eco"], core: "espiral_aurea",    grow: 1.14, beads: true,  coreScale: 0.21 },
+  celtico:   { flowers: ["encaje", "hojas"],        decor: ["escamas", "perlas", "eco"], core: "flor_radiante",    grow: 1.14, beads: true,  coreScale: 0.21 },
 };
 
 export function generateMandalaRadial(doc, opts) {
@@ -63,6 +63,7 @@ export function generateMandalaRadial(doc, opts) {
   const minCell = Math.max(coloringMinCell(opts), 3.5);
   const detail = !outlineMode && detailSimplification < 0.85;
   const rich = detail && detailSimplification <= 0.45;
+  const expert = detail && detailSimplification <= 0.3; // más filas y pétalos trabajados hasta su base visible
 
   const kit = polarKit(cx, cy), { circle } = kit;
   const twist = kaleidoscope ? 0 : (rng() < 0.5 ? -1 : 1) * 0.55;
@@ -101,7 +102,7 @@ export function generateMandalaRadial(doc, opts) {
   const org = clamp(organicLevel, 0, 1);
   const tipB = flower.b ? lerp(flower.b[0], flower.b[1], org) : 0;
   const rCore = Math.max(R * (spiroEnabled ? 0.44 : (styleCfg?.coreScale ?? 0.16)), 7);
-  const gapMin = lerp(outlineMode ? 18 : 16, outlineMode ? 12 : 9.0, cF) * Math.max(0.65, k) * lerp(0.9, 1.3, clamp(spacing, 0, 1)); // más aire = menos filas
+  const gapMin = lerp(outlineMode ? 18 : 16, outlineMode ? 12 : 9.0, cF) * Math.max(0.65, k) * lerp(0.9, 1.3, clamp(spacing, 0, 1)) * (expert ? 0.95 : 1); // más aire = menos filas
   const rows = clamp(Math.round((rTop - rCore) / gapMin), 1, 8);
   const grow = styleCfg ? styleCfg.grow : (rng() < 0.5 ? 1 : 1.12); // filas iguales, o más anchas hacia fuera
   const w = Array.from({ length: rows }, (_, i) => grow ** i), sum = w.reduce((a, b) => a + b, 0);
@@ -109,6 +110,8 @@ export function generateMandalaRadial(doc, opts) {
   w.reduce((r, x) => { const q = r + ((rTop - rCore) * x) / sum; tips.push(q); return q; }, rCore);
 
   const profile = (u) => (flower.kite ? Math.min(u / flower.kite, (1 - u) / (1 - flower.kite)) : u ** flower.a * (1 - u) ** tipB);
+  // En experto las costillas y escamas empiezan un tramo más abajo; en los rayos del sol no caben
+  const first = expert && flower !== FLOWERS.sol ? -1 : 0;
   const uPeak = flower.kite ?? flower.a / (flower.a + tipB), peak = profile(uPeak);
   const counts = [0.5, 1, 2, 3].map(f => N * f).filter(n => Number.isInteger(n) && (n >= 5 || n === N));
   let prevN = 0, shift = false;
@@ -170,27 +173,30 @@ export function generateMandalaRadial(doc, opts) {
         const top = echo(null, a, base, tip, inset);
         if (top - rIn < 6 || halfAt(rIn + (top - rIn) * 0.25, tip) * rIn - inset < 1.9) continue;
         echo(fine, a, base, tip, inset);
-        if (rich && decor === "eco" && arc > 15 && g > 14) echo(fine, a, base, tip, inset * 2.2);
+        // Segundo eco: en experto, siempre que quede una celda ancha dentro
+        const wide = halfAt(rIn + g * 0.3, tip) * (rIn + g * 0.3) - inset * 2.2;
+        if (rich && decor === "eco" && (expert ? wide > 2 && top - rIn > 7 : arc > 15 && g > 14)) echo(fine, a, base, tip, inset * 2.2);
         // Gota dentro del eco, con aire a los lados
         const rd = rIn + (top - rIn) * 0.35;
         const rad = Math.min((halfAt(rd, tip) * rd - inset) * 0.52, (top - rIn) * 0.15);
         if (decor === "gota" && Math.PI * rad * rad >= minCell) circle(fine, ...P(rd, a), rad);
       } else if (decor === "nervios") {
         // Nervio central y costillas que llegan al borde: cada tramo es una celda cerrada
-        const r0 = rIn - g * 0.35, end = tip - Math.max(2.5, g * 0.15);
+        // En experto el nervio nace en la base, bajo la fila de dentro: si no, empezaba en el aire
+        const r0 = expert ? base : rIn - g * 0.35, end = tip - Math.max(2.5, g * 0.15);
         line([P(r0, a), P((r0 + end) / 2, a), P(tip, a)], open);
-        const ribs = clamp(Math.floor((end - rIn) / (rich ? 5.2 : 6.8)), 1, 5);
-        for (let q = 0; q < ribs; q++) {
+        const ribs = clamp(Math.floor((end - rIn) / (expert ? 6.2 : rich ? 5.2 : 6.8)), 1, 5);
+        for (let q = first; q < ribs; q++) {
           const r = rIn + ((end - rIn) * q) / ribs, up = Math.min(tip - 1.5, r + (end - rIn) / ribs * 0.72), h = halfAt(up, tip);
-          if (h * up < 3.0) continue;
+          if (h * up < (expert ? 3.8 : 3.0)) continue;
           for (const s of [-1, 1]) line([P(r, a), P(r + (up - r) * 0.35, a + s * h * 0.5), P(up, a + s * h)], open);
         }
       } else if (decor === "escamas") {
         // Arcos de borde a borde
-        const m = clamp(Math.floor(g / (rich ? 5.2 : 6.6)), 1, 4);
-        for (let q = 0; q < m; q++) {
+        const m = clamp(Math.floor(g / (expert ? 6.2 : rich ? 5.2 : 6.6)), 1, 4);
+        for (let q = first; q < m; q++) {
           const r = rIn + (g * (q + 0.35)) / (m + 0.35), h = halfAt(r, tip), bulge = Math.min(g / m * 0.42, h * r * 0.55);
-          if (h * r < 2.6 || r + bulge > tip - 2.0) continue;
+          if (h * r < (expert ? 3.6 : 2.6) || r + bulge > tip - 2.0) continue;
           line(Array.from({ length: 13 }, (_, s) => { const v = s / 6 - 1; return P(r + bulge * (1 - v * v), a + v * h); }), open);
         }
       } else {

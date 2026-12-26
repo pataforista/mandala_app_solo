@@ -143,6 +143,16 @@ test("radial: cada trazo tiene la simetría de los pétalos; sin espejo, los pé
   }
 });
 
+test("radial: con cualquier estilo del libro cada trazo conserva la simetría de los pétalos", () => {
+  for (const styleMode of STYLES) for (const petals of [6, 12, 16]) for (let seed = 1; seed <= 3; seed++) {
+    const { doc } = render(generateMandalaRadial, { ...BASE, seed, petals, pageBorder: false, styleMode });
+    for (const frag of doc.body) {
+      const segs = segmentsOf([frag]);
+      assert.ok([petals, petals / 2].some(n => asymmetryRatio(segs, n) === 0), `asimétrico ${styleMode} petals=${petals} seed=${seed}: ${frag.slice(0, 60)}`);
+    }
+  }
+});
+
 test("los tres motores dejan toda la tinta dentro del margen de la hoja", () => {
   for (const gen of [generateMandalaClassic, generateMandalaLayers, generateMandalaRadial]) {
     for (const marginMm of [6.4, 10, 15]) {

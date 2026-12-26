@@ -14,7 +14,9 @@ import { celtico } from "./celtico.js";
 //   1 = tabla de pesos común (hasta nov 2026) · 2 = gramática propia por estilo
 //   4 = revisión de motores de diciembre de 2026:
 //       ecos, trenzas, lacerías y teselados sin solapes
-export const STYLE_GRAMMAR_VERSION = 4;
+//   5 = el motor radial dibuja según el estilo, capas con menos anillos y más páginas llenas
+//       en los libros verticales; experto con puntos de contraste en el hueco más libre
+export const STYLE_GRAMMAR_VERSION = 5;
 
 export const STYLE_GRAMMARS = { floral, geometric, islamico, sashiko, azteca, yantra, celtico };
 

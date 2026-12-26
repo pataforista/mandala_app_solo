@@ -14,11 +14,12 @@ import { RECINTO_DOOR, RECINTO_GAP } from "./recinto.js";
 const LAYERS = 8;
 
 /** Reparto de los anillos: { coreRadius, layers: [{ id, w }] } para un disco de radio R. */
-export function layerPlan(intensities, R, { complexity = 130, outlineMode = false, spacing = 0.3, strokeWidthMm = 0.55 } = {}) {
+export function layerPlan(intensities, R, { complexity = 130, outlineMode = false, detailSimplification = 0.5, spacing = 0.3, strokeWidthMm = 0.55 } = {}) {
   const I = Array.from({ length: LAYERS }, (_, i) => clamp(Number(intensities[i]) || 0, 0, 1));
   const cF = clamp((complexity - 20) / 300, 0, 1);
   const coreRadius = Math.max(R * lerp(0.11, 0.28, I[0]), Math.min(7, R * 0.3));
-  const hMin = (outlineMode ? lerp(15, 11.5, cF) : lerp(12, 10.5, cF) + 4 * Math.max(0, strokeWidthMm - 0.6)) * Math.max(0.5, R / 90) * lerp(1, 1.5, clamp((spacing - 0.3) / 0.7, 0, 1)); // más aire = menos anillos
+  // En experto caben todos los anillos: con más de 9 mm se perdía uno y quedaba tan sencillo como adulto
+  const hMin = (outlineMode ? lerp(15, 11.5, cF) : (detailSimplification <= 0.3 ? 8.2 : lerp(12, 10.5, cF)) + 4 * Math.max(0, strokeWidthMm - 0.6)) * Math.max(0.5, R / 90) * lerp(1, 1.5, clamp((spacing - 0.3) / 0.7, 0, 1)); // más aire = menos anillos
   const room = R - coreRadius;
   let on = I.slice(1).map((v, i) => ({ id: i + 2, v })).filter(l => l.v >= 0.05);
   if (!on.length) on = [{ id: 2, v: 1 }];
