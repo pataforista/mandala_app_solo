@@ -142,16 +142,16 @@ const CACHE = 'mandala-app-v1';
 const PACKAGES = 'figure-packages';
 // Versión de cada paquete de figuras (la escribe «npm run sw:rev»)
 const PACKAGE_REVS = {
-  'assets/adornos-infantiles.json': '3585ed3370',
-  'assets/adornos-naturaleza.json': '6283977979',
+  'assets/adornos-infantiles.json': 'ab784c31e8',
+  'assets/adornos-naturaleza.json': 'b208a6a9fc',
   'assets/catalogo.json': 'a7abe90344',
   'assets/figuras-animales.json': 'e3491dbfab',
   'assets/figuras-colombia.json': '6947d962f1',
-  'assets/figuras-dinosaurios.json': '430cc7c0be',
+  'assets/figuras-dinosaurios.json': 'cc3b969785',
   'assets/figuras-egipto.json': 'c0d264d957',
-  'assets/figuras-espacio.json': '4e375da72c',
+  'assets/figuras-espacio.json': '57a848d595',
   'assets/figuras-japon.json': '29fcc5dc84',
-  'assets/figuras-marinas.json': '2e191978b3',
+  'assets/figuras-marinas.json': '57a4520935',
   'assets/figuras-mexico.json': '4088d05aea',
   'assets/figuras-misticas.json': 'e4cede155d',
   'assets/figuras-mitologia.json': 'e2e1a770d4',

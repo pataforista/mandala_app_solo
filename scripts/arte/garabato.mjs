@@ -132,3 +132,14 @@ export function raptor({ arm: a = [[8, 0, 13], [36, -8, 13], [62, -22, 11], [74,
     + det(bar === "dots" ? seq(0.28, 0.86, 5).map((t) => b.dot(t, 0, 4.2 - t * 1.4)).join("") : seq(0.2, 0.88, 6).map((t) => b.band(t, 0.95, -0.95, 0.05)).join(""));
   return behind + tail.map(([t, l, x = 0]) => at(x, 44, petal(0, l, 11, 0.8) + det(L(`M0 ${n1(-l * 0.5)}V${n1(-l * 0.78)}`)) + tailTip, 1, 180 + t)).join("") + both(wing) + (feet ? both(blend(tube([15, 44, 9], [27, 60, 5.6])) + [-52, -18, 16].map((t) => at(29, 63, petal(-4, 19, 5.4, 0.5), 1, 180 + t)).join("")) : "") + blend(E(0, 20, 26, 36)) + chest + head + collar + front;
 }
+
+/** Pata de saurio: columna que se ensancha en el pie, con tres uñas redondas y el arco del anca. */
+export const trunk = (x, y, r = 13, b = 91) => { const q = (u) => n1(x + r * u); return P(`M${q(-1.15)} ${y}C${q(-0.8)} ${n1(y + (b - y) * 0.4)} ${q(-0.85)} ${n1(b - 14)} ${q(-1.15)} ${b - 6}Q${q(-1.2)} ${b} ${q(-0.7)} ${b}H${q(1.05)}Q${q(1.55)} ${b} ${q(1.4)} ${b - 7}C${q(1)} ${b - 14} ${q(0.8)} ${n1(y + (b - y) * 0.4)} ${q(1.15)} ${y}Z`); };
+export const nails = (x, r = 13, b = 91) => plain ? "" : [-0.3, 0.4, 1.1].map((u) => L(`M${n1(x + r * (u - 0.3))} ${b}q${n1(r * 0.3)} -9 ${n1(r * 0.6)} 0`)).join("");
+/** Saurio de cuatro patas: como walker, con patas de columna. */
+export const saurian = (b, { legs: [p, q], r = 13, y = 52, back = "", more = "", front = "", hip = true }) => blend(trunk(p + r * 2.3, y, r * 0.86, 87)) + blend(trunk(q + r * 1.45, y, r * 0.86, 87)) + back + blend(b.outline, trunk(p, y, r), trunk(q, y, r), more) + nails(p, r) + nails(q, r)
+  + (hip ? det(L(`M${n1(p - r * 0.9)} ${y + 6}C${n1(p - r * 2.2)} ${y - r * 2} ${n1(p + r * 2.2)} ${y - r * 2.4} ${n1(p + r * 1.1)} ${y + 8}`)) : "") + front;
+/** Placa con nervio interior. */
+export const vane = (h) => plate(h) + det(at(0, 0, P(`M0 ${n1(-h * 0.76)}C${n1(h * 0.2)} ${n1(-h * 0.62)} ${n1(h * 0.24)} ${n1(-h * 0.4)} ${n1(h * 0.1)} ${n1(-h * 0.2)}H${n1(-h * 0.1)}C${n1(-h * 0.24)} ${n1(-h * 0.4)} ${n1(-h * 0.2)} ${n1(-h * 0.62)} 0 ${n1(-h * 0.76)}Z`)));
+/** Gola: disco con borde de pétalos y una corona de perlas. */
+export const frill = (x, y, r, n = 13) => at(x, y, seq(0, 360 - 360 / n, n).map((t) => at(0, 0, petal(r - 6, r + 13, r * 0.21, 0.7), 1, t)).join("") + C(0, 0, r) + det(seq(-160, 40, 8).map((t) => at(0, 0, C(0, -r * 0.8, 4), 1, t)).join("")));
