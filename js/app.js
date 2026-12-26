@@ -543,6 +543,13 @@ function updateGeneratorUI() {
   const isRadial = state.generatorType === "radial";
   const isLayers = state.generatorType === "layers";
 
+  // Tope de pétalos de cada motor: más allá el deslizador se movía sin cambiar el dibujo
+  if (petalsEl) {
+    petalsEl.max = isRadial ? 48 : 32;
+    if (state.petals > petalsEl.max) state.petals = petalsEl.max;
+    petalsEl.value = state.petals;
+  }
+
   if (layersAccordionItem) layersAccordionItem.style.display = isLayers ? "block" : "none";
   
   if (imageAccordionItem) imageAccordionItem.style.display = isLayers ? "block" : "none";

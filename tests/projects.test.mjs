@@ -71,7 +71,7 @@ test("proyectos: detecta los guardados con otra versión del dibujo de los estil
   assert.equal(stylesChangedSince({ state: {} }, STYLE_GRAMMAR_VERSION), true, "sin el campo: anterior a las gramáticas");
   assert.equal(stylesChangedSince({ grammarVersion: STYLE_GRAMMAR_VERSION }, STYLE_GRAMMAR_VERSION), false);
   assert.equal(stylesChangedSince(null, STYLE_GRAMMAR_VERSION), false);
-  // 4 → 5: sólo cambian los motores radial y de capas, y el reparto del libro
+  // 4 → 5: cambian los motores radial y de capas, el nivel experto y el reparto del libro
   assert.equal(stylesChangedSince({ grammarVersion: 4, state: { generatorType: "classic" } }, 5), false);
   assert.equal(stylesChangedSince({ grammarVersion: 4, state: { generatorType: "classic", detailSimplification: 0.2 } }, 5), true, "experto sí cambió");
   assert.equal(stylesChangedSince({ grammarVersion: 4, state: { generatorType: "radial" } }, 5), true);

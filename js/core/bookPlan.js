@@ -231,7 +231,7 @@ export const PRODUCT_PROFILES = {
     styles: ["floral", "geometric", "islamico", "yantra"],
     styleWeights: [3, 2, 1, 1],
     patternOnly: true, // Solo tramas continuas, no confeti
-    strokeBase: 0.7, // mm
+    strokeBase: 0.8, // mm: por debajo la puntuación lo penaliza y en papel se ve gris
     complexity: 130,
   },
   // Seniors/principiantes: trazo grueso, celdas grandes, sin fondo
@@ -252,7 +252,7 @@ export const PRODUCT_PROFILES = {
     styles: ["geometric", "yantra", "islamico"],
     styleWeights: [3, 2, 2],
     patternOnly: true,
-    strokeBase: 0.6,
+    strokeBase: 0.8,
     complexity: 180,
   },
   // Infantil: trazo grueso, figuras amables, fondo de juego (confeti permitido)
