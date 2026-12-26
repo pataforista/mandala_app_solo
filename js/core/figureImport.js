@@ -3,7 +3,7 @@
 // Lo comparten la app y preprocesar.html, así ambas dan exactamente el mismo resultado.
 import { processFigure, stampRaster, STAMP_VERSION } from "./lineArt.js";
 import { encodeGrayPng, bytesToDataUrl, rgbaToGray } from "./grayPng.js";
-import { thickInkMask } from "./figureChecks.js";
+import { thinLines, THIN_VERSION } from "./thinLines.js";
 
 // Se procesa a tamaño real (sin ampliar): ampliar antes crea rampas suaves en los
 // bordes y el detector de fondo se cuela por ellas. Sólo se reduce si es enorme.
@@ -61,14 +61,15 @@ export async function withStamp(fig) {
   return { ...fig, stampHref: bytesToDataUrl(await encodeGrayPng(st.gray, st.w, st.h)), stampV: STAMP_VERSION };
 }
 
+/** ¿Tiene ya su versión de línea fina, hecha con el algoritmo actual? */
+export const hasThin = (fig) => fig?.thinV === THIN_VERSION;
+
 /**
- * Añade fig.thinHref: el dibujo con los trazos gruesos vaciados (ver thickInkMask).
- * Si no hay trazos gruesos, thinHref es el mismo dibujo. Se calcula una vez por figura.
+ * Añade fig.thinHref: el dibujo con el trazo afinado (ver thinLines.js), para la figura a
+ * página completa. Los paquetes de la app ya la traen; en las demás se calcula una vez.
  */
 export async function withThinInk(fig) {
-  if (!fig || fig.thinHref || !fig.cls || !fig.href) return fig;
-  const { mask, count } = thickInkMask(fig.cls, fig.w, fig.h);
-  if (!count) { fig.thinHref = fig.href; return fig; }
+  if (!fig || hasThin(fig) || !fig.href) return fig;
   const img = await new Promise((resolve, reject) => {
     const im = new Image();
     im.onload = () => resolve(im);
@@ -83,8 +84,9 @@ export async function withThinInk(fig) {
   ctx.drawImage(img, 0, 0, fig.w, fig.h);
   const { data } = ctx.getImageData(0, 0, fig.w, fig.h);
   const gray = rgbaToGray(data, fig.w, fig.h);
-  for (let i = 0; i < gray.length; i++) if (mask[i]) gray[i] = 255;
+  const thin = thinLines(gray, fig.w, fig.h).gray;
   canvas.width = canvas.height = 0;
-  fig.thinHref = bytesToDataUrl(await encodeGrayPng(gray, fig.w, fig.h));
+  fig.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, fig.w, fig.h)) : undefined; // ya era fina: vale href
+  fig.thinV = THIN_VERSION;
   return fig;
 }

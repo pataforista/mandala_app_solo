@@ -58,7 +58,7 @@
     <h1>Preprocesar figuras</h1>
     <p>Convierte caricaturas, grabados o pinturas en figuras limpias —sin fondo, sin texto y con pocos detalles— listas para rellenar con mandalas. Todo ocurre en tu navegador: las imágenes no se suben a ningún servidor.
       Elige a mano el uso de cada imagen (figura rellena, anillos o medallón); las que dejes en «No usar todavía» no entran al libro.
-      Al terminar, exporta el paquete e impórtalo en <a href="index.html">Mandala Studio</a> → «Mis imágenes» → «Importar paquete».</p>
+      Al terminar, exporta el paquete e impórtalo en <a href="index.html">Mandala Studio</a> → «Imágenes» → «Importar paquete».</p>
   </header>
   <main>
     <details class="panel" open>
@@ -296,7 +296,7 @@
           setStatus("❌ " + (err.message || err));
         }
       }
-      setStatus(`${items.length} imagen(es) cargada(s).`);
+      setStatus(items.length === 1 ? "1 imagen cargada." : `${items.length} imágenes cargadas.`);
     }
 
     const drop = $("drop");
@@ -337,13 +337,15 @@
     $("exportPack").onclick = async () => {
       const pending = items.filter(it => it.fig && it.use !== "ninguno" && !it.ready);
       if (pending.length) {
-        const ok = await askConfirm(`${pending.length} imagen(es) con uso elegido no están listas (marcadas en rojo). Se exportan igual, pero la app no las pondrá en el libro hasta corregirlas. ¿Exportar?`);
+        const ok = await askConfirm(pending.length === 1
+          ? "1 imagen con uso elegido no está lista (marcada en rojo). Se exporta igual, pero la app no la pondrá en el libro hasta corregirla. ¿Exportar?"
+          : `${pending.length} imágenes con uso elegido no están listas (marcadas en rojo). Se exportan igual, pero la app no las pondrá en el libro hasta corregirlas. ¿Exportar?`);
         if (!ok) return;
       }
       const figs = items.filter(it => it.fig).map(it => ({ name: it.name, use: it.use, source: it.source, rightsConfirmed: it.rightsConfirmed, ...it.fig }));
       save(new Blob([JSON.stringify(packFigures(figs))], { type: "application/json" }), "figuras.json");
       const ready = items.filter(it => it.ready).length;
-      setStatus(`Paquete con ${figs.length} figura(s) exportado · ${ready} lista(s) para el libro.`);
+      setStatus(`Paquete con ${figs.length} ${figs.length === 1 ? "figura" : "figuras"} exportado · ${ready} ${ready === 1 ? "lista" : "listas"} para el libro.`);
     };
     $("exportPng").onclick = async () => {
       for (const it of items.filter(it => it.fig)) {

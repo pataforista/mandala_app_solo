@@ -11,14 +11,18 @@ import { StateHistory } from "./core/history.js";
 import { saveToFavorites, getFavorites, deleteFavorite } from "./core/storage.js";
 import { ImageProcessor } from "./core/imageProcessor.js";
 import { PathBuilder } from "./core/pathBuilder.js";
-import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, shuffleBag } from "./core/bookPlan.js";
+import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses } from "./core/bookPlan.js";
 import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCORE, CURATE_TRIES } from "./core/bookCurator.js";
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
 import { MYSTERY_SHAPES } from "./generators/mysteryMandala.js";
 import { pageTexts } from "./core/pageTexts.js";
+import { countTextEdits, pageTextEdits, resolveTexts, sanitizeTexts } from "./core/bookTexts.js";
+import { drawTextPage } from "./core/textPages.js";
+import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
-import { kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
-import { loadImageFile, figureFromImage, withStamp, withThinInk } from "./core/figureImport.js";
+import { blankRun, kdpMaxPages, kdpTitleIssues, kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
+import { figureLabel } from "./core/figureNames.js";
+import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
 import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
@@ -114,7 +118,8 @@ let listenersBound = false;
 // Vista previa del libro: la define bindUI. Con la pestaña «Libro KDP» abierta, la hoja
 // enseña las páginas del libro en vez del diseño suelto: { active(), schedule(), show(tipo) }
 let bookPreview = null;
-const showTab = (name) => document.getElementById("sideTabs")?.show?.(name);
+let enterTab = null; // la define bindUI
+const showTab = (name) => enterTab?.(name);
 
 const stage = document.getElementById("stage");
   // Controles de zoom interactivo para inspección de trazos
@@ -237,7 +242,6 @@ const galleryContainer = document.getElementById("galleryContainer");
 const recentContainer = document.getElementById("recentContainer");
 const closeGalleryBtn = document.getElementById("closeGallery");
 
-const seedText = document.getElementById("seedText");
 const pathsText = document.getElementById("pathsText");
 const commercialScoreEl = document.getElementById("commercialScore");
 
@@ -260,16 +264,10 @@ const centerArtAccordionItem = document.getElementById("centerArtAccordionItem")
 const uploadBtn = document.getElementById("uploadBtn");
 
 // Motor "classic": gramática de libro comercial (bandas llenas, pétalos en capas)
-function getGeneratorFn(type) {
-  if (type === "radial") return generateMandalaRadial;
-  if (type === "layers") return generateMandalaLayers;
-  return generateMandalaClassic;
-}
-
 const DEFAULTS = {
   generatorType: "classic",
   spiroEnabled: false,
-  preset: "A4",
+  preset: "KDP_8_5x11",
   petals: 12,
   complexity: 130,
   organic: 0.25,
@@ -510,14 +508,16 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   const fig = entry?.fig;
   if (!fig || !entry.use || entry.use === "ninguno" || entry.use === "extra") return out;
   const stamp = fig.stampHref || fig.href;
-  // Con «Afinar los trazos gruesos», la figura rellena usa su versión de contornos finos
-  if (entry.use === "figura") out.figure = thinOn() && fig.thinHref ? { ...fig, href: fig.thinHref } : fig;
+  // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
+  if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref || fig.href } : fig;
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
-  else if (entry.use === "medallon") out.centerArt = { type: "image", href: stamp, scale: s.centerArtScale, ...fitOf(fig) };
+  // El medallón mide el doble que las copias del anillo: si el dibujo ya es de trazo grueso (tiene versión
+  // afinada), el sello lo ennegrecería.
+  else if (entry.use === "medallon") out.centerArt = { type: "image", href: hasThin(fig) && fig.thinHref ? fig.href : stamp, scale: s.centerArtScale, ...fitOf(fig) };
   return out;
 }
 
-// «Vaciar los trazos muy gruesos» (Libro, paso 3). Desactivado por defecto: conviene revisar el resultado.
+// «Afinar el trazo de las figuras a página completa» (Libro, paso 3). Activado por defecto.
 function thinOn() {
   return !!document.getElementById("bookFigureThin")?.checked;
 }
@@ -525,7 +525,7 @@ function thinOn() {
 async function ensureThinFigures(list = userFigures) {
   if (!thinOn()) return;
   for (const m of list) {
-    if (m?.fig && !m.fig.thinHref) {
+    if (m?.fig && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
       try { await withThinInk(m.fig); } catch (e) { console.warn("Afinado de ilustración:", e); }
     }
   }
@@ -619,10 +619,10 @@ function updateImmediate() {
 let thinPending = false;
 function prepareActiveThin() {
   const m = userFigures[activeFigure];
-  if (thinPending || !thinOn() || !m?.fig || m.fig.thinHref || m.use !== "figura") return;
+  if (thinPending || !thinOn() || !m?.fig || hasThin(m.fig) || m.use !== "figura") return;
   thinPending = true;
   withThinInk(m.fig).catch(e => console.warn("Afinado de ilustración:", e))
-    .finally(() => { thinPending = false; if (m.fig.thinHref) scheduleRender(); });
+    .finally(() => { thinPending = false; if (hasThin(m.fig)) scheduleRender(); });
 }
 
 // Los deslizadores muestran su valor en la etiqueta (Shoelace sólo lo enseña al arrastrar)
@@ -638,6 +638,24 @@ function refreshRangeLabels() {
   });
 }
 document.addEventListener("sl-input", (e) => { if (e.target?.tagName === "SL-RANGE") refreshRangeLabels(); });
+
+// El menú de «Diseñar» enseña en cada fila lo que hay elegido
+function refreshDesignMenu() {
+  const nameOf = (id) => {
+    const el = document.getElementById(id);
+    return (el?.querySelector(`sl-option[value="${el.value}"]`)?.textContent || "").split(/ \(| - |: /)[0].trim();
+  };
+  const set = (id, parts) => { const el = document.getElementById(id); if (el) el.textContent = parts.filter(Boolean).join(", "); };
+  set("menuStyle", [state.generatorType !== "radial" && nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
+  set("menuShape", [`${state.petals} pétalos`]);
+  set("menuStroke", [`${Number(state.strokeWidth).toFixed(2).replace(".", ",")} mm`]);
+  set("menuEngine", [nameOf("generatorType")]);
+  set("menuExport", [nameOf("pageLayout")]);
+}
+document.getElementById("pageLayout")?.addEventListener("sl-change", refreshDesignMenu);
+
+// «1 imagen», «3 imágenes»: sin «(s)» en los textos
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Generador del motor elegido, con lo que cada motor necesita además de buildOpts().
 // Lo usan la vista previa y todas las descargas de página.
@@ -700,9 +718,10 @@ function paintDesign(doc, opts, s = state, inBook = false) {
       const center = { x: margin + cellW * (idx % cols + 0.5), y: margin + cellH * (Math.floor(idx / cols) + 0.5) };
       const seed = s.seed + idx;
       const subDoc = createDoc({ preset: state.preset, seed, marginMm: 4 });
-      getGeneratorFn(s.generatorType)(subDoc, {
+      // Por runGenerator: antes el collage perdía el espirógrafo y la foto
+      runGenerator(subDoc, {
         ...opts, seed, center, radius: cellR, centerMm: center, radiusMm: cellR, includeFrames: false, pageBorder: false,
-      });
+      }, s);
       for (const d of subDoc.defs) if (!doc.defs.includes(d)) doc.defs.push(d);
       doc.body.push(...subDoc.body);
     }
@@ -723,7 +742,7 @@ function guidesPath(page, petals) {
   const R = Math.min(page.wMm, page.hMm) / 2 - (page.marginMm || 10) - 5;
   const pb = new PathBuilder();
   for (let i = 0; i < petals; i++) {
-    const a = (Math.PI * 2 * i) / petals;
+    const a = (Math.PI * 2 * i) / petals - Math.PI / 2; // como los motores: el primer pétalo mira arriba
     pb.moveTo(center.x, center.y);
     pb.lineTo(center.x + Math.cos(a) * R, center.y + Math.sin(a) * R);
   }
@@ -746,7 +765,7 @@ function render() {
   updateGeneratorUI();
   updateUndoRedoButtons();
   if (bookPreview?.active()) { bookPreview.schedule(); return; }
-  seedText.textContent = String(state.seed >>> 0);
+  refreshDesignMenu();
 
   const svgStr = designSvg({ quality: state.previewQuality, guides: state.showGuides });
   stage.innerHTML = svgStr;
@@ -864,7 +883,7 @@ function renderFigureChecks() {
   const m = userFigures[activeFigure];
   if (!m) { box.innerHTML = ""; return; }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  box.innerHTML = `<div style="font-weight:600;margin-top:6px;">Imagen ${userFigures.indexOf(m) + 1}</div>
+  box.innerHTML = `<div style="font-weight:600;margin-top:6px;">${esc(figureLabel(m.name) || `Imagen ${userFigures.indexOf(m) + 1}`)}</div>
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
       <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
@@ -888,13 +907,15 @@ function renderFigureList() {
     wrap.style.cssText = "position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:96px;";
     const thumb = document.createElement("img");
     thumb.src = m.fig.href;
-    thumb.title = `Imagen ${i + 1} — clic para verla en la vista previa`;
+    const label = figureLabel(m.name) || `Imagen ${i + 1}`;
+    thumb.alt = label;
+    thumb.title = `${label}: clic para verla en la vista previa`;
     thumb.style.cssText = `width:52px;height:52px;border-radius:8px;object-fit:contain;background:#fff;cursor:pointer;border:2px solid ${i === activeFigure ? "var(--m3-primary, #5D7096)" : "#ccc"};`;
     thumb.onclick = () => { activeFigure = i; renderFigureList(); update(); };
     const del = document.createElement("button");
     del.textContent = "×";
     del.title = "Quitar";
-    del.setAttribute("aria-label", `Quitar la imagen ${i + 1}`);
+    del.setAttribute("aria-label", `Quitar ${label}`);
     del.style.cssText = "position:absolute;top:-6px;right:16px;width:18px;height:18px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer;";
     del.onclick = () => {
       userFigures.splice(i, 1);
@@ -905,7 +926,7 @@ function renderFigureList() {
     };
     // Uso elegido a mano para esta imagen (también decide si entra en el libro)
     const sel = document.createElement("select");
-    sel.setAttribute("aria-label", `Uso de la imagen ${i + 1}`);
+    sel.setAttribute("aria-label", `Uso de ${label}`);
     sel.style.cssText = "width:96px;font-size:11px;padding:2px;border-radius:6px;";
     for (const [v, t] of FIGURE_USES) sel.add(new Option(t, v, false, (m.use || "ninguno") === v));
     sel.onchange = () => { m.use = sel.value; activeFigure = i; renderFigureList(); update(); document.dispatchEvent(new Event("figures-changed")); };
@@ -915,7 +936,11 @@ function renderFigureList() {
     const used = (m.use || "ninguno") !== "ninguno";
     dot.textContent = !used ? "· sin uso" : st.ready ? "✅ lista" : "❌ revisar";
     dot.style.cssText = `font-size:10px;color:${!used ? "#6B7480" : st.ready ? "var(--state-ok)" : "var(--state-bad)"};`;
-    wrap.append(thumb, del, sel, dot);
+    const cap = document.createElement("span");
+    cap.textContent = label;
+    cap.title = label;
+    cap.style.cssText = "max-width:96px;font-size:11px;line-height:1.2;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;";
+    wrap.append(thumb, del, cap, sel, dot);
     list.appendChild(wrap);
   });
   renderFigureChecks();
@@ -1464,8 +1489,11 @@ function bindUI() {
     espacio: { file: "assets/figuras-espacio.json", name: "Espacio y Cosmos", defaultUse: "figura" },
     misticas: { file: "assets/figuras-misticas.json", name: "Místico y Tarot", defaultUse: "figura" },
     mitologia: { file: "assets/figuras-mitologia.json", name: "Mitología y Leyendas", defaultUse: "figura" },
+    egipto: { file: "assets/figuras-egipto.json", name: "Egipto Antiguo", defaultUse: "figura" },
+    mexico: { file: "assets/figuras-mexico.json", name: "México", defaultUse: "figura" },
+    colombia: { file: "assets/figuras-colombia.json", name: "Colombia", defaultUse: "figura" },
+    japon: { file: "assets/figuras-japon.json", name: "Japón", defaultUse: "figura" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
-    zentangle: { file: "assets/figuras-zentangle.json", name: "Zentangle", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },
   };
@@ -1482,6 +1510,8 @@ function bindUI() {
       if (!res.ok) throw new Error(`«${pkg.name}»: HTTP ${res.status}`);
       const figs = unpackFigures(await res.json());
       for (const f of figs) {
+        // «Añadir» dos veces el mismo paquete no duplica las figuras
+        if (!replace && userFigures.some(u => u.pkg === pid && u.name === f.name)) continue;
         incoming.push({
           name: f.name,
           img: null,
@@ -1490,51 +1520,44 @@ function bindUI() {
           rightsConfirmed: f.rightsConfirmed ?? true,
           fig: await withStamp(f),
           fromLibrary: true,
+          pkg: pid,
         });
       }
       loaded.push(pkg.name);
     }
+    if (!replace && !incoming.length) return { names: loaded, count: 0, blocked: 0 };
     if (replace) userFigures.length = 0;
     const start = userFigures.length;
     userFigures.push(...incoming);
     activeFigure = userFigures.length ? start : -1;
     useFigures();
-    return { names: loaded, count: incoming.length };
+    // Las que no pasan la lista de verificación se cargan, pero no entran al libro
+    const blocked = incoming.filter(u => !checkFigure(u.fig, u.use, u).ready).length;
+    return { names: loaded, count: incoming.length, blocked };
+  };
+  const showLoadedToast = ({ names, count, blocked }) => {
+    if (!count) return showToast(`«${names.join(", ")}» ya estaba en la lista`, "primary", "info-circle");
+    const msg = `✓ ${count} ilustraciones cargadas: ${names.join(", ")}`;
+    if (blocked) showToast(`${msg}. ${blocked} no entran al libro: mira su lista de verificación`, "warning", "exclamation-triangle", 6000);
+    else showToast(msg, "success", "check-circle");
   };
 
   document.querySelectorAll(".btn-load-pkg").forEach(btn => {
     btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-id");
-      const defaultUse = btn.getAttribute("data-use") || "anillos";
       const pkg = libraryFiles[id];
       if (!pkg) return;
       btn.loading = true;
       try {
-        const res = await fetch(pkg.file);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const figs = unpackFigures(data);
-        for (const f of figs) {
-          userFigures.push({
-            name: f.name,
-            img: null,
-            use: f.use && f.use !== "ninguno" ? f.use : defaultUse,
-            source: f.source || pkg.name,
-            rightsConfirmed: f.rightsConfirmed ?? true,
-            fig: await withStamp(f),
-            fromLibrary: true,
-          });
-        }
+        const res = await loadLibraryPackages([id], { replace: false });
         // La imagen activa ya decide la página (figura, anillos o medallón): no hace falta
         // cambiar la composición. Fijarla en «figura» rompía el dibujo si la imagen activa
         // pasaba a otro uso, y el autoguardado repetía el fallo al reabrir la app.
-        activeFigure = Math.max(0, userFigures.length - figs.length);
-        useFigures();
         // La lista queda arriba: se lleva la vista hasta ella y no hay que buscarla
         requestAnimationFrame(() => document.getElementById("medallionList")?.scrollIntoView?.({ block: "start" }));
         btn.variant = "success";
         setTimeout(() => { btn.variant = "default"; }, 2000);
-        showToast(`✓ Se cargaron ${figs.length} figuras de «${pkg.name}»`, "success", "check-circle");
+        showLoadedToast(res);
       } catch (err) {
         console.error("Error al cargar biblioteca:", err);
         showToast("Error al cargar paquete: " + (err.message || err), "danger", "exclamation-triangle");
@@ -1614,12 +1637,12 @@ function bindUI() {
     // archivo a ~60 MB con todos los paquetes cargados. Sólo se guardan las imágenes propias.
     const own = userFigures.filter(m => !m.fromLibrary);
     if (!own.length) {
-      showToast("Todas las imágenes de la lista son de los paquetes de la app: no hace falta guardarlas, se vuelven a cargar con «Cargar».", "primary", "info-circle", 6000);
+      showToast("Todas las imágenes de la lista son de los paquetes de la app: no hace falta guardarlas, se vuelven a cargar con «Añadir».", "primary", "info-circle", 6000);
       return;
     }
     downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
     const skipped = userFigures.length - own.length;
-    showToast(`✓ Se guardaron ${own.length} imagen(es) propia(s)` + (skipped ? ` (${skipped} de los paquetes de la app no se incluyen: ya vienen con ella).` : "."), "success", "download", 6000);
+    showToast(`✓ ${own.length === 1 ? "Se guardó" : "Se guardaron"} ${plural(own.length, "imagen propia", "imágenes propias")}` + (skipped ? ` (${skipped === 1 ? "la otra viene" : `las otras ${skipped} vienen`} con la app y no hace falta guardar${skipped === 1 ? "la" : "las"}).` : "."), "success", "download", 6000);
   };
   imageUploadEl.onchange = (e) => {
     const file = e.target.files[0];
@@ -1931,34 +1954,19 @@ function bindUI() {
     if (!Array.isArray(values)) return;
     document.querySelectorAll(sel).forEach(b => { b.checked = values.includes(b.value); });
   };
-  const bookUIModeEl = document.getElementById("bookUIMode");
-  const bookControlGroupEl = document.getElementById("bookControlGroup");
-  const setBookUIMode = (mode) => {
-    if (!bookControlGroupEl) return;
-    const isQuick = mode === "quick";
-    bookControlGroupEl.classList.toggle("mode-quick", isQuick);
-    bookControlGroupEl.classList.toggle("mode-advanced", !isQuick);
-    try { localStorage.setItem("mandala_book_ui_mode", mode); } catch (_) {}
-  };
-  if (bookUIModeEl) {
-    const savedMode = (typeof localStorage !== "undefined" && localStorage.getItem("mandala_book_ui_mode")) || "quick";
-    bookUIModeEl.value = savedMode;
-    setBookUIMode(savedMode);
-    bookUIModeEl.addEventListener("sl-change", () => {
-      setBookUIMode(bookUIModeEl.value);
-    });
-  }
-  // Abre el paso; sólo pasa a «Todas» si ese paso está oculto en «Lo esencial»
+  // Menús de los paneles: una sección abierta a la vez, para no perderse en una columna larga
+  document.getElementById("sidebar")?.addEventListener("sl-show", (e) => {
+    const section = e.target;
+    if (!section?.matches?.(".menu-section")) return;
+    for (const other of section.parentElement.children) if (other !== section && other.open) other.open = false;
+  });
+  // La recién abierta queda arriba. También al terminar de plegarse la anterior, que mueve la página
+  for (const type of ["sl-after-show", "sl-after-hide"]) document.getElementById("sidebar")?.addEventListener(type, (e) => {
+    if (e.target?.matches?.(".menu-section")) [...e.target.parentElement.children].find(x => x.open)?.scrollIntoView({ block: "start" });
+  });
   const openBookStep = (stepNumber) => {
     const details = document.getElementById(`stepDetails${stepNumber}`);
-    if (details?.classList.contains("advanced-step") && bookUIModeEl && bookUIModeEl.value !== "advanced") {
-      bookUIModeEl.value = "advanced";
-      setBookUIMode("advanced");
-    }
-    if (details) {
-      details.open = true;
-      try { details.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
-    }
+    if (details) details.open = true;
   };
   const bookProductProfileEl = document.getElementById("bookProductProfile");
   const bookThemeEl = document.getElementById("bookTheme");
@@ -2083,10 +2091,12 @@ function bindUI() {
   const regularCount = () => {
     const n = bookCount();
     if (backMode() !== "ninguno") return n;
-    const lo = layoutFor(n);
     // Sin el relleno: bookPageCount siempre devuelve un total par
-    const natural = bookLayout({ ...lo, mandalas: lo.mandalas + (lo.colorTest ? 1 : 0), pad: false }).length;
-    return natural % 2 ? n + 1 : n;
+    const pagesFor = (k) => { const lo = layoutFor(k); return { keep: new Set(lo.keepBack), L: bookLayout({ ...lo, mandalas: lo.mandalas + (lo.colorTest ? 1 : 0), pad: false }) }; };
+    const { keep, L } = pagesFor(n);
+    if (!keep.size) return L.length % 2 ? n + 1 : n;
+    // Con mural, el mandala de más sirve para que sus hojas empiecen a la derecha sin hoja de relleno
+    return L.some((q, i) => q.kind === "blank" && L[i - 1]?.kind === "mandala" && !keep.has(L[i - 1].index)) ? n + 1 : n;
   };
   const bookLayoutOpts = () => {
     const lo = layoutFor(regularCount()), { edits } = work();
@@ -2109,10 +2119,12 @@ function bindUI() {
   const CHECK_SETTINGS = { titlePage: "bookTitlePage", copyright: "bookCopyright", belongsPage: "bookBelongsPage",
     welcomePage: "bookWelcomePage", reviewPage: "bookReviewPage", colorTest: "bookColorTest",
     pageNumbers: "bookPageNumbers", nature: "bookNature", vary: "bookVary", chapters: "bookChapters",
-    mixUses: "bookMixUses", figureThin: "bookFigureThin", autoQuality: "bookAutoQuality" };
+    mixUses: "bookMixUses", figureFine: "bookFigureThin", autoQuality: "bookAutoQuality" };
   const GROUP_SETTINGS = { compositions: ".bookComp", styles: ".bookStyle", frames: ".bookFrame" };
+  let bookTexts = {}; // textos del libro cambiados por el usuario (bookTexts.js)
+  const bookLang = () => bookLanguageEl?.value || "es";
   const collectBookSettings = () => {
-    const out = {};
+    const out = { texts: bookTexts };
     for (const [k, id] of Object.entries(SELECT_SETTINGS)) { const el = document.getElementById(id); if (el) out[k] = el.value ?? ""; }
     for (const [k, id] of Object.entries(CHECK_SETTINGS)) { const el = document.getElementById(id); if (el) out[k] = !!el.checked; }
     for (const [k, sel] of Object.entries(GROUP_SETTINGS)) out[k] = checkedValues(sel);
@@ -2123,6 +2135,7 @@ function bindUI() {
     for (const [k, id] of Object.entries(SELECT_SETTINGS)) { const el = document.getElementById(id); if (el && s[k] !== undefined) el.value = String(s[k]); }
     for (const [k, id] of Object.entries(CHECK_SETTINGS)) { const el = document.getElementById(id); if (el && s[k] !== undefined) el.checked = !!s[k]; }
     for (const [k, sel] of Object.entries(GROUP_SETTINGS)) setChecked(sel, s[k]);
+    if (s.texts !== undefined) bookTexts = sanitizeTexts(s.texts);
     // Un tema guardado que ya no existe (p. ej. «navidad», retirado) vuelve a «Sin tema»
     if (bookThemeEl && !BOOK_THEMES[bookThemeEl.value]) bookThemeEl.value = "none";
     refreshMuralUI();
@@ -2150,7 +2163,9 @@ function bindUI() {
 - Ancho del lomo (spine): ${dims.spineIn.toFixed(3)} pulgadas (${dims.spineMm.toFixed(1)} mm)
 - Páginas totales: ${dims.pages}
 - Texto en lomo: ${dims.spineTextAllowed ? "Permitido (≥ 80 páginas)" : "No recomendado (< 80 páginas)"}
-- Sangrado (bleed): 0.125 pulgadas (3.2 mm) incluido en el tamaño`;
+- Sangrado (bleed): 0.125 pulgadas (3.2 mm) incluido en el tamaño
+- Texto del lomo: a 0.0625 pulgadas (1.6 mm) o más de cada borde del lomo
+- Código de barras: deja libres 2 × 1.2 pulgadas (50.8 × 30.5 mm) abajo en la contraportada`;
       copyText(text).then(() => {
         btnCopyCanva.variant = "success";
         setTimeout(() => { btnCopyCanva.variant = "default"; }, 2000);
@@ -2232,9 +2247,9 @@ function bindUI() {
       if (!ids.length) { showToast("Marca al menos un paquete de ilustraciones", "warning", "exclamation-triangle"); return; }
       btnLoadBookPkgs.loading = true;
       try {
-        const { names, count } = await loadLibraryPackages(ids);
+        const res = await loadLibraryPackages(ids);
         updateBookSummary();
-        showToast(`✓ ${count} ilustraciones cargadas: ${names.join(", ")}`, "success", "check-circle");
+        showLoadedToast(res);
       } catch (err) {
         console.error("Error al cargar paquetes:", err);
         showToast("No se pudieron cargar los paquetes: " + (err.message || err), "danger", "exclamation-triangle");
@@ -2259,14 +2274,8 @@ function bindUI() {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
-  // Presentación de cada ilustración del libro: la elegida a mano o, con «alternar», un
-  // reparto barajado entre figura rellena, corona y medallón (nunca dos iguales seguidas)
-  const MIX_USES = ["figura", "anillos", "medallon"];
-  const bookFigureUses = (list, seed) => {
-    if (!bookMixUsesEl?.checked) return list.map(m => m.use);
-    const next = shuffleBag(mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0), MIX_USES, [2, 1.5, 1]);
-    return list.map(m => (MIX_USES.includes(m.use) && m.fig?.cls ? next() : m.use));
-  };
+  const bookFigureUses = (list, seed) =>
+    assignFigureUses(list, !!bookMixUsesEl?.checked, mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0));
 
   const updateBookSummary = () => {
     if (!bookSummaryEl) return;
@@ -2274,7 +2283,8 @@ function bindUI() {
     const margin = bookMargin(total);
     const { wMm, hMm } = getCurrentDoc().page;
     const dpi = parseInt(bookDpiEl?.value, 10) || 300;
-    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi });
+    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi, maxPages: kdpMaxPages(wMm, hMm, bookPaperEl?.value),
+      consecutiveBlanks: blankRun(bookLayout(bookLayoutOpts())) });
     const bad = checks.filter(c => !c.ok);
     bookSummaryEl.innerHTML =
       `${total} páginas · ${wMm}×${hMm} mm · margen ${margin.toFixed(1)} mm · ${dpi} DPI<br>` +
@@ -2283,7 +2293,7 @@ function bindUI() {
     const stickyEl = document.getElementById("bookStickyInfo");
     if (stickyEl) {
       const fmt = presetEl?.querySelector(`sl-option[value="${state.preset}"]`)?.textContent?.trim() || state.preset;
-      stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${bad.length} aviso(s) en el paso 6` : "✅ cumple KDP");
+      stickyEl.textContent = `${total} páginas · ${fmt} · ` + (bad.length ? `⚠️ ${plural(bad.length, "aviso", "avisos")} en «Resumen y portada»` : "✅ cumple KDP");
     }
 
     // Actualizar medidas para Canva
@@ -2297,12 +2307,24 @@ function bindUI() {
     }
     saveBookSettings();
     // Consejos (no bloquean)
-    const tips = [];
-    if (!/^KDP_/.test(state.preset)) tips.push("💡 8.5×11 in es el formato más común en libros de mandalas; A4 y Carta también los acepta KDP.");
+    const inTitle = bookTitleEl?.value?.trim() || "", inSub = bookSubtitleEl?.value?.trim() || "";
+    const tips = kdpTitleIssues({ title: inTitle, subtitle: inSub }).map(m => `⚠️ ${escapeXml(m)}`);
+    const pub = document.getElementById("kdpPublishList");
+    if (pub) {
+      const q = (v) => `<b>${escapeXml(v)}</b>`, who = bookAuthorEl?.value?.trim();
+      pub.innerHTML = [
+        `Tinta negra, papel ${bookPaperEl?.value === "cream" ? "crema" : "blanco"}, sin sangrado, tamaño ${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in.`,
+        bookTitlePageEl?.checked ? `Título idéntico al impreso: ${q(inTitle || resolveTexts(bookTexts, bookLang()).defaultTitle)}${inSub ? `. Subtítulo: ${q(inSub)}` : ""}${who ? `. Autor: ${q(who)}` : ""}.` : "El título y el autor deben coincidir con los de la portada.",
+        "No marques «Low-content»: KDP no suele incluir ahí los libros para colorear.",
+        "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
+        "Revisa todas las páginas en el Print Previewer antes de aprobar.",
+      ].map(x => `<li>${x}</li>`).join("");
+    }
+    if (state.preset === "A4") tips.push("💡 8.5×11 in es el formato más común en libros de mandalas. KDP también acepta A4.");
     if (bookCount() < 40) tips.push(`💡 ${bookCount()} mandalas: con menos de 40 el libro puede parecer corto para su precio.`);
     if (backMode() === "ninguno") {
       tips.push("💡 Doble cara: ideal para lápices de colores. Con marcadores la tinta puede traspasar al dibujo del otro lado.");
-      if (regularCount() > bookCount()) tips.push(`➕ Se añade 1 mandala (${regularCount()} en total) para que la última página no quede en blanco.`);
+      if (regularCount() > bookCount()) tips.push(`➕ Se añade 1 mandala (${regularCount()} en total) para que ${specialOpts().mural ? "las hojas del mural caigan a la derecha y se puedan recortar" : "la última página no quede en blanco"}.`);
       const sp0 = specialOpts();
       if (sp0.mural) tips.push(`⚠️ El mural se recorta: sus ${sp0.mural.cols * sp0.mural.rows} hojas conservan el reverso en blanco. Quita el mural si no quieres ninguna página en blanco.`);
     }
@@ -2310,13 +2332,13 @@ function bindUI() {
     if (state.generatorType !== "classic") tips.push("💡 El libro se dibuja siempre con el motor «Clásico», el más fácil de colorear: no usará el motor que ves ahora en la vista previa.");
     if (state.strokeWidth < 0.45) tips.push("💡 Trazo fino (< 0,45 mm): bonito en pantalla, pero en papel de KDP se ve gris. Prueba «Adulto · Trazo grueso» o sube el grosor.");
     const sp = specialOpts(), extra = [];
-    if (sp.growth) extra.push(`${sp.growth} mandala(s) que crece(n) (${sp.growth * GROWTH_STAGES} págs.)`);
-    if (sp.mystery) extra.push(`${sp.mystery} misterioso(s) + soluciones`);
+    if (sp.growth) extra.push(`${plural(sp.growth, "mandala que crece", "mandalas que crecen")} (${sp.growth * GROWTH_STAGES} págs.)`);
+    if (sp.mystery) extra.push(`${plural(sp.mystery, "misterioso", "misteriosos")} + soluciones`);
     if (sp.nature) extra.push("capítulo de simetrías naturales (4 págs.)");
     if (sp.mural) extra.push(`mural de ${sp.mural.cols}×${sp.mural.rows} hojas + guía`);
     if (extra.length) bookSummaryEl.innerHTML += `<br>✨ ${bookCount()} mandalas + ${extra.join(", ")}.`;
     const chs = chaptersFor(regularCount());
-    if (chs.length) bookSummaryEl.innerHTML += `<br>📚 ${chs.length} capítulos con portadilla: ` + chs.map(c => `${escapeXml(c.title)} (${c.size})`).join(" · ") + ".";
+    if (chs.length) bookSummaryEl.innerHTML += `<br>📚 ${chs.length} capítulos con portadilla: ` + chs.map(c => `${escapeXml(pageTexts(bookLang(), pageTextEdits(bookTexts, bookLang())).chapterTitles[c.key] || c.title)} (${c.size})`).join(" · ") + ".";
     if (tips.length) bookSummaryEl.innerHTML += "<br>" + tips.join("<br>");
     const chosen = chosenFigures();
     const info = document.getElementById("bookImagesInfo");
@@ -2325,11 +2347,11 @@ function bindUI() {
       const byUse = FIGURE_USES.filter(u => u[0] !== "ninguno" && u[0] !== "extra").map(u => [u[1].toLowerCase(), chosen.filter(m => m.use === u[0]).length]).filter(([, n]) => n);
       const extras = userFigures.filter(m => m.use === "extra" && m.fig).length;
       info.innerHTML = chosen.length
-        ? `🖼️ ${chosen.length} imagen(es) elegida(s) a mano (${byUse.map(([t, n]) => `${n} · ${t}`).join(", ")})`
-        : "Ninguna imagen lista: el libro será sólo de mandalas. Para incluir una, elige su uso en «Mis imágenes».";
-      if (extras) info.innerHTML += `<br>🌿 ${extras} ilustración(es) extra en el decorado de las páginas.`;
+        ? `🖼️ ${plural(chosen.length, "imagen elegida", "imágenes elegidas")} a mano (${byUse.map(([t, n]) => `${n} · ${t}`).join(", ")})`
+        : "Ninguna imagen lista: el libro será sólo de mandalas. Para incluir una, elige su uso en la pestaña «Imágenes».";
+      if (extras) info.innerHTML += `<br>🌿 ${plural(extras, "ilustración", "ilustraciones")} extra en el decorado de las páginas.`;
       const pend = pendingFigures();
-      if (pend.length) info.innerHTML += `<br>❌ ${pend.length} no entran (no están listas). Revisa su lista de verificación en «Mis imágenes».`;
+      if (pend.length) info.innerHTML += `<br>❌ ${plural(pend.length, "no entra (no está lista)", "no entran (no están listas)")}. Revisa su lista de verificación en la pestaña «Imágenes».`;
     }
     const slots = bookFigureSlots(chosen, bookCount());
     if (chosen.length > slots) bookSummaryEl.innerHTML += `<br>🎲 ${slots} de ${chosen.length} ilustraciones entran en este libro (otra selección con cada número de diseño).`;
@@ -2349,13 +2371,13 @@ function bindUI() {
     const b3 = document.getElementById("stepBadge3");
     if (b3) {
       const share = Math.round(parseFloat(bookFigureShareEl?.value || "0.5") * 100);
-      b3.textContent = chosen.length ? `${chosen.length} ilustraciones (${share}%)` : "Sin ilustraciones";
+      b3.textContent = chosen.length ? `${plural(chosen.length, "ilustración", "ilustraciones")} (${share} %)` : "Sin ilustraciones";
     }
 
     const b4 = document.getElementById("stepBadge4");
     if (b4) {
       const spParts = [];
-      if (sp.mystery) spParts.push(`${sp.mystery} misteriosos`);
+      if (sp.mystery) spParts.push(plural(sp.mystery, "misterioso", "misteriosos"));
       if (sp.mural) spParts.push(`Mural ${sp.mural.cols}×${sp.mural.rows}`);
       if (sp.growth) spParts.push(`Crece (${sp.growth * 4} págs)`);
       if (sp.nature) spParts.push("Naturaleza");
@@ -2366,11 +2388,17 @@ function bindUI() {
     if (b5) {
       const titleStr = (bookTitleEl?.value || "").trim();
       const langStr = (bookLanguageEl?.value || "es") === "en" ? "EN" : "ES";
-      b5.textContent = `${titleStr ? titleStr.slice(0, 15) : "Sin título"} · ${langStr}`;
+      b5.textContent = `${titleStr || "Sin título"} · ${langStr}`;
     }
+
+    const b7 = document.getElementById("stepBadge7");
+    if (b7) b7.textContent = { negro: "Reverso negro", ninguno: "Doble cara" }[backMode()] || "Reverso blanco";
 
     const b6 = document.getElementById("stepBadge6");
     if (b6) b6.textContent = `${total} págs ${bad.length ? "⚠️ avisos" : "✅ listo"}`;
+
+    const textsInfo = document.getElementById("bookTextsInfo"), nTexts = countTextEdits(bookTexts, bookLang());
+    if (textsInfo) textsInfo.textContent = nTexts ? `${plural(nTexts, "texto cambiado", "textos cambiados")} por ti.` : "Derechos, dedicatoria, bienvenida, capítulos, reseña…";
 
     // Actualizar Ficha de Receta en Vivo (Live Recipe)
     const recipeTotalEl = document.getElementById("recipeTotalPages");
@@ -2405,7 +2433,7 @@ function bindUI() {
         addPill(`${chosen.length} ilustraciones`, "image", 3);
       }
       if (sp.mystery) {
-        addPill(`${sp.mystery} misteriosos`, "star-fill", 4, "star", "mystery");
+        addPill(plural(sp.mystery, "misterioso", "misteriosos"), "star-fill", 4, "star", "mystery");
       }
       if (sp.mural) {
         addPill(`Mural ${sp.mural.cols}×${sp.mural.rows}`, "grid-1x2", 4, "", "mural");
@@ -2417,7 +2445,7 @@ function bindUI() {
         addPill("Naturaleza", "flower1", 4, "", "nature");
       }
       const backText = backMode() === "negro" ? "Reverso negro" : (backMode() === "ninguno" ? "Doble cara" : "Reverso blanco");
-      addPill(backText, "shield-check", 5);
+      addPill(backText, "shield-check", 7);
       addPill("Medidas de portada", "palette", 6);
     }
     bookPreview?.schedule();
@@ -2508,8 +2536,8 @@ function bindUI() {
     const chosenUses = bookFigureUses(chosen, baseSeed);
     const vary = bookVaryEl.checked;
     // lang: idioma de los rótulos impresos dentro de las páginas (crece, misterio, mural…)
-    const lang = bookLanguageEl?.value || "es";
-    const base = { ...buildOpts(state), lang };
+    const lang = bookLang(), texts = pageTextEdits(bookTexts, lang);
+    const base = { ...buildOpts(state), lang, texts };
     const comps = allowedCompositions();
     const {
       prof, prod, theme, styles: stylesToUse, styleWeights: styleWeightsToUse,
@@ -2590,8 +2618,10 @@ function bindUI() {
         const o = { ...base, seed, complexity: pg.complexity, petals: pg.petals, styleMode: pg.styleMode,
           frameStyle: specialFrame,
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
-          ...(pg.silhouette ? { silhouette: pg.silhouette } : {}) };
-        log({ composition: specialLabel(special), style: o.styleMode, image: "", source: "" });
+          ...(pg.silhouette ? { silhouette: pg.silhouette } : {}),
+          // El mural se decora con los motivos del tema, como el resto del libro
+          ...(theme?.scatterTheme ? { motifTheme: theme.scatterTheme } : {}) };
+        log({ composition: specialLabel(special, texts), style: o.styleMode, image: "", source: "" });
         return o;
       }
       // Mismo redondeo de pétalos que la vista previa en calidad alta (WYSIWYG)
@@ -2624,7 +2654,7 @@ function bindUI() {
     // Propuestas de página nuevas, con la dificultad de la página de referencia
     const freshPages = (n, seed, like = null) => planBook({ ...planOpts, count: n, seed, images: 0, chapters: [], difficulty: "fija" })
       .map(({ chapter, ...p }) => ({ ...p, centerArt: null, ...(like ? { complexity: like.complexity, strokeScale: like.strokeScale } : {}) }));
-    const classicFn = withSpecialPages(getGeneratorFn("classic"));
+    const classicFn = withSpecialPages(generateMandalaClassic);
     const generatorFn = (doc, o) => (o.design ? paintDesign(doc, o, o.design, true) : classicFn(doc, o));
     return { count, baseSeed, plan, autoPlan, edits, pins, overrides, makeOpts, optsFor, freshPages, ovKey, sourceLog, isClassic, comps, generatorFn,
       locked: (i) => pins.has(ovKey(i)) };
@@ -2639,7 +2669,6 @@ function bindUI() {
   let reviewToken = 0;
   let reviewAbort = null; // detiene el control de calidad si se cierra la ventana
 
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const editSummary = (w, autoPlan) => {
     const { removed, added, moved } = editCounts(autoPlan, w.edits);
     const changed = [...w.overrides.keys()].filter(k => !w.auto.has(k)).length;
@@ -2719,7 +2748,7 @@ function bindUI() {
   const twinTargets = (book, twins) => curatorTwinTargets(twins, (k) => book.plan[k].special?.group == null && !book.locked(k));
 
   const pageLabel = (opts) => opts.special
-    ? `✨ ${specialLabel(opts.special)}`
+    ? `✨ ${specialLabel(opts.special, opts.texts)}`
     : (opts.from === "favorito" ? "❤ Favorito · " : opts.from === "diseno" ? "Tu diseño · " : "") + `${COMP_NAMES[opts.figure ? "figura" : opts.figureRing ? "anillos" : opts.composition] || opts.composition || ""} · ${STYLE_NAMES[opts.styleMode] || opts.styleMode || ""}`;
 
   // ---------- Curaduría automática (bookCurator.js) ----------
@@ -2789,7 +2818,8 @@ function bindUI() {
     const { uid, chapter, ...pg } = book.plan[i];
     // Las soluciones citan páginas y dibujos de los misteriosos
     const refs = pg.special?.type === "solutions" ? book.makeOpts(i).special.entries : 0;
-    return JSON.stringify([env, pg, book.overrides.get(book.ovKey(i)) || 0, refs]);
+    // Los textos editados sólo cambian las páginas especiales
+    return JSON.stringify([env, pg, book.overrides.get(book.ovKey(i)) || 0, refs, pg.special ? pageTextEdits(bookTexts, bookLang()) : 0]);
   };
   const measureOf = (key, svg, opts) => {
     if (!measures.has(key)) {
@@ -2889,7 +2919,6 @@ function bindUI() {
   };
 
   // ---------- Vista previa del libro (la hoja grande con la pestaña «Libro KDP» abierta) ----------
-  const sideTabs = document.getElementById("sideTabs");
   const bookPosEl = document.getElementById("bookPos"), bookPosPdfEl = document.getElementById("bookPosPdf");
   const bookPageInfoEl = document.getElementById("bookPageInfo"), bookSwapBtn = document.getElementById("bookSwap");
   let bookPage = 0, bookDraw = 0, bookTimer = null, bookShow = null, bookUid = null; // bookUid: la página a la vista
@@ -2956,8 +2985,49 @@ function bindUI() {
   for (const [el, type] of [[bookGrowthEl, "grow"], [bookMysteryEl, "mystery"], [bookNatureEl, "nature"], [bookMuralEl, "mural"]]) {
     el?.addEventListener("sl-change", () => bookPreview.show(type));
   }
+  // ---------- Textos del libro ----------
+  const textsDialog = setupBookTextsDialog({
+    get: () => bookTexts,
+    set: (edits) => { bookTexts = edits; saveBookSettings(); },
+    lang: bookLang,
+    onChange: () => { updateBookSummary(); if (reviewDialog?.open) syncEditor(); },
+    hasChapter: (key) => buildBook().plan.some(p => p.special?.type === "chapter" && p.special.title === pageTexts("es").chapterTitles[key]),
+    draw: (page, field) => {
+      const type = field.special || page.special, { wMm, hMm } = getCurrentDoc().page;
+      if (type) {
+        // Página real del libro; en los capítulos, la del título que se está editando
+        const book = buildBook(), of = book.plan.map((p, i) => ({ sp: p.special, i })).filter(({ sp }) => sp?.type === type && (type !== "mural" || sp.guide));
+        const own = field.chapter && pageTexts("es").chapterTitles[field.chapter];
+        const hit = of.find(({ sp }) => sp.title === own) || of[0];
+        if (!hit) return null;
+        const box = document.createElement("div");
+        box.innerHTML = pageSvg(book, hit.i).sheet;
+        return box.firstElementChild;
+      }
+      const pxPerMm = 150 / 25.4, canvas = document.createElement("canvas");
+      canvas.width = Math.round(wMm * pxPerMm); canvas.height = Math.round(hMm * pxPerMm);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawTextPage(ctx, page.id, { wMm, hMm, marginMm: bookMargin(bookPageCount(bookLayoutOpts())), pxPerMm }, {
+        title: (bookTitleEl?.value || "").trim(), subtitle: (bookSubtitleEl?.value || "").trim(), author: (bookAuthorEl?.value || "").trim(),
+        texts: resolveTexts(bookTexts, bookLang()) });
+      return canvas;
+    },
+  });
+  for (const id of ["btnEditTexts", "edTexts"]) document.getElementById(id)?.addEventListener("click", () => textsDialog.open());
   const SESSION_TAB = "mandala_tab";
-  const enterTab = (name) => {
+  const panels = [...document.querySelectorAll(".panel")], navButtons = [...document.querySelectorAll("#mainNav button")];
+  const btnPanel = document.getElementById("btnPanel"), PANEL_KEY = "mandala_panel_hidden";
+  const setPanelHidden = (hidden) => {
+    document.body?.classList.toggle("panel-hidden", hidden);
+    if (btnPanel) btnPanel.label = hidden ? "Mostrar el panel" : "Ocultar el panel";
+    try { localStorage.setItem(PANEL_KEY, hidden ? "1" : ""); } catch (_) {}
+  };
+  btnPanel?.addEventListener("click", () => setPanelHidden(!document.body.classList.contains("panel-hidden")));
+  try { if (localStorage.getItem(PANEL_KEY)) setPanelHidden(true); } catch (_) {}
+  enterTab = (name) => {
+    panels.forEach(p => { p.hidden = p.dataset.panel !== name; });
+    navButtons.forEach(b => { if (b.dataset.panel === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     try { sessionStorage.setItem(SESSION_TAB, name); } catch (_) {}
     const was = inBook();
     document.body?.classList.toggle("in-book", name === "libro");
@@ -2970,7 +3040,7 @@ function bindUI() {
     }
     if (was !== inBook()) render();
   };
-  sideTabs?.addEventListener("sl-tab-show", (e) => enterTab(e.detail?.name));
+  navButtons.forEach(b => b.addEventListener("click", () => { setPanelHidden(false); showTab(b.dataset.panel); }));
   document.getElementById("goToBook")?.addEventListener("click", () => { bookPage = 0; showTab("libro"); });
   document.getElementById("figuresToBook")?.addEventListener("click", () => {
     const at = buildBook().plan.findIndex(p => p.centerArt);
@@ -2979,7 +3049,7 @@ function bindUI() {
   });
   try {
     const tab = sessionStorage.getItem(SESSION_TAB);
-    if (tab === "libro" || tab === "imagenes") customElements.whenDefined("sl-tab-group").then(() => sideTabs.updateComplete).then(() => showTab(tab));
+    if (tab === "libro" || tab === "imagenes") showTab(tab);
   } catch (_) {}
 
   // Barajar: el mismo libro con otros dibujos. Se puede volver, con los cambios hechos a mano
@@ -3394,7 +3464,8 @@ function bindUI() {
         blackBack: backMode() === "negro",
         marginMm,
         dpi: parseInt(bookDpiEl?.value, 10) || 300,
-        language: bookLanguageEl?.value || "es",
+        language: bookLang(),
+        texts: bookTexts,
         onProgress: progress,
         signal,
       });
@@ -3413,9 +3484,9 @@ function bindUI() {
       }
       const qa = curated?.after;
       const qaMsg = qa?.mean != null
-        ? ` Control de calidad: ${curated.changes.size} página(s) rehecha(s); media ${Math.round(qa.mean)}/100` +
-          (qa.weak.length ? `, ${qa.weak.length} aún floja(s): revísalas en «Editar páginas».` : ", ninguna floja.") +
-          (qa.twins.length ? ` ${qa.twins.length} par(es) de páginas aún parecidas.` : "")
+        ? ` Control de calidad: ${plural(curated.changes.size, "página rehecha", "páginas rehechas")}; media ${Math.round(qa.mean)}/100` +
+          (qa.weak.length ? `, ${qa.weak.length === 1 ? "1 aún floja: revísala" : `${qa.weak.length} aún flojas: revísalas`} en «Editar páginas».` : ", ninguna floja.") +
+          (qa.twins.length ? ` ${plural(qa.twins.length, "par", "pares")} de páginas aún parecidas.` : "")
         : "";
       // El resumen de calidad se muestra siempre: «listo» sólo si no quedan páginas flojas ni gemelas
       const pending = (qa?.weak?.length || 0) + (qa?.twins?.length || 0);
@@ -3456,7 +3527,7 @@ function bindUI() {
     [bookTitleEl, bookSubtitleEl, bookAuthorEl].forEach(el =>
       el && el.addEventListener("sl-input", saveBookSettings));
     // Cualquier otro cambio en la pestaña del libro también se guarda
-    document.querySelector('sl-tab-panel[name="libro"]')?.addEventListener("sl-change", saveBookSettings);
+    document.querySelector('.panel[data-panel="libro"]')?.addEventListener("sl-change", saveBookSettings);
     // Estilos, marcos y afinado cambian el plan: los cambios hechos a mano en la revisión ya no valen
     document.querySelectorAll(".bookStyle, .bookFrame").forEach(b => b.addEventListener("sl-change", () => {
       updateReviewInfo(); updateBookSummary();
@@ -3466,6 +3537,7 @@ function bindUI() {
     syncProfileUI();
     updateThemeActionUI();
     bookPagesEl.addEventListener("sl-input", updateBookSummary);
+    [bookTitleEl, bookSubtitleEl, bookAuthorEl].forEach(el => el?.addEventListener("sl-input", updateBookSummary));
     updateBookSummary();
   }
 
@@ -3513,6 +3585,9 @@ function bindUI() {
       href: m.fig?.href || "",
       stampHref: m.fig?.stampHref || "",
       stampV: m.fig?.stampV,
+      thinHref: m.fig?.thinHref,
+      thinV: m.fig?.thinV,
+      noPage: m.fig?.noPage,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
     }));
 
@@ -3552,7 +3627,7 @@ function bindUI() {
       bindUI();
     }
     if (data.bookSettings) {
-      applyBookSettings(data.bookSettings);
+      applyBookSettings({ texts: {}, ...data.bookSettings }); // un proyecto sin textos propios usa los de serie
       saveBookSettings();
     }
     if (Array.isArray(data.userFigures)) {
@@ -3566,6 +3641,9 @@ function bindUI() {
           href: f.href,
           stampHref: f.stampHref || f.href,
           stampV: f.stampV,
+          thinHref: f.thinHref,
+          thinV: f.thinV,
+          noPage: f.noPage,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),
           w: f.w || 100,
           h: f.h || 100,

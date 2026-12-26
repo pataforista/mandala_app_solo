@@ -25,3 +25,32 @@ test("sw.js: no guarda respuestas redirigidas (Cloudflare Pages), que romperían
   assert.match(sw, /cache\.put\(e\.url, await plain\(res\)\)/);
   assert.ok(!/\.addAll\(/.test(sw), "addAll guarda las respuestas tal cual, redirigidas incluidas");
 });
+
+test("sw.js: un paquete de figuras cambiado se descarga a la primera; sin conexión sirve la copia vieja", async () => {
+  const { packageFiles } = await import("../scripts/sw-revisions.mjs");
+  const vm = await import("node:vm");
+  const src = fs.readFileSync("sw.js", "utf8"), file = "assets/figuras-dinosaurios.json";
+  assert.ok(packageFiles().includes(file) && src.includes(`'${file}': '${fileRevision(file)}'`), "ejecuta «npm run sw:rev»");
+  const store = new Map(), listeners = {}, bare = (u) => u.split("?")[0], url = (r) => typeof r === "string" ? r : r.url;
+  const cache = {
+    match: async (r, o) => { for (const [k, v] of store) if (o?.ignoreSearch ? bare(k) === bare(url(r)) : k === url(r)) return v.clone(); },
+    keys: async (r) => [...store.keys()].filter(k => bare(k) === bare(url(r))).map(u => new Request(u)),
+    delete: async (r) => store.delete(url(r)), put: async (r, v) => { store.set(url(r), v); },
+  };
+  let online = true, body = "v1", hits = 0;
+  const load = (code) => vm.runInNewContext(code, {
+    self: { addEventListener: (n, f) => { listeners[n] = f; }, registration: { scope: "https://app.test/m/" }, location: { origin: "https://app.test" } },
+    caches: { open: async () => cache }, fetch: async () => { hits++; if (!online) throw new TypeError("sin red"); return new Response(body); }, URL, Request, Response, setTimeout, Set, Promise,
+  });
+  const get = async () => {
+    let answer; const waits = [];
+    listeners.fetch({ request: new Request(`https://app.test/m/${file}`), respondWith: (p) => { answer = p; }, waitUntil: (p) => waits.push(p) });
+    const text = await (await answer).text(); await Promise.all(waits); return text;
+  };
+  load(src);
+  assert.equal(await get(), "v1"); assert.equal(await get(), "v1"); assert.equal(hits, 1, "la segunda vez sale de la copia, sin volver a descargar");
+  load(src.replace(fileRevision(file), "otra")); body = "v2"; online = false;
+  assert.equal(await get(), "v1", "sin conexión, la copia anterior");
+  online = true;
+  assert.equal(await get(), "v2", "versión nueva a la primera"); assert.equal(store.size, 1, "la copia anterior se borra");
+});

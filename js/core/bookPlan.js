@@ -84,7 +84,7 @@ export const BOOK_THEMES = {
     backgrounds: ["ondas", "escamas", "oceano"],
     scatterTheme: "oceano",
     titlePreset: {
-      title: "Mándalas del Océano",
+      title: "Mandalas del Océano",
       subtitle: "Criaturas Marinas, Arrecifes y Serenidad"
     }
   },
@@ -97,7 +97,7 @@ export const BOOK_THEMES = {
     backgrounds: ["flor_vida", "hojas", "vinas", "bosque"],
     scatterTheme: "bosque",
     titlePreset: {
-      title: "Mándalas del Bosque Encantado",
+      title: "Mandalas del Bosque Encantado",
       subtitle: "Fauna Silvestre, Hojas Botánicas y Paz Natural"
     }
   },
@@ -110,7 +110,7 @@ export const BOOK_THEMES = {
     backgrounds: ["sol", "mosaico", "espacio", "cielo"],
     scatterTheme: "espacio",
     titlePreset: {
-      title: "Mándalas del Cosmos",
+      title: "Mandalas del Cosmos",
       subtitle: "Viaje Geométrico a Través de las Estrellas y Galaxias"
     }
   },
@@ -123,7 +123,7 @@ export const BOOK_THEMES = {
     backgrounds: ["sol", "flor_vida", "mosaico", "mistico", "cielo"],
     scatterTheme: "mistico",
     titlePreset: {
-      title: "Mándalas Místicos y Sagrados",
+      title: "Mandalas Místicos y Sagrados",
       subtitle: "Símbolos Alquímicos, Tarot y Geometría Secreta"
     }
   },
@@ -136,8 +136,61 @@ export const BOOK_THEMES = {
     backgrounds: ["escamas", "sol", "mosaico", "mitologia"],
     scatterTheme: "mitologia",
     titlePreset: {
-      title: "Mándalas Mitológicos y Criaturas Legendarias",
+      title: "Mandalas Mitológicos y Criaturas Legendarias",
       subtitle: "Bestias Fantásticas, Dragones y Símbolos Ancestrales"
+    }
+  },
+  // Lugares del mundo: cada uno con su paquete, sus adornos sueltos (SCATTER_THEMES) y su libro.
+  egipto: {
+    name: "Egipto Antiguo",
+    description: "Mandalas del Nilo: esfinge, faraones, Anubis, Bastet, escarabajos, lotos y pirámides",
+    packages: ["egipto"],
+    styles: ["geometric", "yantra", "floral", "azteca"],
+    styleWeights: [2.5, 1.5, 1.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "egipto"],
+    scatterTheme: "egipto",
+    titlePreset: {
+      title: "Mandalas del Antiguo Egipto",
+      subtitle: "Faraones, Dioses del Nilo y Flores de Loto para Colorear"
+    }
+  },
+  mexico: {
+    name: "México",
+    description: "Mandalas mexicanos: calaveras de azúcar, ajolotes, alebrijes, cempasúchil, nopales y pirámides",
+    packages: ["mexico"],
+    styles: ["azteca", "floral", "geometric"],
+    styleWeights: [2.5, 2.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "mexico"],
+    scatterTheme: "mexico",
+    titlePreset: {
+      title: "Mandalas de México",
+      subtitle: "Calaveras, Alebrijes, Ajolotes y Cempasúchil para Colorear"
+    }
+  },
+  colombia: {
+    name: "Colombia",
+    description: "Mandalas colombianos: orquídeas, café, guacamayas, cóndor, mochila wayuu, chiva y sombrero vueltiao",
+    packages: ["colombia"],
+    styles: ["floral", "geometric", "azteca"],
+    styleWeights: [3, 1.5, 1],
+    backgrounds: ["sol", "mosaico", "escamas", "colombia"],
+    scatterTheme: "colombia",
+    titlePreset: {
+      title: "Mandalas de Colombia",
+      subtitle: "Orquídeas, Café, Fauna y Artesanía para Colorear"
+    }
+  },
+  japon: {
+    name: "Japón",
+    description: "Mandalas japoneses: gato de la fortuna, zorros, carpas, grullas, cerezos en flor y pagodas",
+    packages: ["japon"],
+    styles: ["sashiko", "floral", "geometric"],
+    styleWeights: [3, 2, 1],
+    backgrounds: ["ondas", "escamas", "sol", "japon"],
+    scatterTheme: "japon",
+    titlePreset: {
+      title: "Mandalas de Japón",
+      subtitle: "Cerezos en Flor, Animales de la Suerte y Paisajes para Colorear"
     }
   },
   prehistorico: {
@@ -149,21 +202,8 @@ export const BOOK_THEMES = {
     backgrounds: ["escamas", "sol", "prehistorico", "hojas"],
     scatterTheme: "prehistorico",
     titlePreset: {
-      title: "Mándalas de Dinosaurios",
+      title: "Mandalas de Dinosaurios",
       subtitle: "Gigantes Prehistóricos, Helechos y Huellas para Colorear"
-    }
-  },
-  zentangle: {
-    name: "Animales con texturas",
-    description: "Animales con textura zentangle en coronas y medallones, con hojas y setas de fondo",
-    packages: ["zentangle", "naturaleza"],
-    styles: ["floral", "celtico", "islamico", "sashiko"],
-    styleWeights: [2, 1.5, 1, 1],
-    backgrounds: ["flor_vida", "mosaico", "bosque", "vinas"],
-    scatterTheme: "bosque",
-    titlePreset: {
-      title: "Animales con Texturas",
-      subtitle: "Mándalas y Texturas para Colorear con Calma",
     }
   },
   infantil: {
@@ -175,7 +215,7 @@ export const BOOK_THEMES = {
     backgrounds: ["dulce", "cielo", "infantil", "flor_vida"],
     scatterTheme: "infantil",
     titlePreset: {
-      title: "Mis Mándalas de Animales",
+      title: "Mis Mandalas de Animales",
       subtitle: "Libro para Colorear para Niños",
     }
   },
@@ -433,6 +473,24 @@ export function weightCopies(options, weights) {
   return raw.map(w => (w > 0 ? Math.max(1, Math.round(w * Math.max(1, scale))) : 0));
 }
 
+/**
+ * Presentación de cada ilustración del libro: la elegida a mano o, con «alternar», un reparto
+ * barajado entre figura rellena, corona y medallón, sin repetir dos seguidas. Las figuras de
+ * trazo muy denso (fig.noPage) sólo van en corona o medallón.
+ */
+export function assignFigureUses(list, mix, rng) {
+  if (!mix) return list.map(m => m.use);
+  const all = ["figura", "anillos", "medallon"], next = shuffleBag(rng, all, [2, 1.5, 1]);
+  let last = null;
+  return list.map(m => {
+    if (!all.includes(m.use) || !m.fig?.cls) return m.use;
+    let u = next();
+    for (let k = 0; k < 6 && u === last; k++) u = next();
+    if (m.fig.noPage && u === "figura") u = last === "anillos" ? "medallon" : "anillos";
+    return (last = u);
+  });
+}
+
 /** Bolsa barajada: reparte todas las opciones antes de repetir; evita repetir la anterior. */
 export function shuffleBag(rng, options, weights = null) {
   // Los pesos se traducen en copias: peso 2 ⇒ aparece el doble de veces por ronda
@@ -566,8 +624,11 @@ export function planBook(opts) {
   // página anterior (nunca dos seguidos iguales, que es lo que pide el plan)
   let k0 = 0, lastFrame = null;
   const pickFrame = (style) => {
-    const f0 = nextFrame(), ok = framesFor(style, frames);
-    let f = ok.includes(f0) && f0 !== lastFrame ? f0 : null;
+    // «Sin marco» sienta bien a cualquier estilo y puede repetirse: no es un adorno que canse. Antes
+    // quedaba fuera de los estilos sin afinidad y casi todo el libro floral salía enmarcado
+    const f0 = nextFrame(), fit = framesFor(style, frames);
+    const ok = frames.includes("ninguno") && !fit.includes("ninguno") ? [...fit, "ninguno"] : fit;
+    let f = ok.includes(f0) && (f0 === "ninguno" || f0 !== lastFrame) ? f0 : null;
     if (!f) {
       const other = ok.filter(x => x !== lastFrame);
       const pool = other.length ? other : ok;
@@ -691,7 +752,9 @@ export function muralTilePositions(total, { mystery = 0, mural = null } = {}) {
  * reparte la complejidad sobre el libro COMPLETO (la última página es la más difícil).
  *  - growth: nº de secuencias «mandala que crece» (GROWTH_STAGES páginas seguidas cada una)
  *  - mystery: nº de mandalas misteriosos (repartidos; las soluciones van al final)
- *  - nature: capítulo de simetrías naturales (bloque de 4 páginas hacia el 60 % del libro)
+ *  - nature: capítulo de simetrías naturales (bloque de 4 páginas hacia el 60 % del libro; con
+ *    capítulos, entre los dos más cercanos a ese punto)
+ * Las que crecen y las misteriosas no van pegadas a otra especial y usan el estilo de su capítulo.
  *  - mural: { cols, rows } o null (hoja guía + hojas, al final: es el gran cierre)
  * Las páginas de un mismo grupo (secuencia o mural) comparten semilla y complejidad:
  * si no, la etapa 3 no sería «el mismo mandala» que la 2.
@@ -708,38 +771,60 @@ export function addSpecialPages(plan, opts = {}) {
   const sub = (k) => ((seed >>> 0) * 31 + 0x9E3779B1 * (k + 1)) >>> 0;
   const blank = { composition: "centro", frameStyle: "ninguno", centerArt: null, strokeScale: 1, complexity: baseComplexity };
   const pages = plan.map(p => ({ ...p }));
-  // Insertar sin partir un bloque (secuencia que crece) por la mitad
-  const insertAt = (idx, block) => {
-    let i = Math.max(0, Math.min(pages.length, idx));
-    while (i > 0 && i < pages.length && pages[i].special?.group != null && pages[i - 1].special?.group === pages[i].special.group) i++;
-    pages.splice(i, 0, ...block);
+  const chaptered = pages.some(p => p.chapter);
+  // Hueco más cercano a idx que no parte un bloque ni deja dos páginas especiales seguidas (si el
+  // libro es tan corto que no hay ninguno, basta con no partir bloques). Con capítulos, nunca
+  // antes del primero: quedaría fuera de todos
+  const slot = (idx) => {
+    const lo = chaptered ? 1 : 0;
+    const block = (p) => p?.special?.group ?? (p?.special?.type === "nature" ? "nature" : null);
+    const whole = (i) => !(i > 0 && i < pages.length && block(pages[i]) != null && block(pages[i - 1]) === block(pages[i]));
+    const apart = (i) => !pages[i - 1]?.special && !pages[i]?.special;
+    const at = Math.max(lo, Math.min(pages.length, idx));
+    for (const ok of [(i) => whole(i) && apart(i), whole]) for (let d = 0; d <= pages.length; d++) for (const i of [at + d, at - d]) {
+      if (i >= lo && i <= pages.length && ok(i)) return i;
+    }
+    return pages.length;
+  };
+  // Estilo de una página especial: el sorteado o, si no es del capítulo donde cae, uno de los suyos
+  const styleAt = (i) => {
+    const drawn = nextStyle(), key = pages.slice(0, i).findLast(p => p.chapter)?.chapter.key;
+    if (key == null) return drawn;
+    const own = [...new Set(pages.filter(p => p.chapter?.key === key).map(p => p.styleMode))];
+    return own.includes(drawn) ? drawn : own[Math.floor(rng() * own.length)];
   };
   let key = 0;
 
+  // La naturaleza es un bloque propio: con capítulos va entre dos de ellos, no en medio de uno
+  if (nature) {
+    const goal = Math.round(pages.length * 0.6);
+    const seams = pages.map((p, i) => (i && p.chapter?.first ? i : -1)).filter(i => i > 0);
+    const at = seams.length ? seams.reduce((a, b) => (Math.abs(b - goal) < Math.abs(a - goal) ? b : a)) : goal;
+    pages.splice(at, 0, ...NATURE_ORDER.map((kind) => ({
+      ...blank, seed: sub(key++), styleMode: "floral", petals: 12, special: { type: "nature", kind },
+    })));
+  }
   for (let g = 0; g < growth; g++) {
-    const s = sub(key++), styleMode = nextStyle(), pet = nextPetals();
+    const at = slot(Math.round(((g + 0.5) * pages.length) / growth));
+    const s = sub(key++), styleMode = styleAt(at), pet = nextPetals();
     const block = Array.from({ length: GROWTH_STAGES }, (_, st) => ({
       ...blank, seed: s, styleMode, petals: pet, frameStyle: "redondeado",
       special: { type: "grow", group: `g${g}`, stage: st, of: GROWTH_STAGES },
     }));
-    insertAt(Math.round(((g + 0.5) * pages.length) / growth), block);
+    pages.splice(at, 0, ...block);
   }
   const shapes = MYSTERY_ORDER.slice();
   for (let i = shapes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [shapes[i], shapes[j]] = [shapes[j], shapes[i]]; }
   for (let k = 0; k < mystery; k++) {
-    insertAt(Math.round(((k + 0.75) * pages.length) / (mystery + 0.5)), [{
-      ...blank, seed: sub(key++), styleMode: nextStyle(), petals: 16,
+    const at = slot(Math.round(((k + 0.75) * pages.length) / (mystery + 0.5)));
+    pages.splice(at, 0, {
+      ...blank, seed: sub(key++), styleMode: styleAt(at), petals: 16,
       special: { type: "mystery", shape: shapes[k % shapes.length], n: 0, of: mystery },
-    }]);
+    });
   }
   // Numeración en orden de aparición (las inserciones no siguen el orden del libro)
   let mk = 0;
   for (const p of pages) if (p.special?.type === "mystery") p.special.n = ++mk;
-  if (nature) {
-    insertAt(Math.round(pages.length * 0.6), NATURE_ORDER.map((kind) => ({
-      ...blank, seed: sub(key++), styleMode: "floral", petals: 12, special: { type: "nature", kind },
-    })));
-  }
   if (mural) {
     const s = sub(key++), styleMode = nextStyle(), pet = nextPetals();
     const group = "mural";

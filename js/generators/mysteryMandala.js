@@ -10,7 +10,7 @@
 import { mulberry32 } from "../core/prng.js";
 import { pageTexts } from "../core/pageTexts.js";
 import { PathBuilder } from "../core/pathBuilder.js";
-import { svgText, wrapLines } from "../core/svgText.js";
+import { svgText, wrapLines, fitSize } from "../core/svgText.js";
 import { maskTest } from "./mysteryMasks.js";
 
 const TAU = Math.PI * 2;
@@ -324,7 +324,7 @@ export function generateMysteryMandala(doc, opts) {
 
   if (instructions && !opts.radius) {
     // Cortada al ancho útil: en una línea no cabía en 6×9; si ocupa dos, sube la primera
-    const lines = wrapLines(pageTexts(opts.lang).mysteryHint, page.wMm - 2 * m - 10, 3.4);
+    const lines = wrapLines(pageTexts(opts.lang, opts.texts).mysteryHint, page.wMm - 2 * m - 10, 3.4);
     lines.forEach((l, i) => out.push(svgText(page.wMm / 2, page.hMm - m - 5 - (lines.length - 1 - i) * 4.4, l, { size: 3.4, italic: true })));
   }
   doc.body.push(...out);
@@ -336,10 +336,11 @@ export function generateMysteryMandala(doc, opts) {
  * Página de soluciones: miniaturas resueltas de cada mandala misterioso del libro.
  * entries: [{ label, shape, seed, complexity }]
  */
-export function generateMysterySolutions(doc, { entries = [], stroke = "#000", lang = "es" } = {}) {
+export function generateMysterySolutions(doc, { entries = [], stroke = "#000", lang = "es", texts = null } = {}) {
   const page = doc.page;
   const m = Number.isFinite(page.marginMm) ? page.marginMm : 10;
-  doc.body.push(svgText(page.wMm / 2, m + 12, pageTexts(lang).solutionsTitle, { size: 6, weight: "bold" }));
+  const heading = pageTexts(lang, texts).solutionsTitle;
+  doc.body.push(svgText(page.wMm / 2, m + 12, heading, { size: fitSize(heading, page.wMm - 2 * m, 6), weight: "bold" }));
   if (!entries.length) return doc;
   const cols = entries.length <= 2 ? entries.length : entries.length <= 6 ? 2 : 3;
   const rows = Math.ceil(entries.length / cols);

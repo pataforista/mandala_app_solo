@@ -80,6 +80,7 @@ dibujos con IA debe comprobar los términos de la herramienta para uso comercial
 |---|---|
 | `scripts/exportZenFigures.mjs` | Convierte figuras (del motor de Zentangle o SVG) en un paquete importable |
 | `scripts/importSheet.mjs` | Separa los animales de una lámina de línea y los empaqueta como figuras |
+| `scripts/drawFigures.mjs` | Figuras propias para mandala dibujadas por código (simétricas o radiales; los dibujos están en `scripts/arte/`); `--only espacio` rehace un paquete, `--sheet x.png` saca una lámina |
 | `scripts/checkFigures.mjs` | Semáforo de coloreabilidad de un paquete (zonas cerradas ≥ 4 mm a 45 mm de alto) |
 | `scripts/svgPath.mjs` | Lector de SVG → comandos M/L/Q/C/Z |
 | `scripts/zenOverrides.mjs` | Figuras redibujadas por código (ufo, greyalien, pulpo, wendigo, conejo, mosasaurio, terópodos) |
@@ -87,8 +88,7 @@ dibujos con IA debe comprobar los términos de la herramienta para uso comercial
 | `js/generators/figureFill.js` | `drawRingGaps` (huecos de la corona), `drawMedallionWeb`, relleno de figura |
 | `js/generators/pageComposer.js` | Composición «anillos» y motivos de relleno (palmera, helecho, huevo, huella, pterosaurio) |
 | `js/core/geometry.js` | `enclosingCircle`: encaja una figura en un medallón |
-| `assets/figuras-zentangle.json` | Paquete actual (41 figuras) |
-| `assets/adornos-infantiles.json`, `assets/adornos-naturaleza.json` | Adornos de fondo (78 y 72 ilustraciones extra) |
+| `assets/adornos-infantiles.json`, `assets/adornos-naturaleza.json` | Adornos de fondo (74 y 97 ilustraciones extra, dibujadas en `scripts/arte/adornos.mjs`) |
 | `docs/FIGURAS_ZENTANGLE.md` | Cómo funciona todo, con sus límites |
 
 Pruebas: `npm test`.
@@ -99,3 +99,5 @@ Pruebas: `npm test`.
 - Los **dibujos de dinosaurios hechos por código** son el punto débil: legibles, pero sin la gracia de un dibujo
   hecho por una persona. Los íconos de `zenIcons.mjs` (braquiosaurio, estegosaurio, T. rex, triceratops,
   pterosaurio) son un intento más limpio, pero tampoco llegan a «bonitos»; por eso no están activos.
+
+> **Paquetes de figuras:** tras cambiar un `assets/*.json` ejecuta `npm run sw:rev`; `sw.js` guarda la versión de cada paquete y así la app baja el nuevo a la primera. Los nombres se escriben sin acentos y `js/core/figureNames.js` los muestra legibles.

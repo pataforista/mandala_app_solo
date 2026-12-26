@@ -3,90 +3,120 @@
     "id": "animales",
     "file": "assets/figuras-animales.json",
     "name": "Animales del Bosque y Safari",
-    "count": 40,
+    "count": 45,
     "theme": "naturaleza",
     "icon": "🦊",
     "defaultUse": "figura",
-    "description": "40 animales de línea nítida (oso, ciervo, zorro, búho, koala, tigre, capibara, camello, rinoceronte, camaleón, etc.) listos para mandalas con figura rellena o medallón."
+    "description": "45 animales de línea nítida (mariposa, león, gato y panda de frente, oso, ciervo, zorro, búho, koala, tigre, capibara, camello, rinoceronte, camaleón, etc.) listos para mandalas con figura rellena o medallón."
   },
   {
     "id": "marinas",
     "file": "assets/figuras-marinas.json",
     "name": "Criaturas y Arrecifes del Océano",
-    "count": 64,
+    "count": 63,
     "theme": "oceano",
     "icon": "🌊",
     "defaultUse": "figura",
-    "description": "48 criaturas marinas (delfín, pulpo, ballenas, tiburones, mantarraya, tortuga, caballito, etc.) + 16 corales y fondos submarinos."
+    "description": "50 criaturas y motivos marinos (concha, timón, medusa, delfín, pulpo, ballenas, tiburones, mantarraya, tortuga, caballito, etc.) + 13 corales y fondos submarinos."
   },
   {
     "id": "espacio",
     "file": "assets/figuras-espacio.json",
     "name": "Exploración Espacial y Cosmos",
-    "count": 48,
+    "count": 42,
     "theme": "espacio",
     "icon": "🚀",
     "defaultUse": "figura",
-    "description": "32 iconos espaciales (planetas, astronautas, naves, telescopios, satélites, rovers) + 16 fenómenos cósmicos y galaxias de fondo."
+    "description": "30 motivos espaciales (planetas, soles, lunas, naves, sistema solar) + 12 fenómenos cósmicos y galaxias de fondo."
   },
   {
     "id": "misticas",
     "file": "assets/figuras-misticas.json",
     "name": "Místico, Tarot y Alquimia",
-    "count": 48,
+    "count": 49,
     "theme": "mistico",
     "icon": "🔮",
     "defaultUse": "figura",
-    "description": "48 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
+    "description": "49 símbolos esotéricos y arcanos (árbol de la vida, tarot, unicornio, ojos sagrados, alquimia, runas, pentáculos, lunas)."
   },
   {
     "id": "mitologia",
     "file": "assets/figuras-mitologia.json",
     "name": "Criaturas y Leyendas Mitológicas",
-    "count": 64,
+    "count": 49,
     "theme": "mitologia",
     "icon": "🐉",
     "defaultUse": "figura",
-    "description": "64 monstruos y seres de leyenda (grifo, hidra, minotauro, fénix, pegaso, medusa, esfinge, cíclope, wendigo, etc.)."
+    "description": "49 criaturas y símbolos de leyenda (dragón, cíclope, grifo, hidra, minotauro, fénix, pegaso, medusa, kraken)."
+  },
+  {
+    "id": "egipto",
+    "file": "assets/figuras-egipto.json",
+    "name": "Egipto Antiguo",
+    "count": 23,
+    "theme": "egipto",
+    "icon": "🏺",
+    "defaultUse": "figura",
+    "description": "23 figuras del antiguo Egipto (esfinge, Anubis, Bastet, Horus, faraón, Nefertiti, momia, escarabajo, barca solar, pirámides y lotos)."
+  },
+  {
+    "id": "mexico",
+    "file": "assets/figuras-mexico.json",
+    "name": "México",
+    "count": 28,
+    "theme": "mexico",
+    "icon": "🌵",
+    "defaultUse": "figura",
+    "description": "28 figuras de México (calavera de azúcar, Catrina, ajolote, xoloitzcuintle, jaguar, alebrije, colibrí, piedra del sol, luchador, tlacuache, papel picado y cempasúchil)."
+  },
+  {
+    "id": "colombia",
+    "file": "assets/figuras-colombia.json",
+    "name": "Colombia",
+    "count": 19,
+    "theme": "colombia",
+    "icon": "☕",
+    "defaultUse": "figura",
+    "description": "19 figuras de Colombia (orquídea, taza y costal de café, guacamaya, cóndor, oso de anteojos, mochila wayuu, chiva, acordeón, sombrero vueltiao y esmeralda)."
+  },
+  {
+    "id": "japon",
+    "file": "assets/figuras-japon.json",
+    "name": "Japón",
+    "count": 28,
+    "theme": "japon",
+    "icon": "🎎",
+    "defaultUse": "figura",
+    "description": "28 figuras de Japón (gato de la fortuna, zorro kitsune, grulla, carpa koi, dragón, torii, pagoda, monte Fuji, cerezos, daruma y kokeshi)."
   },
   {
     "id": "dinosaurios",
     "file": "assets/figuras-dinosaurios.json",
     "name": "Dinosaurios y Prehistoria",
-    "count": 32,
+    "count": 41,
     "theme": "prehistorico",
     "icon": "🦕",
     "defaultUse": "anillos",
-    "description": "26 dinosaurios y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
-  },
-  {
-    "id": "zentangle",
-    "file": "assets/figuras-zentangle.json",
-    "name": "Animales Zentangle & Místicos",
-    "count": 41,
-    "theme": "naturaleza",
-    "icon": "✨",
-    "defaultUse": "anillos",
-    "description": "41 animales y siluetas con textura zentangle para colorear en coronas y medallones."
+    "description": "26 dinosaurios, 5 fósiles y huellas, y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
   },
   {
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",
-    "count": 104,
+    "count": 97,
     "theme": "naturaleza",
     "icon": "🌿",
     "defaultUse": "extra",
-    "description": "104 hojas, flores, setas, piñas, bellotas y ramas para enriquecer los fondos de páginas para adultos y botánica."
+    "description": "97 hojas, flores, setas, piñas, bellotas y ramas para enriquecer los fondos de páginas para adultos y botánica."
   },
   {
     "id": "infantiles",
     "file": "assets/adornos-infantiles.json",
     "name": "Adornos Infantiles",
-    "count": 78,
+    "count": 74,
     "theme": "infantil",
     "icon": "🎈",
     "defaultUse": "extra",
-    "description": "78 motivos divertidos y sencillos para decorar fondos en libros para niños."
+    "description": "74 motivos divertidos y sencillos para decorar fondos en libros para niños."
   }
 ]

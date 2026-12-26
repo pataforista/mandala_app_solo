@@ -119,7 +119,7 @@ export function imageToLineArt(rgba, w, h, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Figuras para rellenar con mandalas (estilo "zentangle": tortuga, mono…)
+// Figuras para rellenar con mandalas (tortuga, mono…)
 // ---------------------------------------------------------------------------
 
 /**
@@ -472,7 +472,9 @@ export function processFigure(rgba, w, h, opts = {}) {
   for (let i = 0; i < inkF.length; i++) inkF[i] = ink[i];
   const smooth = sc > 1.5 ? boxBlur(boxBlur(inkF, w, h, 1), w, h, 1) : inkF;
   // La rampa se estrecha con la ampliación: ~1 px de antialias en la salida, no un halo gris
-  const lo = sc > 1.5 ? 0.22 : 0.35, span = sc > 1.5 ? 0.05 : 0.3;
+  // Una línea de 1 px en diagonal suavizada vale 0,235 en su centro y 0,216 entre píxeles: con
+  // el umbral en 0,22 el contorno de las imágenes pequeñas salía a trozos (lineW = 0: sin engrosar)
+  const lo = sc > 1.5 ? (lineW ? 0.22 : 0.15) : 0.35, span = sc > 1.5 ? 0.05 : 0.3;
   const inkAt = (x, y) => smooth[(Math.min(ch - 1, Math.max(0, y)) + y0) * w + Math.min(cw - 1, Math.max(0, x)) + x0];
   for (let y = 0; y < oh; y++) {
     const sy = (y + 0.5) / sc - 0.5, iy = Math.floor(sy), fy = sy - iy;

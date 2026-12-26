@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BOOK_THEMES, planBook, bestSellerProfile, PATTERN_BACKGROUNDS } from "../js/core/bookPlan.js";
-import { BACKGROUNDS, SCATTER_THEMES, scatterWeights, varyWeights } from "../js/generators/pageComposer.js";
+import { BACKGROUNDS, SCATTER_THEMES, drawFiller, scatterWeights, varyWeights } from "../js/generators/pageComposer.js";
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
 import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
@@ -28,6 +28,7 @@ test("cada tema del libro: paquetes del catálogo, fondos dibujables y opción e
   }
   // Navidad se retiró: no debe quedar el tema
   assert.ok(!BOOK_THEMES.navidad);
+  assert.ok(!BOOK_THEMES.zentangle, "esta app es sólo de mandalas");
 });
 
 test("cada paquete de ilustraciones se puede marcar en la pestaña del libro", () => {
@@ -70,4 +71,25 @@ test("fondos de figura: el tema de la figura elige los motivos y cada página me
   const themed = draw(fig);
   assert.notEqual(themed, plain);
   assert.doesNotMatch(themed, /NaN|undefined/);
+});
+
+test("lugares del mundo: paquete, adornos y libro propios, sin figuras repetidas en otro paquete", () => {
+  const names = (id) => unpackFigures(fs.readFileSync(`assets/figuras-${id}.json`, "utf8")).map((f) => { assert.ok(!["egipto", "mexico", "colombia", "japon"].includes(id) || f.theme === id, `${id}/${f.name}: tema ${f.theme}`); return f.name; });
+  const seen = new Map();
+  for (const id of ["mitologia", "egipto", "mexico", "colombia", "japon"]) {
+    assert.deepEqual(BOOK_THEMES[id].packages, [id]);
+    assert.ok(BOOK_THEMES[id].titlePreset?.title, `${id}: título propuesto`);
+    for (const n of names(id)) { assert.ok(!seen.has(n), `${n} está en ${seen.get(n)} y en ${id}`); seen.set(n, id); }
+  }
+});
+
+test("todo motivo de un tema suelto tiene dibujo propio, en cualquier tamaño y sin valores rotos", () => {
+  const draw = (kind, r) => { const d = [], pb = { moveTo: (...a) => (d.push("M", ...a), pb), lineTo: (...a) => (d.push("L", ...a), pb), quadTo: (...a) => (d.push("Q", ...a), pb), cubicTo: (...a) => (d.push("C", ...a), pb), close: () => (d.push("Z"), pb) }; drawFiller(kind, pb, pb, 0, 0, r, 0, () => 0.5, true); return d; };
+  const ring = draw("motivo-que-no-existe", 12).join();
+  for (const kind of new Set(Object.values(SCATTER_THEMES).flatMap((w) => Object.keys(w || {})))) for (const r of [3, 5, 8, 12]) {
+    const d = draw(kind, r);
+    assert.ok(d.length && d.every((v) => typeof v === "string" || Number.isFinite(v)), `${kind} a ${r} mm`);
+    assert.ok(d.every((v) => typeof v === "string" || Math.abs(v) <= r * 1.3), `${kind} se sale de su sitio a ${r} mm`);
+    if (r === 12) assert.notEqual(d.join(), ring, `${kind}: sin dibujo, cae en el circulito`);
+  }
 });

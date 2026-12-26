@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { unpackFigures } from "../js/core/figurePack.js";
+import { checkFigure } from "../js/core/figureChecks.js";
+import { processFigure } from "../js/core/lineArt.js";
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
 import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
@@ -15,6 +17,15 @@ test("catálogo: ids únicos, archivos existentes y conteo declarado = figuras r
   for (const { item, figs } of packs) {
     assert.equal(figs.length, item.count, `${item.id}: count ${item.count} ≠ ${figs.length}`);
     assert.ok(USES.has(item.defaultUse), `${item.id}: defaultUse inválido`);
+  }
+});
+
+test("los recuentos que enseña la pantalla son los del catálogo", () => {
+  const html = fs.readFileSync("index.html", "utf-8");
+  for (const c of catalog) {
+    assert.equal(new RegExp(`class="bookPkg" value="${c.id}">[^<]*\\((\\d+)\\)`).exec(html)?.[1], String(c.count), `${c.id}: casilla del libro`);
+    const card = html.slice(0, html.indexOf(`class="btn-load-pkg" data-id="${c.id}"`));
+    assert.equal(/\((\d+) (?:figuras|adornos)\)/.exec(card.slice(card.lastIndexOf("lib-name")))?.[1], String(c.count), `${c.id}: biblioteca`);
   }
 });
 
@@ -42,4 +53,23 @@ test("paquetes: una página con una figura de cada paquete se dibuja sin NaN/und
     const svg = renderDocToSvgString(doc).replace(/data:image\/[^;]+;base64,[^"]+/g, "");
     assert.ok(!/NaN|undefined|\[object/.test(svg), `${item.id}: SVG inválido`);
   }
+});
+
+test("paquetes: todas las figuras pasan la lista de verificación (si no, se cargan pero no entran al libro)", () => {
+  for (const { item, figs } of packs) {
+    const bad = figs.filter(f => !checkFigure(f, f.use, f).ready).map(f => f.name);
+    assert.deepEqual(bad, [], `${item.id}: no entran al libro`);
+  }
+});
+
+test("conversor: el contorno de una imagen pequeña sale continuo al ampliarlo", () => {
+  // Rombo gris claro sobre blanco, 220 px: su silueta es una diagonal de 1 px
+  const n = 220, rgba = new Uint8ClampedArray(n * n * 4).fill(255);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+    if (Math.abs(x - 110) + Math.abs(y - 110) < 90) rgba.fill(150, (y * n + x) * 4, (y * n + x) * 4 + 3);
+  const { gray, cls, w, h } = processFigure(rgba, n, n, { outLong: 1500 });
+  let ink = 0, lost = 0;
+  for (let i = 0; i < w * h; i++) if (cls[i] === 0) { ink++; if (gray[i] > 128) lost++; }
+  assert.ok(ink > 0);
+  assert.ok(lost / ink < 0.01, `se pierde el ${(100 * lost / ink).toFixed(1)} % del contorno`);
 });

@@ -11,58 +11,63 @@ const PRECACHE = [
   { url: 'assets/icons/icon-512.png', revision: 'bbf769826f' },
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
-  { url: 'index.html', revision: '2535f72128' },
-  { url: 'js/app.js', revision: '4aea19333e' },
+  { url: 'index.html', revision: 'b6f7c87972' },
+  { url: 'js/app.js', revision: '1c2d3de176' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: '4823474765' },
   { url: 'js/core/bookEdits.js', revision: 'a6739bb2af' },
-  { url: 'js/core/bookPlan.js', revision: '44fae27ad7' },
+  { url: 'js/core/bookPlan.js', revision: '8ae940d930' },
+  { url: 'js/core/bookTexts.js', revision: 'dae41da707' },
   { url: 'js/core/commercialMetrics.js', revision: '15869b665b' },
-  { url: 'js/core/export.js', revision: '23162b9b34' },
+  { url: 'js/core/export.js', revision: 'e6466f12a1' },
   { url: 'js/core/figureChecks.js', revision: 'ae634b1361' },
-  { url: 'js/core/figureImport.js', revision: '83acebb7af' },
-  { url: 'js/core/figurePack.js', revision: '8fe6bf7a77' },
+  { url: 'js/core/figureImport.js', revision: 'e96291397a' },
+  { url: 'js/core/figureNames.js', revision: 'f20d241f55' },
+  { url: 'js/core/figurePack.js', revision: '0387e69544' },
   { url: 'js/core/geometry.js', revision: 'f31624b54e' },
   { url: 'js/core/grayPng.js', revision: '59c33165da' },
   { url: 'js/core/history.js', revision: 'c54f43de90' },
   { url: 'js/core/imageProcessor.js', revision: '470683e321' },
   { url: 'js/core/imageWorker.js', revision: '94e983dabd' },
-  { url: 'js/core/kdp.js', revision: '798b225854' },
+  { url: 'js/core/kdp.js', revision: '823c3ab29a' },
   { url: 'js/core/levels.js', revision: '57b08cbf05' },
-  { url: 'js/core/lineArt.js', revision: '440916214a' },
-  { url: 'js/core/pageTexts.js', revision: '85d9ec5607' },
+  { url: 'js/core/lineArt.js', revision: '908dee931d' },
+  { url: 'js/core/pageTexts.js', revision: 'c175a2d48f' },
   { url: 'js/core/pathBuilder.js', revision: '7c772dbd60' },
   { url: 'js/core/prng.js', revision: 'd5555758df' },
   { url: 'js/core/projects.js', revision: '5d7166e54b' },
   { url: 'js/core/storage.js', revision: '60d4eff0ae' },
-  { url: 'js/core/svgDoc.js', revision: 'fb560ffe14' },
+  { url: 'js/core/svgDoc.js', revision: '8fc44b1f4c' },
   { url: 'js/core/svgRender.js', revision: '09cf57fbda' },
-  { url: 'js/core/svgText.js', revision: 'fc1911cc70' },
+  { url: 'js/core/svgText.js', revision: '96d87dbe10' },
+  { url: 'js/core/textPages.js', revision: '297cf8d446' },
+  { url: 'js/core/thinLines.js', revision: 'bcc341d0f9' },
   { url: 'js/core/urlState.js', revision: 'c78423eb93' },
   { url: 'js/core/variety.js', revision: 'c893d6f07f' },
-  { url: 'js/generators/figureFill.js', revision: 'f1f8165ae5' },
-  { url: 'js/generators/mandalaClassic.js', revision: 'ce5839db06' },
+  { url: 'js/generators/figureFill.js', revision: 'f8d8ed9ffd' },
+  { url: 'js/generators/mandalaClassic.js', revision: '7c8740566e' },
   { url: 'js/generators/mandalaLayers.js', revision: 'b88a4157c4' },
   { url: 'js/generators/mandalaRadial.js', revision: '41e2fe2287' },
-  { url: 'js/generators/muralPage.js', revision: '86e0bb5329' },
-  { url: 'js/generators/mysteryMandala.js', revision: '6e47cf54ab' },
+  { url: 'js/generators/muralPage.js', revision: '5558466007' },
+  { url: 'js/generators/mysteryMandala.js', revision: 'c835c6eb7a' },
   { url: 'js/generators/mysteryMasks.js', revision: '21607ff4ae' },
   { url: 'js/generators/natureSymmetry.js', revision: '508ffcbb01' },
-  { url: 'js/generators/pageComposer.js', revision: 'd320f1ee3c' },
+  { url: 'js/generators/pageComposer.js', revision: '26673fcc7c' },
   { url: 'js/generators/recinto.js', revision: 'c3780cfd35' },
-  { url: 'js/generators/specialPages.js', revision: '0beeb6762c' },
+  { url: 'js/generators/specialPages.js', revision: '850b8c798d' },
   { url: 'js/generators/styles/azteca.js', revision: '4faa8cacab' },
-  { url: 'js/generators/styles/celtico.js', revision: 'cab28dda11' },
-  { url: 'js/generators/styles/common.js', revision: 'ef598bb43f' },
+  { url: 'js/generators/styles/celtico.js', revision: '1badfe67db' },
+  { url: 'js/generators/styles/common.js', revision: '4b0ec55832' },
   { url: 'js/generators/styles/floral.js', revision: '9a04343667' },
-  { url: 'js/generators/styles/geometric.js', revision: '1592a07042' },
-  { url: 'js/generators/styles/index.js', revision: '1d386c7125' },
-  { url: 'js/generators/styles/islamico.js', revision: '24301e6561' },
-  { url: 'js/generators/styles/sashiko.js', revision: '2f2945c5b2' },
+  { url: 'js/generators/styles/geometric.js', revision: '551f2b4abc' },
+  { url: 'js/generators/styles/index.js', revision: '894a9d116a' },
+  { url: 'js/generators/styles/islamico.js', revision: 'b93ee15613' },
+  { url: 'js/generators/styles/sashiko.js', revision: 'd7b01e0ee9' },
   { url: 'js/generators/styles/yantra.js', revision: 'c505e83bcc' },
+  { url: 'js/ui/bookTextsDialog.js', revision: '2f6ef312e7' },
   { url: 'manifest.json', revision: 'e190fef8be' },
   { url: 'offline.html', revision: 'e3f75ca34c' },
-  { url: 'preprocesar.html', revision: 'a7f5085643' },
+  { url: 'preprocesar.html', revision: 'fbad94ebb3' },
   { url: 'vendor/fonts/dm-sans.woff2', revision: 'c57593e0ad' },
   { url: 'vendor/fonts/rubik.woff2', revision: 'ea3f56e306' },
   { url: 'vendor/jspdf-2.5.1.umd.min.js', revision: 'e53ce4fac9' },
@@ -103,13 +108,13 @@ const PRECACHE = [
   { url: 'vendor/shoelace/assets/icons/heart.svg', revision: '85846b321e' },
   { url: 'vendor/shoelace/assets/icons/image.svg', revision: '870e27bfac' },
   { url: 'vendor/shoelace/assets/icons/info-circle.svg', revision: '352eb887fc' },
-  { url: 'vendor/shoelace/assets/icons/journal-bookmark-fill.svg', revision: '4f3d849e0b' },
   { url: 'vendor/shoelace/assets/icons/journal-bookmark.svg', revision: 'bc34de9c41' },
   { url: 'vendor/shoelace/assets/icons/layers.svg', revision: 'b2543f2390' },
-  { url: 'vendor/shoelace/assets/icons/lightning-charge-fill.svg', revision: '32fa3c9f15' },
+  { url: 'vendor/shoelace/assets/icons/layout-sidebar.svg', revision: '60e31136b2' },
   { url: 'vendor/shoelace/assets/icons/medium.svg', revision: '87beec6dc6' },
   { url: 'vendor/shoelace/assets/icons/meta.svg', revision: 'c26079b288' },
   { url: 'vendor/shoelace/assets/icons/palette.svg', revision: '5eff1704f3' },
+  { url: 'vendor/shoelace/assets/icons/pencil-square.svg', revision: 'f244467b8b' },
   { url: 'vendor/shoelace/assets/icons/people.svg', revision: 'b936c080cb' },
   { url: 'vendor/shoelace/assets/icons/pin-angle-fill.svg', revision: '20c1467345' },
   { url: 'vendor/shoelace/assets/icons/pin-angle.svg', revision: '21f1d6010f' },
@@ -130,11 +135,27 @@ const PRECACHE = [
   { url: 'vendor/shoelace/assets/icons/upload.svg', revision: '4c0b523490' },
   { url: 'vendor/shoelace/assets/icons/x-circle.svg', revision: '29dd2b4443' },
   { url: 'vendor/shoelace/light.css', revision: '5ef63a7d1e' },
-  { url: 'vendor/shoelace/shoelace.js', revision: 'd45b8aac16' },
+  { url: 'vendor/shoelace/shoelace.js', revision: 'f17f5c5598' },
 ];
 
 const CACHE = 'mandala-app-v1';
 const PACKAGES = 'figure-packages';
+// Versión de cada paquete de figuras (la escribe «npm run sw:rev»)
+const PACKAGE_REVS = {
+  'assets/adornos-infantiles.json': 'ab784c31e8',
+  'assets/adornos-naturaleza.json': 'b208a6a9fc',
+  'assets/catalogo.json': 'a7abe90344',
+  'assets/figuras-animales.json': 'e3491dbfab',
+  'assets/figuras-colombia.json': '6947d962f1',
+  'assets/figuras-dinosaurios.json': 'cc3b969785',
+  'assets/figuras-egipto.json': 'c0d264d957',
+  'assets/figuras-espacio.json': '57a848d595',
+  'assets/figuras-japon.json': '29fcc5dc84',
+  'assets/figuras-marinas.json': '57a4520935',
+  'assets/figuras-mexico.json': '4088d05aea',
+  'assets/figuras-misticas.json': 'e4cede155d',
+  'assets/figuras-mitologia.json': 'e2e1a770d4',
+};
 const NETWORK_TIMEOUT_MS = 4000;
 
 // Algunos alojamientos (Cloudflare Pages) redirigen index.html a «/» y x.html a «/x». El navegador
@@ -201,22 +222,34 @@ async function networkFirst(event) {
   return Promise.race([fresh, slow]);
 }
 
-// Paquetes de figuras (varios MB): se guardan al primer uso y se refrescan en segundo plano
-async function packageFirstFromCache(event) {
+// Paquetes de figuras (varios MB): se guardan al primer uso con su versión. La copia vale mientras la
+// versión coincida; si el paquete cambió se descarga, y sin conexión se usa la copia que haya.
+async function packageByRevision(event) {
+  const { pathname } = new URL(event.request.url);
+  const file = Object.keys(PACKAGE_REVS).find(f => pathname.endsWith(`/${f}`)) || pathname;
+  const key = new Request(new URL(`${file}?rev=${PACKAGE_REVS[file] || 0}`, self.registration.scope));
   const cache = await caches.open(PACKAGES);
-  const saved = await cache.match(event.request);
-  const update = fetch(event.request).then(async (res) => {
-    if (res.ok) await cache.put(event.request, res.clone());
+  const saved = await cache.match(key);
+  if (saved) return saved;
+  try {
+    const res = await fetch(event.request, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const copy = res.clone();
+    event.waitUntil((async () => {
+      for (const old of await cache.keys(key, { ignoreSearch: true })) await cache.delete(old);
+      await cache.put(key, copy);
+    })().catch(() => {}));
     return res;
-  });
-  if (!saved) return update;
-  event.waitUntil(update.catch(() => {}));
-  return saved;
+  } catch (err) {
+    const old = await cache.match(key, { ignoreSearch: true });
+    if (old) return old;
+    throw err;
+  }
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith(/\/assets\/.+\.json$/.test(url.pathname) ? packageFirstFromCache(event) : networkFirst(event));
+  event.respondWith(/\/assets\/.+\.json$/.test(url.pathname) ? packageByRevision(event) : networkFirst(event));
 });

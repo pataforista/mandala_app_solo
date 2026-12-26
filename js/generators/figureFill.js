@@ -1,5 +1,5 @@
 // js/generators/figureFill.js
-// Figura rellena de mandalas (estilo de la tortuga o el mono "zentangle"): la imagen
+// Figura rellena de mandalas (una tortuga, un mono): la imagen
 // del usuario, ya convertida a contorno por processFigure, se coloca en la página y
 // cada región cerrada de su interior se llena con mandalas pequeños, flores y puntos.
 //
@@ -38,7 +38,7 @@ export function drawFigure({ figure, A, seed = 1, styleMode = "floral", fillInsi
     zone[gy * gw + gx] = px < 0 || py < 0 || px >= figure.w || py >= figure.h ? 2 : figure.cls[py * figure.w + px];
   }
   const blocked = new Uint8Array(gw * gh);
-  for (let i = 0; i < zone.length; i++) blocked[i] = zone[i] === 0 ? 1 : 0;
+  for (let i = 0; i < zone.length; i++) blocked[i] = zone[i] === 0 || zone[i] === 3 ? 1 : 0; // 3: huecos mínimos y caras, sin adornos encima
   const dist = distanceTransform(blocked, gw, gh, true);
 
   // Holgura respecto a las líneas: dentro, ceñida (como en los libros); fuera, más aire
@@ -61,12 +61,15 @@ export function drawFigure({ figure, A, seed = 1, styleMode = "floral", fillInsi
   // de confeti. Más densidad ⇒ motivos algo más pequeños y más numerosos.
   const minR = outlineMode ? 5.5 : 5.0 - d * 1.2;
   const maxIn = 18 - d * 3, maxOut = 14 - d * 2.5;
+  // Dentro de la figura también se cierran los huecos medianos (Ø ≥ 6 mm, aún coloreables): sin ellos,
+  // las patas, las orejas y el contorno de la cara quedarían vacíos
+  const minIn = outlineMode ? 4 : 3.4 - d * 0.4;
   let minis = 0;
   for (let guard = 0; guard < 2500; guard++) {
     let best = -1, bestScore = 0;
     for (let i = 0; i < avail.length; i++) {
       const a = avail[i];
-      if (a < minR) continue;
+      if (a < (zone[i] === 1 ? minIn : minR)) continue;
       const s = Math.min(a, zone[i] === 1 ? maxIn : maxOut) * (0.85 + rng() * 0.3);
       if (s > bestScore) { bestScore = s; best = i; }
     }

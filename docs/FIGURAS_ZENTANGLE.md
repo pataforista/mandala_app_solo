@@ -12,16 +12,13 @@ sin la figura: una figura sola en un círculo se lee como una ilustración pegad
 centro, `figureCenter: true` en las opciones de la página. También puede usarse con uso «Medallón central»
 o, con `--use figura`, como figura rellena.
 
-## Usar el paquete ya generado
+> **Retirado en 2026-12.** El paquete `figuras-zentangle.json` y su tema de libro ya no vienen en la app: aquí sólo van
+> figuras que se adapten a un mandala. El script se conserva porque también convierte SVG en paquetes importables.
 
-En la app, **Figuras → Importar paquete** y elegir `assets/figuras-zentangle.json`
-(41 figuras: dinosaurios, críptidos y animales). Cada figura entra con uso «Anillos»;
-se puede cambiar a «Medallón central» o «Figura rellena» en la lista de figuras.
-
-## Regenerarlo
+## Generar un paquete
 
 ```
-node scripts/exportZenFigures.mjs --zen ../zentangle_app_solo_fixed --out assets/figuras-zentangle.json
+node scripts/exportZenFigures.mjs --zen ../zentangle_app_solo_fixed --out figuras-zentangle.json
 ```
 
 Opciones: `--sets dino,dinoOrigamiMix,cryptids,cryptidsOrigami,kids,bio`, `--only trex,yeti`,

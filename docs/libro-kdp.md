@@ -11,7 +11,7 @@ El modo libro planifica ahora cada página antes de dibujarla (`js/core/bookPlan
 |---|---|---|
 | Estilo | sashiko, floral, geométrico, islámico, azteca, yantra, céltico | bolsa barajada: se agotan todos antes de repetir; nunca dos iguales seguidos |
 | Composición | centrado, fondo decorado, constelación, cuartos en esquinas, gigante (cubre la hoja), medio mandala | «centrado» pesa más (es el más coloreable); en «Libro KDP» eliges cuáles pueden salir |
-| Marco | redondeado, doble con rombos, festón, sin marco | sin repetición consecutiva |
+| Marco | redondeado, doble con rombos, festón, sin marco | un marco visible no se repite en páginas seguidas; «sin marco» vale para todos los estilos y sí puede repetirse |
 | Pétalos | 8–24 | bolsa barajada |
 | Silueta (banda exterior) | 9 formas en 5 familias visuales (puntas, lóbulos, corazones, rayos, medallón) | acorde al estilo; nunca la misma familia en páginas seguidas ni con el mismo encuadre y estilo a menos de 5 páginas (`silhouettePicker`) |
 | Estructura del disco | corona, héroe, equilibrio, núcleo | bolsa barajada, sin repetir seguidas (`STRUCTURES` en `mandalaClassic.js`) |
@@ -60,7 +60,7 @@ con simetría alta y sin marcos pesados (`bestSellerProfile` en `js/core/bookPla
 
 | | 8.5×8.5 (cuadrado) | Formatos verticales |
 |---|---|---|
-| Composición (peso) | centrado 6 · fondo 2 · gigante 1 · constelación 1 | centrado 5 · fondo 2 · constelación 2 · esquinas 1 · gigante 1 |
+| Composición (peso) | centrado 6 · fondo 2 · gigante 1 · constelación 1 | centrado 4 · fondo 2 · constelación 2 · esquinas 2 · gigante 1 |
 | Medio mandala | nunca | nunca |
 | Estilo (peso) | floral 3 · geométrico 2 · sashiko 0,5 · islámico, céltico 0,3 · azteca, yantra 0,2 (≈ 45 % floral, 30 % geométrico, el resto ocasional) | igual |
 | Pétalos | 12, 16, 18, 20, 24 | igual |
@@ -99,13 +99,18 @@ dibujo: `js/generators/specialPages.js`.
 
 | Página | Qué es | Detalle técnico |
 |---|---|---|
-| **Mandala que crece** (1–3 secuencias) | el mismo mandala en 4 páginas seguidas; cada una añade anillos | `growth` en el motor clásico: misma semilla y motivos; el sorteo de las bandas no dibujadas se consume igual, así el interior es idéntico en cada etapa. Mínimo 8 bandas, primera etapa ≈ 50 % del radio |
+| **Mandala que crece** (1–3 secuencias) | el mismo mandala en 4 páginas seguidas; cada una añade anillos | `growth` en el motor clásico: misma semilla y motivos; el sorteo de las bandas no dibujadas se consume igual, así el interior es idéntico en cada etapa. Mínimo 8 bandas, la primera etapa ocupa entre el 38 % y el 51 % del radio y los anillos interiores no cambian al crecer |
 | **Mandala misterioso** (0–7) | rejilla polar que esconde una figura (corazón, estrella, gato, mariposa, luna, pez, casa) | todas las celdas llevan marca: punto = oscuro, raya = claro; si sólo la figura llevara marca se vería antes de colorear. Figuras como predicados geométricos (`mysteryMandala.js`). Página de soluciones al final, con el número de página real |
 | **Simetrías de la naturaleza** | girasol (modelo de Vogel, ángulo áureo), estrella de mar (pentarradial con placa madrepórica), copo de nieve (6 brazos, ramas a ±60°), diatomea | nota científica al pie de cada una, redactada con cautela |
 | **Mural para armar** (de 2 a 36 hojas: 2×1, 2×2, 3×2, 3×3, 4×4 o el tamaño que elijas, hasta 6×6) | un mandala gigante repartido en hojas, con guía | cada hoja recorta su rectángulo exacto dentro de los márgenes de KDP; la línea de corte cierra las celdas; rótulo «hoja B2» y vecinas en el margen |
 
-**Dificultad creciente (por defecto):** la complejidad sube a lo largo del libro completo, páginas
-especiales incluidas. Una secuencia que crece o un mural comparten una sola complejidad (si no,
+**Dónde caen:** las secuencias que crecen y los misteriosos se separan entre sí y toman el estilo del
+capítulo que las rodea; las simetrías de la naturaleza van entre dos capítulos. A doble cara, las hojas
+del mural caen siempre a la derecha, para que al recortarlas no se pierda otra página.
+
+**Dificultad creciente (por defecto):** sin capítulos, la complejidad sube a lo largo del libro completo,
+páginas especiales incluidas. Con capítulos, cada uno empieza más fácil que donde acabó el anterior y
+vuelve a subir. Una secuencia que crece o un mural comparten una sola complejidad (si no,
 la etapa 3 no sería el mismo mandala que la 2).
 
 ## 2. Requisitos de KDP que el PDF cumple
@@ -114,16 +119,27 @@ Fuente: [Trim size, bleed and margins (KDP)](https://kdp.amazon.com/help/topic/G
 
 | Requisito KDP (tapa blanda, interior B/N, sin sangrado) | Antes | Ahora |
 |---|---|---|
-| Mínimo 24 páginas, máximo 828 | aviso | lista de verificación en la interfaz |
+| Mínimo 24 páginas; máximo en B/N con papel blanco / crema: 828 / 776 (6×9 y 8×10), 590 / 550 (8.5×8.5 y 8.5×11), 780 / 730 (A4) | aviso | lista de verificación en la interfaz |
 | Margen interior (medianil) según páginas: 24–150 → 0,375″; 151–300 → 0,5″; 301–500 → 0,625″; 501–700 → 0,75″; 701–828 → 0,875″ | 10 mm fijos (fallaba por encima de 150 págs.) | margen calculado con el total de páginas |
 | Márgenes exteriores ≥ 0,25″ (6,4 mm) | ✔ | ✔ |
 | Fuentes incrustadas | ✘ jsPDF declaraba Helvetica/Times sin incrustar | ✔ texto rasterizado y `putOnlyUsedFonts`: el PDF no contiene fuentes |
 | Imágenes ≥ 300 DPI | ✔ | ✔ |
 | PDF aplanado, sin transparencias | ✘ cada página llevaba máscara alfa (SMask) | ✔ PNG en gris de 8 bits sin alfa (además ~4× más ligero) |
+| Líneas ≥ 0,3 mm (0,75 pt) ya impresas | ✘ la miniatura de la guía del mural bajaba a ~0,2 mm | ✔ el trazo se compensa al reducir |
+| Letra ≥ 7 pt (2,47 mm) | ✔ mínimo 2,8 mm | ✔ |
+| Sin metadatos, marcadores ni marcas de impresora | ✘ el PDF llevaba título y autor en sus propiedades | ✔ |
+| Como máximo 4 páginas en blanco seguidas (10 al final) | ✔ | ✔ se cuenta en la lista de verificación |
+| Título + subtítulo ≤ 200 caracteres, sin puestos de ventas ni promociones; igual al de KDP y la portada | — | aviso en «Resumen y portada» |
 | Número de páginas par | a veces impar | siempre par |
 | Mandalas en página derecha con reverso en blanco | ✔ | ✔ |
 | Sin páginas en blanco (opcional, «Reverso de cada página»: doble cara) | — | otro dibujo al reverso; si el total sale impar se añade un mandala en vez de una hoja en blanco. Las hojas del mural conservan el reverso en blanco (se recortan) |
 | Página de derechos de autor | — | opcional (activada por defecto) |
+
+Fuentes de las filas de líneas, letra, metadatos, páginas en blanco y título:
+[envío de tapa blanda](https://kdp.amazon.com/en_US/help/topic/G201857950) y
+[metadatos](https://kdp.amazon.com/en_US/help/topic/G201097560), consultadas a través de un buscador (dic. 2026).
+«Resumen y portada → Al publicar en KDP» reúne lo que se rellena en el formulario, incluida la
+[declaración de imágenes creadas con IA](https://kdp.amazon.com/en_US/help/topic/G200672390).
 
 Al subir a KDP elige: **tinta negra, papel blanco, sin sangrado (No bleed)** y el mismo tamaño de corte
 elegido en «Formato de Papel». Revisa siempre con el **Print Previewer** de KDP antes de publicar.
@@ -238,3 +254,24 @@ Esto es orientación, no asesoría legal. Ante la duda, no lo uses.
 
 Exporta el resultado en blanco y negro e impórtalo con el tipo «Dibujo / grabado».
 Revisa la licencia de cada herramienta antes de vender lo que generen.
+
+## Textos del libro
+
+«Título y textos → Editar los textos del libro» (o «Textos» en «Editar páginas») abre una pestaña
+por página: título, derechos, «pertenece a», bienvenida, prueba de color, capítulos, misteriosos,
+mural y reseña. Los campos vienen escritos y la página se dibuja al lado con la misma función que el
+PDF (`js/core/textPages.js`).
+
+- Se guarda sólo lo que cambia (`js/core/bookTexts.js`), por idioma, en el navegador y en el proyecto.
+- Un texto de contenido borrado vuelve al original. Los datos de contacto y la dedicatoria, vacíos, no
+  se imprimen.
+- Un texto largo reduce su letra hasta caber; cada campo tiene un tope para que siga siendo legible.
+- Las notas científicas de «Simetrías de la naturaleza» no se editan: citan cifras contadas en el dibujo.
+
+## Navegación
+
+- **Diseñar**, **Libro KDP** e **Imágenes** están en la barra superior; en el teléfono, abajo.
+- Cada panel es un menú: la fila muestra lo elegido y al pulsarla se abre. Sólo hay una sección abierta.
+- El papel y deshacer están sobre la hoja; el número de diseño, debajo. El primer icono de esa barra
+  oculta el panel para ver la hoja a todo el ancho.
+- El proyecto (guardar, abrir, descargar) está arriba a la derecha con «Libro KDP» abierto.

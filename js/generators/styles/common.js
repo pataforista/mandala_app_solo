@@ -90,12 +90,34 @@ function visibleRuns(pb, t0, t1, steps, pointAt, visible) {
 }
 
 /**
+ * Distancia real (mm) de un punto (u, v) de la banda al eje de un cabo de la trenza, medida sobre
+ * el eje muestreado media onda a cada lado. Con la distancia vertical corregida por la pendiente
+ * los cortes de la cinta de abajo asomaban por encima de la de arriba en las ondas empinadas.
+ */
+export function braidGap({ rm, amp, periods, shape = "sin" }) {
+  const K = 0.96, AK = Math.asin(K), k = periods / rm, S = 40; // muestras por cada media onda
+  const y = Array.from({ length: 2 * S }, (_, i) => { const c = Math.cos((i * Math.PI) / S); return amp * (shape === "tri" ? Math.asin(K * c) / AK : c); });
+  const du = Math.PI / S / k;
+  return (strand, u, v) => {
+    const i0 = Math.round(u / du);
+    let best = Infinity;
+    for (let i = i0 - S; i < i0 + S; i++) {
+      const x0 = i * du - u, y0 = strand * y[((i % (2 * S)) + 2 * S) % (2 * S)] - v, dy = strand * y[(((i + 1) % (2 * S)) + 2 * S) % (2 * S)] - v - y0;
+      const t = Math.max(0, Math.min(1, -(x0 * du + y0 * dy) / (du * du + dy * dy)));
+      best = Math.min(best, (x0 + t * du) ** 2 + (y0 + t * dy) ** 2);
+    }
+    return Math.sqrt(best);
+  };
+}
+
+/**
  * Trenza de dos cabos alrededor del centro: dos cintas que ondulan en contrafase sobre el
  * radio `rm` y se cruzan dos veces por periodo, alternando arriba y abajo.
  *   amp: amplitud de la línea central (mm) · w: ancho de cinta (mm) · periods: ondas por vuelta
  *   shape: "sin" (curva, celta) | "tri" (zigzag de rectas, lacería islámica)
  */
-export function braid(pb, P, { rm, amp, w, periods, off = 0, shape = "sin" }) {
+export function braid(pb, P, opts) {
+  const { rm, amp, w, periods, off = 0, shape = "sin" } = opts, gapTo = braidGap(opts);
   const K = 0.96, AK = Math.asin(K);
   const f = shape === "tri" ? (p) => Math.asin(K * Math.cos(p)) / AK : (p) => Math.cos(p);
   const df = shape === "tri" ? (p) => (-K * Math.sin(p) / Math.sqrt(1 - (K * Math.cos(p)) ** 2)) / AK : (p) => -Math.sin(p);
@@ -109,11 +131,13 @@ export function braid(pb, P, { rm, amp, w, periods, off = 0, shape = "sin" }) {
     const pointAt = (p) => { const e = edge(p); return P(rm + e.v, off + e.u / rm); };
     const visible = (p) => {
       const e = edge(p), q = e.u * k;                       // fase del otro cabo bajo este punto
+      // En un quiebro cerrado el borde interior se riza sobre sí mismo (queda a menos de w/2 de su
+      // propio eje): sin recortar ese lazo, cada esquina era un nudo negro
+      if (gapTo(strand, e.u, e.v) < w / 2 - 0.02) return false;
       const cross = Math.round((q - Math.PI / 2) / Math.PI); // cruce más cercano
       const over = (((cross % 2) + 2) % 2 === 0) === (strand === 1);
       if (over) return true;
-      const so = -strand * amp * df(q) * k;
-      return Math.abs(e.v + strand * amp * f(q)) / Math.hypot(1, so) >= w / 2;
+      return gapTo(-strand, e.u, e.v) >= w / 2;
     };
     visibleRuns(pb, 0, 2 * Math.PI * periods, periods * 64, pointAt, visible);
   }
@@ -220,6 +244,72 @@ export function echoPaths(d, { scales, minGap = 1.6, minArea = 20, minCell = 6.5
     }
   }
   return out.join(" ");
+}
+
+/**
+ * Memoria de los ecos dibujados en una banda. `filter(d)` devuelve el trazo sin las formas que
+ * pasarían a menos de `minDist` mm de un eco (entre ejes de línea), que es donde se cruzan o se
+ * empastan. Se decide por familias, no forma a forma: si una sola copia de un detalle estorba se
+ * quitan todas, para no romper la simetría.
+ */
+export function echoGuard([cx, cy], minDist = 1.35) {
+  let pts = [], grid = null;
+  const dense = (d) => flattenSubpaths(d).map(s => {
+    const src = s.closed ? [...s.pts, s.pts[0]] : s.pts, res = [];
+    let len = 0;
+    for (let i = 1; i < src.length; i++) {
+      const [x0, y0] = src[i - 1], [x1, y1] = src[i], l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(l / 0.4));
+      for (let k = 0; k < n; k++) res.push([x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]);
+      len += l;
+    }
+    res.push(src[src.length - 1]);
+    return { pts: res, len, closed: s.closed };
+  });
+  const near = (x, y) => {
+    if (!grid) {
+      grid = new Map();
+      for (const p of pts) { const k = `${Math.floor(p[0] / minDist)},${Math.floor(p[1] / minDist)}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
+    }
+    const gx = Math.floor(x / minDist), gy = Math.floor(y / minDist);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+      for (const [u, v] of grid.get(`${gx + i},${gy + j}`) || []) if (Math.hypot(u - x, v - y) < minDist) return true;
+    return false;
+  };
+  const inside = (x, y, poly) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  return {
+    reset() { pts = []; grid = null; },
+    add(d) { for (const s of dense(d)) pts.push(...s.pts); grid = null; },
+    /** Lo que queda bajo una forma con relleno blanco ya no se ve: deja de estorbar. */
+    cover(d) {
+      if (!pts.length) return;
+      for (const s of flattenSubpaths(d)) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const [x, y] of s.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        pts = pts.filter(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1 || !inside(x, y, s.pts));
+      }
+      grid = null;
+    },
+    filter(d) {
+      if (!pts.length) return d;
+      const subs = d.split(/(?=M )/), families = [];
+      dense(d).forEach((s, i) => {
+        const r = s.pts.reduce((t, [x, y]) => t + Math.hypot(x - cx, y - cy), 0) / s.pts.length;
+        let f = families.find(q => Math.abs(q.r - r) < 0.12 && Math.abs(q.len - s.len) < 0.12);
+        if (!f) families.push(f = { r, len: s.len, bad: false, members: [] });
+        f.members.push(i);
+        f.bad ||= s.pts.some(([x, y]) => near(x, y));
+      });
+      const drop = new Set(families.filter(f => f.bad).flatMap(f => f.members));
+      return drop.size ? subs.filter((_, i) => !drop.has(i)).join("").trim() : d;
+    },
+  };
 }
 
 // ---------- Zarcillo: tallo ondulado con hojas ----------

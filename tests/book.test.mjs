@@ -16,6 +16,8 @@ import { encodeGrayPng, rgbaToGray } from "../js/core/grayPng.js";
 import { stampRaster, STAMP_VERSION } from "../js/core/lineArt.js";
 import { imageToLineArt, processFigure } from "../js/core/lineArt.js";
 import { packFigures, unpackFigures } from "../js/core/figurePack.js";
+import fs from "node:fs";
+import { drawFigure } from "../js/generators/figureFill.js";
 import { mulberry32 } from "../js/core/prng.js";
 
 const BASE = { complexity: 130, strokeWidthMm: 0.55, petals: 12, styleMode: "floral", includeFrames: true, pageBorder: true, textures: true };
@@ -598,8 +600,19 @@ test("doble cara: sin páginas en blanco salvo los reversos que se piden (hojas 
   const odd = bookLayout({ mandalas: 9, blankBack: false, titlePage: true, keepBack: [8] });
   assert.equal(odd[odd.length - 1].kind, "blank");
   assert.equal(bookLayout({ mandalas: 10, blankBack: false, titlePage: true, keepBack: [9] }).length % 2, 0);
+  // Una hoja que se recorta nunca comparte papel con otro dibujo: si caería a la izquierda, se
+  // adelanta una en blanco (la app lo evita con un mandala más)
+  for (let mandalas = 4; mandalas < 14; mandalas++) for (const copyrightPage of [true, false]) {
+    const keep = [mandalas - 3, mandalas - 2], D = bookLayout({ mandalas, blankBack: false, copyrightPage, keepBack: keep });
+    for (const k of keep) {
+      const i = D.findIndex(p => p.index === k);
+      assert.equal(i % 2, 0, `hoja ${k} de ${mandalas}: página derecha`);
+      assert.equal(D[i + 1].kind, "blank");
+    }
+  }
   // pad: false revela el total natural (impar) que la app corrige con un mandala más
-  assert.equal(bookLayout({ mandalas: 9, blankBack: false, titlePage: true, keepBack: [8], pad: false }).length, 11);
+  assert.equal(bookLayout({ mandalas: 8, blankBack: false, titlePage: true, copyrightPage: true, pad: false }).length % 2, 0);
+  assert.equal(bookLayout({ mandalas: 8, blankBack: false, titlePage: true, pad: false }).length, 9);
 });
 
 test("muralTilePositions coincide con dónde addSpecialPages pone las hojas del mural", async () => {
@@ -997,4 +1010,111 @@ test("mandala misterioso: 41 figuras, la lista del libro coincide con la del dib
   const plan = addSpecialPages(planBook({ count: 40, seed: 9 }), { seed: 9, mystery: 35 });
   const used = plan.filter(p => p.special?.type === "mystery").map(p => p.special.shape);
   assert.equal(new Set(used).size, 35);
+});
+
+test("figura en la página: la cara (clase 3) queda libre y el resto de la figura no se vacía", () => {
+  // Cuadrado con un contorno y, dentro, una «cara» sin línea que la separe del cuerpo
+  const w = 300, h = 300, cls = new Uint8Array(w * h).fill(2);
+  const face = (x, y) => x >= 100 && x < 200 && y >= 60 && y < 140;
+  for (let y = 10; y < 290; y++) for (let x = 10; x < 290; x++) cls[y * w + x] = x < 14 || y < 14 || x >= 286 || y >= 286 ? 0 : face(x, y) ? 3 : 1;
+  const A = { x0: 0, y0: 0, x1: 200, y1: 200 }, k = (200 / 300) * 0.98, f0 = 2;
+  const run = (c) => {
+    const minis = [];
+    const parts = drawFigure({ figure: { href: "data:,", cls: c, w, h }, A, seed: 5, density: 0.3, fillOutside: false, sub: (x, y, r) => { minis.push([x, y, r]); return []; } });
+    return { minis, parts };
+  };
+  const { minis, parts } = run(cls);
+  const X0 = f0 + 100 * k, X1 = f0 + 200 * k, Y0 = f0 + 60 * k, Y1 = f0 + 140 * k;
+  for (const [x, y, r] of minis) assert.ok(Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Y0 - y, 0, y - Y1)) >= r, "un mandala pisa la cara");
+  let n = 0;
+  for (const p of parts) for (const m of p.matchAll(/[ML] ?(-?[\d.]+)[ ,](-?[\d.]+)/g)) { n++; assert.ok(!(+m[1] > X0 && +m[1] < X1 && +m[2] > Y0 && +m[2] < Y1), "un adorno pisa la cara"); }
+  assert.ok(n > 20 && minis.length > 5, "el cuerpo debía seguir decorado");
+  // Los paquetes traen la cara marcada
+  const fox = unpackFigures(fs.readFileSync("assets/figuras-animales.json", "utf8")).find(f => f.name === "zorro");
+  assert.ok(fox.cls.reduce((a, v) => a + (v === 3), 0) > fox.cls.length * 0.008);
+});
+
+test("organización del libro: especiales separadas, del estilo de su capítulo, y naturaleza entre capítulos", async () => {
+  const { BOOK_THEMES, chapterLayout, insertChapterDividers } = await import("../js/core/bookPlan.js");
+  const prof = bestSellerProfile("KDP_8_5x11");
+  for (const [key, t] of Object.entries(BOOK_THEMES)) for (const count of [30, 50]) for (const seed of [1, 2, 3]) {
+    const styles = t.styles ?? prof.styles, styleWeights = t.styles ? t.styleWeights : prof.styleWeights;
+    const chapters = chapterLayout(count, styles, styleWeights), id = `${key}, ${count} páginas, semilla ${seed}`;
+    const plan = insertChapterDividers(addSpecialPages(planBook({ ...prof, count, seed, styles, styleWeights, chapters }),
+      { seed, growth: 1, mystery: 3, nature: true, mural: { cols: 3, rows: 3 }, styles, styleWeights }), seed);
+    let ch = null;
+    plan.forEach((p, i) => {
+      const type = p.special?.type, before = plan[i - 1]?.special?.type;
+      if (type === "chapter") ch = chapters[p.special.n - 1];
+      if (type === "grow" || type === "mystery") {
+        assert.ok(!ch || ch.styles.includes(p.styleMode), `${id}: ${p.styleMode} en «${ch?.title}»`);
+        if (before !== type) assert.ok(!before || before === "chapter", `${id}: ${type} pegada a ${before}`);
+      }
+      if (ch && before === "nature" && type !== "nature") assert.equal(type, "chapter", `${id}: la naturaleza parte un capítulo`);
+    });
+  }
+});
+
+// 3 de cada 4 por sorteo, y algo más: a los estilos geométricos no les va el redondeado
+test("marcos del perfil recomendado: domina «sin marco» y uno visible no se repite seguido", () => {
+  for (const preset of ["KDP_8_5x11", "KDP_8_5x8_5"]) for (const seed of [1, 2, 3, 4]) {
+    const f = planBook({ count: 60, seed, ...bestSellerProfile(preset) }).map(p => p.frameStyle);
+    const share = f.filter(x => x === "ninguno").length / f.length;
+    assert.ok(share >= 0.65 && share <= 0.92, `${preset} ${seed}: ${Math.round(share * 100)} % sin marco`);
+    for (let i = 1; i < f.length; i++) assert.ok(f[i] === "ninguno" || f[i] !== f[i - 1]);
+  }
+});
+
+test("KDP: máximo de páginas según el formato y el papel", async () => {
+  const { kdpMaxPages } = await import("../js/core/kdp.js");
+  assert.equal(kdpMaxPages(215.9, 279.4), 590);
+  assert.equal(kdpMaxPages(215.9, 279.4, "cream"), 550);
+  assert.equal(kdpMaxPages(152.4, 228.6), 828);
+  assert.equal(kdpMaxPages(203.2, 254, "cream"), 776);
+  assert.equal(kdpMaxPages(215.9, 215.9), 590);
+  assert.equal(kdpMaxPages(210, 297), 780);
+  assert.ok(kdpChecklist({ pages: 600, marginMm: 25, maxPages: 590 }).some(c => !c.ok));
+});
+
+test("KDP: ninguna línea impresa baja de 0,3 mm ni letra de 7 pt, tampoco en la guía reducida del mural", async () => {
+  const { KDP_MIN_LINE_MM, KDP_MIN_FONT_MM } = await import("../js/core/kdp.js");
+  for (const preset of ["KDP_8_5x11", "KDP_6x9"]) for (const mural of [{ cols: 3, rows: 3 }, { cols: 6, rows: 6 }]) {
+    const seed = 3, plan = addSpecialPages(planBook({ count: 12, seed, ...bestSellerProfile(preset) }), { seed, growth: 1, mystery: 2, nature: true, mural });
+    for (const p of plan) {
+      const d = createDoc({ preset, seed: p.seed, marginMm: 10 }), o = { ...BASE, ...levelToGeneratorOpts("adulto"), ...p, strokeWidthMm: 0.35 };
+      if (p.special) generateSpecialPage(d, o); else generateMandalaClassic(d, o);
+      let scale = 1;
+      for (const part of d.body) {
+        const s = /<g transform="translate[^"]*scale\(([\d.]+)\)/.exec(part);
+        if (s) scale = +s[1];
+        // Los puntos macizos (relleno negro, ≥ 0,5 mm de ancho) no son líneas: su borde no cuenta
+        if (!/fill="#000" stroke="#000"/.test(part)) for (const m of part.matchAll(/ stroke-width="([\d.]+)"/g)) assert.ok(m[1] * scale >= KDP_MIN_LINE_MM - 1e-3, `${preset} ${p.special?.type ?? p.composition}: línea de ${(m[1] * scale).toFixed(2)} mm`);
+        for (const m of part.matchAll(/ font-size="([\d.]+)"/g)) assert.ok(+m[1] >= KDP_MIN_FONT_MM, `${p.special?.type}: letra de ${m[1]} mm`);
+        if (part.startsWith("</g></g>")) scale = 1;
+      }
+    }
+  }
+});
+
+test("mandala que crece: la primera página ya tiene tamaño y nada de lo dibujado cambia después", () => {
+  for (const styleMode of ["floral", "sashiko", "azteca"]) for (let seed = 1; seed <= 15; seed++) {
+    const S = [0, 1, 2, 3].map(stage => {
+      const d = createDoc({ preset: "KDP_8_5x11", seed, marginMm: 12 });
+      generateSpecialPage(d, { ...BASE, ...levelToGeneratorOpts("adulto"), seed, petals: 16, styleMode, special: { type: "grow", stage, of: 4 } });
+      return { reach: d.meta.bands.reach, paths: d.body.filter(x => x.startsWith("<path")) };
+    });
+    assert.ok(S[0].reach >= 0.37, `${styleMode} ${seed}: ${S[0].reach}`);
+    for (let i = 1; i < 4; i++) { const now = new Set(S[i].paths); assert.ok(S[i - 1].paths.every(x => now.has(x)), `${styleMode} ${seed}: cambia en la etapa ${i + 1}`); }
+  }
+});
+
+test("KDP: páginas en blanco seguidas y normas del título", async () => {
+  const { blankRun, kdpTitleIssues } = await import("../js/core/kdp.js");
+  const { BOOK_THEMES } = await import("../js/core/bookPlan.js");
+  assert.equal(blankRun([{ kind: "title" }, { kind: "blank" }, { kind: "blank" }, { kind: "mandala" }]), 2);
+  assert.equal(blankRun(bookLayout({ mandalas: 30 })), 1);
+  for (const t of Object.values(BOOK_THEMES)) if (t.titlePreset) assert.deepEqual(kdpTitleIssues(t.titlePreset), []);
+  assert.deepEqual(kdpTitleIssues({ title: "Mandalas para gente libre", subtitle: "Freedom" }), []);
+  assert.equal(kdpTitleIssues({ title: "El libro más vendido" }).length, 1);
+  assert.equal(kdpTitleIssues({ title: "Mandalas", subtitle: "x".repeat(200) }).length, 1);
 });

@@ -2,7 +2,7 @@
 // Gramática del estilo «celtico»: cintas entrelazadas. Trenza de dos cabos, cadena de eslabones
 // y núcleo de trenza anular; construcciones genéricas de nudo, sin copiar ninguna pieza concreta.
 // Etapa E5 de docs/ROADMAP_ESTILOS.md.
-import { DEFAULT_SILHOUETTES, braid, ringChain, zarcilloDraw } from "./common.js";
+import { DEFAULT_SILHOUETTES, braid, braidGap, ringChain, zarcilloDraw } from "./common.js";
 
 // Vetos: motivos que este estilo nunca dibuja. Ningún peso de `motifs` puede estar aquí.
 const banned = ["triangle", "diamond", "chevron", "flame"];
@@ -30,10 +30,12 @@ const exclusive = {
       while (eyeArea(n) < ctx.minCoreCell && n % 2 === 0 && (n / 2) % sym === 0) n /= 2;
       const ring = mainPB(); circle(ring, cx, cy, b.r1); emit(ring, mainWFor(b), "#fff");
       const m = mainPB(); braid(m, P, { rm, amp, w, periods: n, off: b.off }); emit(m, mainWFor(b));
-      const eye = amp - w / 2 - 1; // medio alto del ojo entre los dos cabos
+      // Aire alrededor del centro del ojo: distancia real a la cinta. Medida sólo en vertical, en las
+      // ondas cortas el punto montaba sobre los cabos
+      const eye = braidGap({ rm, amp, periods: n })(1, 0, 0) - w / 2;
       // Punto en cada ojo, sólo si su área supera el umbral de celda (un círculo de 1,4 mm de
       // radio mide 6,2 mm², y aplanado en curvas 5,9: la métrica lo cuenta como celda pequeña)
-      const rDot = Math.min(eye * 0.6, 2.6);
+      const rDot = Math.min(eye - 1.3, 2.6);
       if (detail && Math.PI * rDot * rDot >= ctx.minCoreCell) {
         const d = detailPB();
         for (let i = 0; i < 2 * n; i++) circle(d, ...P(rm, b.off + (i * TAU) / (2 * n)), rDot);
@@ -54,6 +56,10 @@ const exclusive = {
       const sym = ctx.N % 2 === 0 ? ctx.N / 2 : ctx.N;
       let n = b.n;
       while (2 * rm * Math.sin(Math.PI / n) < 2 * w + 4 && n % 2 === 0 && (n / 2) % sym === 0) n /= 2;
+      // Al revés, en una banda ancha y con pocos eslabones el alto no deja que lleguen a tocarse:
+      // se dobla el conteo mientras quepa el ojo (sigue siendo múltiplo de la simetría)
+      const reach = h / 2 - w / 2 - (sil ? 0.2 : 1.2);
+      while (reach < rm * Math.sin(Math.PI / n) + w / 2 + 0.6 && 2 * rm * Math.sin(Math.PI / (2 * n)) >= 2 * w + 4) n *= 2;
       const arc = 2 * rm * Math.sin(Math.PI / n);
       // Si ni así cabe un eslabón con ojo, la banda se dibuja como trenza (misma familia de cinta)
       if (arc < 2 * w + 4 && !sil) return exclusive.trenza.draw(ctx, { ...b, n });
@@ -62,7 +68,7 @@ const exclusive = {
       // El tope «sin tocar al vecino alterno» usa la distancia real entre centros alternos en un
       // anillo, 2·arc·cos(π/n) (comprobada con Wolfram|Alpha), no 2·arc: con 10 eslabones o
       // menos, la cinta de un eslabón montaba sobre la del alterno.
-      const rho = Math.min(h / 2 - w / 2 - (sil ? 0.2 : 1.2), arc * Math.cos(Math.PI / n) - w / 2 - 0.6, Math.max(arc * 0.75, (arc + w) / 2 + 1.4));
+      const rho = Math.min(reach, arc * Math.cos(Math.PI / n) - w / 2 - 0.6, Math.max(arc * 0.75, (arc + w) / 2 + 1.4));
       if (!sil) { const ring = mainPB(); circle(ring, cx, cy, b.r1); emit(ring, mainWFor(b), "#fff"); }
       const m = mainPB(); ringChain(m, P, { cx, cy, rc: rm, count: n, rho, w, off: b.off }); emit(m, mainWFor(b));
       // Radio libre en el centro del eslabón: lo que dejan su propia cinta y las de los vecinos

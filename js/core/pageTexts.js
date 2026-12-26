@@ -4,7 +4,7 @@
 // pageTexts(opts.lang). tests/pageTexts.test.mjs comprueba que un libro en inglés no
 // imprime nada en español y que los dos idiomas tienen las mismas claves.
 // Los textos de las páginas de venta (título, derechos, bienvenida…) están en BOOK_TEXTS
-// de export.js porque se dibujan en el lienzo, no en el SVG.
+// de bookTexts.js porque se dibujan en el lienzo, no en el SVG.
 
 const ES = {
   growStage: (stage, of, done) => `Mandala que crece · etapa ${stage} de ${of}${done ? ": completo" : ""}`,
@@ -91,7 +91,11 @@ const EN = {
 export const PAGE_TEXTS = { es: ES, en: EN };
 export const PAGE_LANGS = Object.keys(PAGE_TEXTS);
 
-/** Textos del idioma pedido; español si el idioma no existe o no se indicó. */
-export function pageTexts(lang) {
-  return PAGE_TEXTS[lang] || ES;
+/**
+ * Textos del idioma pedido; español si el idioma no existe o no se indicó.
+ * edits: los que cambió el usuario (pageTextEdits de bookTexts.js).
+ */
+export function pageTexts(lang, edits = null) {
+  const T = PAGE_TEXTS[lang] || ES;
+  return edits ? { ...T, ...edits, chapterTitles: { ...T.chapterTitles, ...edits.chapterTitles } } : T;
 }

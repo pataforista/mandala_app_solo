@@ -13,7 +13,7 @@ const exclusive = {
   teselado: {
     aspect: 1.1, minH: 9,
     draw(ctx, b) {
-      const { TAU, circle, cx, cy, mainPB, detailPB, emit, mainWFor, detailWFor, detail, minCell } = ctx;
+      const { TAU, P, circle, cx, cy, mainPB, detailPB, emit, mainWFor, detailWFor, detail, minCell } = ctx;
       const step = TAU / b.n, h = b.r1 - b.r0, rm = (b.r0 + b.r1) / 2;
       const m = mainPB(), d = detailPB();
       const split = detail && (rm * step * h) / 8 >= minCell * 1.4; // cada cuarto debe poder colorearse
@@ -21,8 +21,12 @@ const exclusive = {
         const a0 = b.off + (i - 0.5) * step;
         cellPoly(ctx, m, b, a0, [[0, 0], [0.5, 1], [1, 0]], true); // el zigzag: sube y baja
         if (split) {
-          cellPoly(ctx, d, b, a0, [[0.25, 0.5], [0.75, 0.5], [0.5, 0]]);               // invertido dentro del que sube
-          cellPoly(ctx, d, b, a0 + step / 2, [[0.25, 0.5], [0.75, 0.5], [0.5, 1]]);    // y dentro del que baja
+          // Los vértices son los puntos medios de los lados, que son rectas: tomados en coordenadas
+          // polares caían fuera del lado y las líneas lo cruzaban
+          const side = (r0, u0, r1, u1) => { const [x0, y0] = P(r0, a0 + u0 * step), [x1, y1] = P(r1, a0 + u1 * step); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+          const p = side(b.r0, 0, b.r1, 0.5), q = side(b.r1, 0.5, b.r0, 1), t = side(b.r0, 1, b.r1, 1.5);
+          d.moveTo(...p).lineTo(...q).lineTo(...P(b.r0, a0 + step / 2)).close(); // invertido dentro del que sube
+          d.moveTo(...q).lineTo(...t).lineTo(...P(b.r1, a0 + step)).close();     // y dentro del que baja
         }
       }
       const ring = mainPB(); circle(ring, cx, cy, b.r1);
@@ -32,7 +36,7 @@ const exclusive = {
   // Facetas: rombos tallados como gemas (una mesa central y cuatro facetas). Como silueta, las
   // puntas de los rombos son el borde del mandala.
   facetas: {
-    aspect: 0.9, minH: 10, silhouette: true,
+    aspect: 0.9, minH: 10, silhouette: true, noEcho: true, // la mesa ya es su contorno interior
     draw(ctx, b) {
       const { TAU, circle, cx, cy, mainPB, detailPB, emit, mainWFor, detailWFor, detail, minCell, B } = ctx;
       const step = TAU / b.n, h = b.r1 - b.r0, rm = (b.r0 + b.r1) / 2, sil = b.k === B - 1;
