@@ -35,7 +35,7 @@ const STYLE_RADIAL = {
   islamico:  { flowers: ["estrella", "loto"],       decor: ["escamas", "eco"],         core: "estrella_compuesta", grow: 1.16, beads: true,  coreScale: 0.24 },
   azteca:    { flowers: ["sol"],                    decor: ["escamas", "nervios"],     core: "estrella_compuesta", grow: 1.24, beads: false, coreScale: 0.19 },
   yantra:    { flowers: ["loto", "estrella"],       decor: ["eco", "gota"],            core: "estrella_compuesta", grow: 1.04, beads: false, coreScale: 0.25 },
-  celtico:   { flowers: ["encaje", "hojas"],        decor: ["escamas", "perlas", "eco"], core: "espiral_aurea",    grow: 1.14, beads: true,  coreScale: 0.21 },
+  celtico:   { flowers: ["encaje", "hojas"],        decor: ["escamas", "perlas", "eco"], core: "flor_radiante",    grow: 1.14, beads: true,  coreScale: 0.21 },
 };
 
 export function generateMandalaRadial(doc, opts) {

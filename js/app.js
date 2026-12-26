@@ -545,11 +545,6 @@ function updateGeneratorUI() {
 
   if (layersAccordionItem) layersAccordionItem.style.display = isLayers ? "block" : "none";
   
-  if (styleModeEl) {
-    const styleModeGroup = styleModeEl.closest('.control-group > sl-select') || styleModeEl;
-    styleModeGroup.style.display = isRadial ? "none" : "block";
-  }
-
   if (imageAccordionItem) imageAccordionItem.style.display = isLayers ? "block" : "none";
   // Composición, marco y medallón sólo existen en el motor clásico
   const isClassic = state.generatorType === "classic";
@@ -646,7 +641,7 @@ function refreshDesignMenu() {
     return (el?.querySelector(`sl-option[value="${el.value}"]`)?.textContent || "").split(/ \(| - |: /)[0].trim();
   };
   const set = (id, parts) => { const el = document.getElementById(id); if (el) el.textContent = parts.filter(Boolean).join(", "); };
-  set("menuStyle", [state.generatorType !== "radial" && nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
+  set("menuStyle", [nameOf("styleMode"), nameOf("coloringPreset").toLowerCase()]);
   set("menuShape", [`${state.petals} pétalos`]);
   set("menuStroke", [`${Number(state.strokeWidth).toFixed(2).replace(".", ",")} mm`]);
   set("menuEngine", [nameOf("generatorType")]);
