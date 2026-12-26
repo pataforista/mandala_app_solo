@@ -99,7 +99,7 @@ dibujo: `js/generators/specialPages.js`.
 
 | Página | Qué es | Detalle técnico |
 |---|---|---|
-| **Mandala que crece** (1–3 secuencias) | el mismo mandala en 4 páginas seguidas; cada una añade anillos | `growth` en el motor clásico: misma semilla y motivos; el sorteo de las bandas no dibujadas se consume igual, así el interior es idéntico en cada etapa. Mínimo 8 bandas, la primera etapa busca ≈ 38 % del radio (según las bandas del diseño puede quedar menor) |
+| **Mandala que crece** (1–3 secuencias) | el mismo mandala en 4 páginas seguidas; cada una añade anillos | `growth` en el motor clásico: misma semilla y motivos; el sorteo de las bandas no dibujadas se consume igual, así el interior es idéntico en cada etapa. Mínimo 8 bandas, la primera etapa ocupa entre el 38 % y el 51 % del radio y los anillos interiores no cambian al crecer |
 | **Mandala misterioso** (0–7) | rejilla polar que esconde una figura (corazón, estrella, gato, mariposa, luna, pez, casa) | todas las celdas llevan marca: punto = oscuro, raya = claro; si sólo la figura llevara marca se vería antes de colorear. Figuras como predicados geométricos (`mysteryMandala.js`). Página de soluciones al final, con el número de página real |
 | **Simetrías de la naturaleza** | girasol (modelo de Vogel, ángulo áureo), estrella de mar (pentarradial con placa madrepórica), copo de nieve (6 brazos, ramas a ±60°), diatomea | nota científica al pie de cada una, redactada con cautela |
 | **Mural para armar** (de 2 a 36 hojas: 2×1, 2×2, 3×2, 3×3, 4×4 o el tamaño que elijas, hasta 6×6) | un mandala gigante repartido en hojas, con guía | cada hoja recorta su rectángulo exacto dentro de los márgenes de KDP; la línea de corte cierra las celdas; rótulo «hoja B2» y vecinas en el margen |
@@ -119,16 +119,27 @@ Fuente: [Trim size, bleed and margins (KDP)](https://kdp.amazon.com/help/topic/G
 
 | Requisito KDP (tapa blanda, interior B/N, sin sangrado) | Antes | Ahora |
 |---|---|---|
-| Mínimo 24 páginas, máximo 828 (590 en 8.5×11 con papel blanco, 550 con crema) | aviso | lista de verificación en la interfaz |
+| Mínimo 24 páginas; máximo en B/N con papel blanco / crema: 828 / 776 (6×9 y 8×10), 590 / 550 (8.5×8.5 y 8.5×11), 780 / 730 (A4) | aviso | lista de verificación en la interfaz |
 | Margen interior (medianil) según páginas: 24–150 → 0,375″; 151–300 → 0,5″; 301–500 → 0,625″; 501–700 → 0,75″; 701–828 → 0,875″ | 10 mm fijos (fallaba por encima de 150 págs.) | margen calculado con el total de páginas |
 | Márgenes exteriores ≥ 0,25″ (6,4 mm) | ✔ | ✔ |
 | Fuentes incrustadas | ✘ jsPDF declaraba Helvetica/Times sin incrustar | ✔ texto rasterizado y `putOnlyUsedFonts`: el PDF no contiene fuentes |
 | Imágenes ≥ 300 DPI | ✔ | ✔ |
 | PDF aplanado, sin transparencias | ✘ cada página llevaba máscara alfa (SMask) | ✔ PNG en gris de 8 bits sin alfa (además ~4× más ligero) |
+| Líneas ≥ 0,3 mm (0,75 pt) ya impresas | ✘ la miniatura de la guía del mural bajaba a ~0,2 mm | ✔ el trazo se compensa al reducir |
+| Letra ≥ 7 pt (2,47 mm) | ✔ mínimo 2,8 mm | ✔ |
+| Sin metadatos, marcadores ni marcas de impresora | ✘ el PDF llevaba título y autor en sus propiedades | ✔ |
+| Como máximo 4 páginas en blanco seguidas (10 al final) | ✔ | ✔ se cuenta en la lista de verificación |
+| Título + subtítulo ≤ 200 caracteres, sin puestos de ventas ni promociones; igual al de KDP y la portada | — | aviso en «Resumen y portada» |
 | Número de páginas par | a veces impar | siempre par |
 | Mandalas en página derecha con reverso en blanco | ✔ | ✔ |
 | Sin páginas en blanco (opcional, «Reverso de cada página»: doble cara) | — | otro dibujo al reverso; si el total sale impar se añade un mandala en vez de una hoja en blanco. Las hojas del mural conservan el reverso en blanco (se recortan) |
 | Página de derechos de autor | — | opcional (activada por defecto) |
+
+Fuentes de las filas de líneas, letra, metadatos, páginas en blanco y título:
+[envío de tapa blanda](https://kdp.amazon.com/en_US/help/topic/G201857950) y
+[metadatos](https://kdp.amazon.com/en_US/help/topic/G201097560), consultadas a través de un buscador (dic. 2026).
+«Resumen y portada → Al publicar en KDP» reúne lo que se rellena en el formulario, incluida la
+[declaración de imágenes creadas con IA](https://kdp.amazon.com/en_US/help/topic/G200672390).
 
 Al subir a KDP elige: **tinta negra, papel blanco, sin sangrado (No bleed)** y el mismo tamaño de corte
 elegido en «Formato de Papel». Revisa siempre con el **Print Previewer** de KDP antes de publicar.

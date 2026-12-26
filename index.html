@@ -573,18 +573,6 @@
       color: var(--app-accent-ink);
       border-color: var(--app-accent-line);
     }
-    .badge-feature {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.67rem;
-      font-weight: 700;
-      color: var(--app-accent-ink);
-      background: var(--app-accent-soft);
-      border: 1px solid var(--app-accent-line);
-      padding: 2px 7px;
-      border-radius: 10px;
-    }
   
     /* ---------- Navegación ---------- */
     .header-actions { flex-wrap: nowrap; }
@@ -1046,9 +1034,6 @@
                   <sl-option value="2">2 secuencias (8 páginas)</sl-option>
                   <sl-option value="3">3 secuencias (12 páginas)</sl-option>
                 </sl-select>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-                  <span class="badge-feature"><sl-icon name="star-fill"></sl-icon> Éxito de ventas en Amazon</span>
-                </div>
                 <sl-input id="bookMystery" type="number" label="Mandalas misteriosos" size="small" min="0" max="41" value="3" help-text="Esconden una figura que aparece al colorear. Las soluciones van al final."></sl-input>
                 <sl-checkbox id="bookNature" checked>Capítulo «Simetrías de la naturaleza» (girasol, estrella de mar, copo de nieve y diatomea, con una nota científica)</sl-checkbox>
                 <sl-select id="bookMural" label="Mural para armar (al final del libro)" size="small" value="3x3" help-text="Un mandala gigante repartido en varias hojas, con guía para unirlas.">
@@ -1118,6 +1103,8 @@
               </div>
               <p class="hint" style="margin-top:6px;">Pulsa una etiqueta para verla en la vista previa y cambiarla.</p>
               <div id="bookSummary" class="hint"></div>
+              <div class="hint" style="font-weight:600; margin-top:8px;">Al publicar en KDP</div>
+              <ol id="kdpPublishList" class="hint" style="margin:2px 0 0; padding-left:18px;"></ol>
               <div id="canvaCoverCard" style="margin:8px 0; padding:10px; border-radius:8px; background:var(--m3-surface-variant); border-left:4px solid var(--m3-primary); font-size:0.75rem; line-height:1.4;">
                 <div style="font-weight:600; display:flex; align-items:center; gap:6px; margin-bottom:4px; font-size:0.8rem;">
                   <sl-icon name="palette"></sl-icon> Medidas para tu portada en Canva
@@ -1329,7 +1316,7 @@
         <sl-tooltip class="panel-toggle" content="Ocultar o mostrar el panel">
           <sl-icon-button id="btnPanel" name="layout-sidebar" label="Ocultar el panel"></sl-icon-button>
         </sl-tooltip>
-        <sl-select id="preset" label="Papel" size="small" value="A4" title="Se usa en la vista previa, en las descargas y en el libro">
+        <sl-select id="preset" label="Papel" size="small" value="KDP_8_5x11" title="Se usa en la vista previa, en las descargas y en el libro">
           <sl-option value="A4">A4</sl-option>
           <sl-option value="LETTER">Carta</sl-option>
           <sl-option value="KDP_8_5x8_5">KDP 8.5×8.5 in (cuadrado)</sl-option>

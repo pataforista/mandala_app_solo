@@ -6,9 +6,15 @@ const IN = 25.4;
 
 export const KDP_MIN_PAGES = 24;   // mínimo para tapa blanda
 export const KDP_MAX_PAGES = 828;  // máximo en blanco y negro sobre papel blanco
-/** Máximo de páginas en B/N. En 8.5×11 in KDP admite menos: 590 en papel blanco y 550 en crema. */
-export const kdpMaxPages = (wMm = 0, hMm = 0, paper = "white") =>
-  Math.abs(wMm - 8.5 * IN) < 1 && Math.abs(hMm - 11 * IN) < 1 ? (paper === "cream" ? 550 : 590) : KDP_MAX_PAGES;
+/** Máximo de páginas en B/N según el formato y el papel (tabla de tamaños de KDP). */
+export function kdpMaxPages(wMm = 0, hMm = 0, paper = "white") {
+  const cream = paper === "cream", wide = Math.abs(wMm - 8.5 * IN) < 1;
+  if (Math.abs(wMm - 210) < 1 && Math.abs(hMm - 297) < 1) return cream ? 730 : 780; // A4
+  if (wide && (Math.abs(hMm - 11 * IN) < 1 || Math.abs(hMm - 8.5 * IN) < 1)) return cream ? 550 : 590;
+  return cream ? 776 : KDP_MAX_PAGES; // 6×9 y 8×10
+}
+export const KDP_MIN_LINE_MM = 0.3;  // 0,75 pt
+export const KDP_MIN_FONT_MM = 2.47; // 7 pt
 export const KDP_MIN_DPI = 300;
 export const KDP_OUTSIDE_MARGIN_MM = 0.25 * IN; // superior, inferior y exterior (sin sangrado)
 
@@ -97,7 +103,19 @@ export function kdpChecklist({ pages, marginMm, dpi = 300, consecutiveBlanks = 1
   const gutter = kdpGutterMm(pages);
   add(marginMm + 1e-6 >= gutter, "error", `Margen ${marginMm.toFixed(1)} mm ≥ medianil exigido ${gutter.toFixed(1)} mm.`);
   add(dpi >= KDP_MIN_DPI, "error", `Resolución ${dpi} DPI (mínimo ${KDP_MIN_DPI}).`);
-  add(consecutiveBlanks <= 2, "warn", "Como máximo 2 páginas en blanco seguidas en el cuerpo del libro.");
+  add(consecutiveBlanks <= 4, "error", "Como máximo 4 páginas en blanco seguidas.");
+  return out;
+}
+
+/** Mayor número de páginas en blanco seguidas de un libro armado con bookLayout. */
+export const blankRun = (layout) => layout.reduce((a, p) => { const run = p.kind === "blank" ? a.run + 1 : 0; return { run, max: Math.max(a.max, run) }; }, { run: 0, max: 0 }).max;
+
+/** Avisos sobre el título y el subtítulo según las normas de metadatos de KDP. Lista vacía: todo bien. */
+export function kdpTitleIssues({ title = "", subtitle = "" }) {
+  const all = `${title} ${subtitle}`.trim(), out = [];
+  if (all.length > 200) out.push(`Título y subtítulo suman ${all.length} caracteres: KDP admite 200.`);
+  const bad = all.match(/best[\s-]?sell(?:er|ing)|(?:más|mas) vendid[oa]s?|n(?:úmero|umero|\.?º) ?1|#1|\bgratis\b|\bfree\b|\boferta\b/i);
+  if (bad) out.push(`KDP rechaza «${bad[0]}» en el título o el subtítulo: no admite puestos de ventas ni promociones.`);
   return out;
 }
 

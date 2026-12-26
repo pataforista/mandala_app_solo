@@ -175,7 +175,9 @@ export function generateMandalaClassic(doc, opts) {
   const expert = detailSimplification <= 0.3;
   // Sólo nivel adulto (simplificación 0,6). En experto una banda lisa es una corona enorme que la
   // puntuación experta penaliza (página de prueba: 11 puntos), así que no se aplica allí.
-  const respiroOn = !layers && !outlineMode && detailSimplification >= 0.55 && detailSimplification <= 0.65;
+  // Sin respiros en la secuencia que crece: una banda lisa no sirve de etapa y dejaba la primera
+  // página con un disco diminuto
+  const respiroOn = !layers && !outlineMode && !Number.isFinite(opts.growth) && detailSimplification >= 0.55 && detailSimplification <= 0.65;
   const pickMotif = (exclude, h = Infinity) => {
     // Las cuentas (beads) se colocan aparte; voluta, roseta y antemia no se sortean porque su
     // simetría local no coincide con la radial: por eso ninguna gramática les da peso.
@@ -721,6 +723,13 @@ export function generateMandalaClassic(doc, opts) {
   for (let k = B - 1; k >= 0; k--) {
     const b = bands[k];
     const extraRing = !layers && includeFrames && detail && k > 0 && b.motif !== "beads" && bands[k - 1].motif !== "beads" && (b.r1 - b.r0) > 9 && rng() < 0.35;
+    // Aro liso entre dos bandas: la de dentro encoge para dejarle sitio (antes el aro la cruzaba).
+    // También si esta banda aún no se dibuja: si no, al crecer cambiaban los anillos ya coloreados
+    let ringR = 0;
+    if (extraRing) {
+      const inner = bands[k - 1], g = Math.max(2.4, (b.r1 - b.r0) * 0.16);
+      if (inner.r1 - inner.r0 - g >= 6) ringR = inner.r1 -= g;
+    }
     if (k >= kDraw) continue;
     // Respiro: una banda de cada tres queda lisa (sin motivo) para descansar la vista. Sólo adulto
     // (ver respiroOn), nunca la silueta ni el núcleo. Se salta sólo el motivo: el círculo que cierra
@@ -766,17 +775,10 @@ export function generateMandalaClassic(doc, opts) {
         emit(dotRing, vestW);
       }
     }
-    if (extraRing) {
-      // Aro liso entre las dos bandas: la de dentro encoge para dejarle sitio (antes el aro la cruzaba)
-      const inner = bands[k - 1], g = Math.max(2.4, (b.r1 - b.r0) * 0.16);
-      if (inner.r1 - inner.r0 - g >= 6) {
-        inner.r1 -= g;
-        const ring = mainPB(); circle(ring, cx, cy, inner.r1); emit(ring, mainW, "#fff");
-      }
-    }
+    if (ringR) { const ring = mainPB(); circle(ring, cx, cy, ringR); emit(ring, mainW, "#fff"); }
   }
   if (doc?.meta) {
-    doc.meta.bands = { total: B, drawn: kDraw };
+    doc.meta.bands = { total: B, drawn: kDraw, reach: bands[kDraw - 1].r1 / R };
     (doc.meta.discs ??= []).push({ cx, cy, R, N, structure: opts.structure || "corona", motifs: bands.map(b => b.motif), counts: bands.map(b => b.n), radii: bands.map(b => +(b.r1 / R).toFixed(3)) });
   }
 
@@ -1035,7 +1037,7 @@ export function growthSteps(radii, stages = 4, blank = []) {
   const visit = (picked, from) => {
     if (picked.length === stages - 1) {
       const r = [...picked, B].map(k => radii[k - 1]);
-      let cost = 4 * Math.max(0, 0.38 - r[0]) ** 2; // la primera etapa ya debe dar para colorear
+      let cost = 40 * Math.max(0, 0.5 - r[0]) ** 2; // la primera etapa ya debe dar para colorear
       for (let i = 1; i < r.length; i++) cost += (r[i] - r[i - 1]) ** 2;
       if (!best || cost < best.cost) best = { cost, steps: [...picked, B] };
       return;

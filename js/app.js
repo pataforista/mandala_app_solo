@@ -20,7 +20,7 @@ import { countTextEdits, pageTextEdits, resolveTexts, sanitizeTexts } from "./co
 import { drawTextPage } from "./core/textPages.js";
 import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
-import { kdpMaxPages, kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
+import { blankRun, kdpMaxPages, kdpTitleIssues, kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
 import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
@@ -267,7 +267,7 @@ const uploadBtn = document.getElementById("uploadBtn");
 const DEFAULTS = {
   generatorType: "classic",
   spiroEnabled: false,
-  preset: "A4",
+  preset: "KDP_8_5x11",
   petals: 12,
   complexity: 130,
   organic: 0.25,
@@ -2163,7 +2163,9 @@ function bindUI() {
 - Ancho del lomo (spine): ${dims.spineIn.toFixed(3)} pulgadas (${dims.spineMm.toFixed(1)} mm)
 - Páginas totales: ${dims.pages}
 - Texto en lomo: ${dims.spineTextAllowed ? "Permitido (≥ 80 páginas)" : "No recomendado (< 80 páginas)"}
-- Sangrado (bleed): 0.125 pulgadas (3.2 mm) incluido en el tamaño`;
+- Sangrado (bleed): 0.125 pulgadas (3.2 mm) incluido en el tamaño
+- Texto del lomo: a 0.0625 pulgadas (1.6 mm) o más de cada borde del lomo
+- Código de barras: deja libres 2 × 1.2 pulgadas (50.8 × 30.5 mm) abajo en la contraportada`;
       copyText(text).then(() => {
         btnCopyCanva.variant = "success";
         setTimeout(() => { btnCopyCanva.variant = "default"; }, 2000);
@@ -2281,7 +2283,8 @@ function bindUI() {
     const margin = bookMargin(total);
     const { wMm, hMm } = getCurrentDoc().page;
     const dpi = parseInt(bookDpiEl?.value, 10) || 300;
-    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi, maxPages: kdpMaxPages(wMm, hMm, bookPaperEl?.value) });
+    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi, maxPages: kdpMaxPages(wMm, hMm, bookPaperEl?.value),
+      consecutiveBlanks: blankRun(bookLayout(bookLayoutOpts())) });
     const bad = checks.filter(c => !c.ok);
     bookSummaryEl.innerHTML =
       `${total} páginas · ${wMm}×${hMm} mm · margen ${margin.toFixed(1)} mm · ${dpi} DPI<br>` +
@@ -2304,7 +2307,19 @@ function bindUI() {
     }
     saveBookSettings();
     // Consejos (no bloquean)
-    const tips = [];
+    const inTitle = bookTitleEl?.value?.trim() || "", inSub = bookSubtitleEl?.value?.trim() || "";
+    const tips = kdpTitleIssues({ title: inTitle, subtitle: inSub }).map(m => `⚠️ ${escapeXml(m)}`);
+    const pub = document.getElementById("kdpPublishList");
+    if (pub) {
+      const q = (v) => `<b>${escapeXml(v)}</b>`, who = bookAuthorEl?.value?.trim();
+      pub.innerHTML = [
+        `Tinta negra, papel ${bookPaperEl?.value === "cream" ? "crema" : "blanco"}, sin sangrado, tamaño ${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in.`,
+        bookTitlePageEl?.checked ? `Título idéntico al impreso: ${q(inTitle || resolveTexts(bookTexts, bookLang()).defaultTitle)}${inSub ? `. Subtítulo: ${q(inSub)}` : ""}${who ? `. Autor: ${q(who)}` : ""}.` : "El título y el autor deben coincidir con los de la portada.",
+        "No marques «Low-content»: KDP no suele incluir ahí los libros para colorear.",
+        "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
+        "Revisa todas las páginas en el Print Previewer antes de aprobar.",
+      ].map(x => `<li>${x}</li>`).join("");
+    }
     if (state.preset === "A4") tips.push("💡 8.5×11 in es el formato más común en libros de mandalas. KDP también acepta A4.");
     if (bookCount() < 40) tips.push(`💡 ${bookCount()} mandalas: con menos de 40 el libro puede parecer corto para su precio.`);
     if (backMode() === "ninguno") {
@@ -3522,6 +3537,7 @@ function bindUI() {
     syncProfileUI();
     updateThemeActionUI();
     bookPagesEl.addEventListener("sl-input", updateBookSummary);
+    [bookTitleEl, bookSubtitleEl, bookAuthorEl].forEach(el => el?.addEventListener("sl-input", updateBookSummary));
     updateBookSummary();
   }
 

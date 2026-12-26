@@ -1070,5 +1070,51 @@ test("KDP: máximo de páginas según el formato y el papel", async () => {
   assert.equal(kdpMaxPages(215.9, 279.4), 590);
   assert.equal(kdpMaxPages(215.9, 279.4, "cream"), 550);
   assert.equal(kdpMaxPages(152.4, 228.6), 828);
+  assert.equal(kdpMaxPages(203.2, 254, "cream"), 776);
+  assert.equal(kdpMaxPages(215.9, 215.9), 590);
+  assert.equal(kdpMaxPages(210, 297), 780);
   assert.ok(kdpChecklist({ pages: 600, marginMm: 25, maxPages: 590 }).some(c => !c.ok));
+});
+
+test("KDP: ninguna línea impresa baja de 0,3 mm ni letra de 7 pt, tampoco en la guía reducida del mural", async () => {
+  const { KDP_MIN_LINE_MM, KDP_MIN_FONT_MM } = await import("../js/core/kdp.js");
+  for (const preset of ["KDP_8_5x11", "KDP_6x9"]) for (const mural of [{ cols: 3, rows: 3 }, { cols: 6, rows: 6 }]) {
+    const seed = 3, plan = addSpecialPages(planBook({ count: 12, seed, ...bestSellerProfile(preset) }), { seed, growth: 1, mystery: 2, nature: true, mural });
+    for (const p of plan) {
+      const d = createDoc({ preset, seed: p.seed, marginMm: 10 }), o = { ...BASE, ...levelToGeneratorOpts("adulto"), ...p, strokeWidthMm: 0.35 };
+      if (p.special) generateSpecialPage(d, o); else generateMandalaClassic(d, o);
+      let scale = 1;
+      for (const part of d.body) {
+        const s = /<g transform="translate[^"]*scale\(([\d.]+)\)/.exec(part);
+        if (s) scale = +s[1];
+        // Los puntos macizos (relleno negro, ≥ 0,5 mm de ancho) no son líneas: su borde no cuenta
+        if (!/fill="#000" stroke="#000"/.test(part)) for (const m of part.matchAll(/ stroke-width="([\d.]+)"/g)) assert.ok(m[1] * scale >= KDP_MIN_LINE_MM - 1e-3, `${preset} ${p.special?.type ?? p.composition}: línea de ${(m[1] * scale).toFixed(2)} mm`);
+        for (const m of part.matchAll(/ font-size="([\d.]+)"/g)) assert.ok(+m[1] >= KDP_MIN_FONT_MM, `${p.special?.type}: letra de ${m[1]} mm`);
+        if (part.startsWith("</g></g>")) scale = 1;
+      }
+    }
+  }
+});
+
+test("mandala que crece: la primera página ya tiene tamaño y nada de lo dibujado cambia después", () => {
+  for (const styleMode of ["floral", "sashiko", "azteca"]) for (let seed = 1; seed <= 15; seed++) {
+    const S = [0, 1, 2, 3].map(stage => {
+      const d = createDoc({ preset: "KDP_8_5x11", seed, marginMm: 12 });
+      generateSpecialPage(d, { ...BASE, ...levelToGeneratorOpts("adulto"), seed, petals: 16, styleMode, special: { type: "grow", stage, of: 4 } });
+      return { reach: d.meta.bands.reach, paths: d.body.filter(x => x.startsWith("<path")) };
+    });
+    assert.ok(S[0].reach >= 0.37, `${styleMode} ${seed}: ${S[0].reach}`);
+    for (let i = 1; i < 4; i++) { const now = new Set(S[i].paths); assert.ok(S[i - 1].paths.every(x => now.has(x)), `${styleMode} ${seed}: cambia en la etapa ${i + 1}`); }
+  }
+});
+
+test("KDP: páginas en blanco seguidas y normas del título", async () => {
+  const { blankRun, kdpTitleIssues } = await import("../js/core/kdp.js");
+  const { BOOK_THEMES } = await import("../js/core/bookPlan.js");
+  assert.equal(blankRun([{ kind: "title" }, { kind: "blank" }, { kind: "blank" }, { kind: "mandala" }]), 2);
+  assert.equal(blankRun(bookLayout({ mandalas: 30 })), 1);
+  for (const t of Object.values(BOOK_THEMES)) if (t.titlePreset) assert.deepEqual(kdpTitleIssues(t.titlePreset), []);
+  assert.deepEqual(kdpTitleIssues({ title: "Mandalas para gente libre", subtitle: "Freedom" }), []);
+  assert.equal(kdpTitleIssues({ title: "El libro más vendido" }).length, 1);
+  assert.equal(kdpTitleIssues({ title: "Mandalas", subtitle: "x".repeat(200) }).length, 1);
 });

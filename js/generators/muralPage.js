@@ -93,7 +93,10 @@ function muralGuide(doc, { cols, rows, m, tw, th, W, H, body, uid, stroke, T }) 
   const ox = (page.wMm - W * s) / 2, oy = top + (ah - H * s) / 2;
   const id = `mural-guide-${uid}`;
   doc.defs.push(`<clipPath id="${id}"><rect x="0" y="0" width="${W}" height="${H}" /></clipPath>`);
-  doc.body.push(`<g transform="translate(${ox.toFixed(3)} ${oy.toFixed(3)}) scale(${s.toFixed(5)})"><g clip-path="url(#${id})">`, ...body, `</g></g>`);
+  // Al reducir el mural, el trazo se compensa: KDP pide líneas de 0,3 mm o más ya impresas
+  const minW = 0.32 / s;
+  const thick = body.map(b => b.replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${Math.max(+w, minW).toFixed(2)}"`));
+  doc.body.push(`<g transform="translate(${ox.toFixed(3)} ${oy.toFixed(3)}) scale(${s.toFixed(5)})"><g clip-path="url(#${id})">`, ...thick, `</g></g>`);
   const grid = new PathBuilder();
   for (let c = 0; c <= cols; c++) grid.moveTo(ox + c * tw * s, oy).lineTo(ox + c * tw * s, oy + H * s);
   for (let r = 0; r <= rows; r++) grid.moveTo(ox, oy + r * th * s).lineTo(ox + W * s, oy + r * th * s);

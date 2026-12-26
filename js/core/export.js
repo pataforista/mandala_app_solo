@@ -536,7 +536,7 @@ export async function downloadBookPdf(filename, generateFn, count, opts) {
     // y el revisor de KDP las marca como "fuentes no incrustadas".
     putOnlyUsedFonts: true,
   });
-  pdf.setProperties({ title, author, creator: "Mandala Studio" });
+  // Sin título ni autor en las propiedades: KDP pide el archivo sin metadatos (los toma de su formulario)
 
   const pxPerMm = dpi / 25.4;
   const wPx = Math.ceil(wMm * pxPerMm);
