@@ -20,7 +20,7 @@ import { countTextEdits, pageTextEdits, resolveTexts, sanitizeTexts } from "./co
 import { drawTextPage } from "./core/textPages.js";
 import { setupBookTextsDialog } from "./ui/bookTextsDialog.js";
 import { escapeXml } from "./core/svgText.js";
-import { kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
+import { kdpMaxPages, kdpSafeMarginMm, kdpChecklist, bookLayout, kdpCoverDimensions } from "./core/kdp.js";
 import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
@@ -2091,10 +2091,12 @@ function bindUI() {
   const regularCount = () => {
     const n = bookCount();
     if (backMode() !== "ninguno") return n;
-    const lo = layoutFor(n);
     // Sin el relleno: bookPageCount siempre devuelve un total par
-    const natural = bookLayout({ ...lo, mandalas: lo.mandalas + (lo.colorTest ? 1 : 0), pad: false }).length;
-    return natural % 2 ? n + 1 : n;
+    const pagesFor = (k) => { const lo = layoutFor(k); return { keep: new Set(lo.keepBack), L: bookLayout({ ...lo, mandalas: lo.mandalas + (lo.colorTest ? 1 : 0), pad: false }) }; };
+    const { keep, L } = pagesFor(n);
+    if (!keep.size) return L.length % 2 ? n + 1 : n;
+    // Con mural, el mandala de más sirve para que sus hojas empiecen a la derecha sin hoja de relleno
+    return L.some((q, i) => q.kind === "blank" && L[i - 1]?.kind === "mandala" && !keep.has(L[i - 1].index)) ? n + 1 : n;
   };
   const bookLayoutOpts = () => {
     const lo = layoutFor(regularCount()), { edits } = work();
@@ -2279,7 +2281,7 @@ function bindUI() {
     const margin = bookMargin(total);
     const { wMm, hMm } = getCurrentDoc().page;
     const dpi = parseInt(bookDpiEl?.value, 10) || 300;
-    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi });
+    const checks = kdpChecklist({ pages: total, marginMm: margin, dpi, maxPages: kdpMaxPages(wMm, hMm, bookPaperEl?.value) });
     const bad = checks.filter(c => !c.ok);
     bookSummaryEl.innerHTML =
       `${total} páginas · ${wMm}×${hMm} mm · margen ${margin.toFixed(1)} mm · ${dpi} DPI<br>` +
@@ -2307,7 +2309,7 @@ function bindUI() {
     if (bookCount() < 40) tips.push(`💡 ${bookCount()} mandalas: con menos de 40 el libro puede parecer corto para su precio.`);
     if (backMode() === "ninguno") {
       tips.push("💡 Doble cara: ideal para lápices de colores. Con marcadores la tinta puede traspasar al dibujo del otro lado.");
-      if (regularCount() > bookCount()) tips.push(`➕ Se añade 1 mandala (${regularCount()} en total) para que la última página no quede en blanco.`);
+      if (regularCount() > bookCount()) tips.push(`➕ Se añade 1 mandala (${regularCount()} en total) para que ${specialOpts().mural ? "las hojas del mural caigan a la derecha y se puedan recortar" : "la última página no quede en blanco"}.`);
       const sp0 = specialOpts();
       if (sp0.mural) tips.push(`⚠️ El mural se recorta: sus ${sp0.mural.cols * sp0.mural.rows} hojas conservan el reverso en blanco. Quita el mural si no quieres ninguna página en blanco.`);
     }
@@ -2601,7 +2603,9 @@ function bindUI() {
         const o = { ...base, seed, complexity: pg.complexity, petals: pg.petals, styleMode: pg.styleMode,
           frameStyle: specialFrame,
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
-          ...(pg.silhouette ? { silhouette: pg.silhouette } : {}) };
+          ...(pg.silhouette ? { silhouette: pg.silhouette } : {}),
+          // El mural se decora con los motivos del tema, como el resto del libro
+          ...(theme?.scatterTheme ? { motifTheme: theme.scatterTheme } : {}) };
         log({ composition: specialLabel(special, texts), style: o.styleMode, image: "", source: "" });
         return o;
       }

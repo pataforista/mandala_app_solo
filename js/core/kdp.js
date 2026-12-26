@@ -6,6 +6,9 @@ const IN = 25.4;
 
 export const KDP_MIN_PAGES = 24;   // mínimo para tapa blanda
 export const KDP_MAX_PAGES = 828;  // máximo en blanco y negro sobre papel blanco
+/** Máximo de páginas en B/N. En 8.5×11 in KDP admite menos: 590 en papel blanco y 550 en crema. */
+export const kdpMaxPages = (wMm = 0, hMm = 0, paper = "white") =>
+  Math.abs(wMm - 8.5 * IN) < 1 && Math.abs(hMm - 11 * IN) < 1 ? (paper === "cream" ? 550 : 590) : KDP_MAX_PAGES;
 export const KDP_MIN_DPI = 300;
 export const KDP_OUTSIDE_MARGIN_MM = 0.25 * IN; // superior, inferior y exterior (sin sangrado)
 
@@ -65,6 +68,9 @@ export function bookLayout({ mandalas, blankBack = true, titlePage = true, copyr
     if (blankBack) pages.push({ kind: "blank" });
   }
   for (let i = 0; i < mandalas; i++) {
+    // Una hoja que se recorta va siempre a la derecha: en una página izquierda, su dorso sería el
+    // dibujo anterior (o la guía del mural) y se perdería al cortarla
+    if (!blankBack && keep.has(i) && pages.length % 2) pages.push({ kind: "blank" });
     pages.push({ kind: "mandala", index: i });
     if (blankBack || keep.has(i)) pages.push({ kind: "blank" });
   }
@@ -82,11 +88,11 @@ export function bookLayout({ mandalas, blankBack = true, titlePage = true, copyr
  * Lista de comprobación previa a la subida. Devuelve [{ ok, level, msg }].
  * level: "error" (KDP rechazará el archivo), "warn" (recomendación), "info".
  */
-export function kdpChecklist({ pages, marginMm, dpi = 300, consecutiveBlanks = 1 }) {
+export function kdpChecklist({ pages, marginMm, dpi = 300, consecutiveBlanks = 1, maxPages = KDP_MAX_PAGES }) {
   const out = [];
   const add = (ok, level, msg) => out.push({ ok, level: ok ? "info" : level, msg });
   add(pages >= KDP_MIN_PAGES, "error", `Páginas: ${pages} (mínimo ${KDP_MIN_PAGES}).`);
-  add(pages <= KDP_MAX_PAGES, "error", `Páginas: ${pages} (máximo ${KDP_MAX_PAGES} en B/N).`);
+  add(pages <= maxPages, "error", `Páginas: ${pages} (máximo ${maxPages} en B/N).`);
   add(pages % 2 === 0, "warn", "Número de páginas par.");
   const gutter = kdpGutterMm(pages);
   add(marginMm + 1e-6 >= gutter, "error", `Margen ${marginMm.toFixed(1)} mm ≥ medianil exigido ${gutter.toFixed(1)} mm.`);

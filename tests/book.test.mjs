@@ -600,8 +600,19 @@ test("doble cara: sin páginas en blanco salvo los reversos que se piden (hojas 
   const odd = bookLayout({ mandalas: 9, blankBack: false, titlePage: true, keepBack: [8] });
   assert.equal(odd[odd.length - 1].kind, "blank");
   assert.equal(bookLayout({ mandalas: 10, blankBack: false, titlePage: true, keepBack: [9] }).length % 2, 0);
+  // Una hoja que se recorta nunca comparte papel con otro dibujo: si caería a la izquierda, se
+  // adelanta una en blanco (la app lo evita con un mandala más)
+  for (let mandalas = 4; mandalas < 14; mandalas++) for (const copyrightPage of [true, false]) {
+    const keep = [mandalas - 3, mandalas - 2], D = bookLayout({ mandalas, blankBack: false, copyrightPage, keepBack: keep });
+    for (const k of keep) {
+      const i = D.findIndex(p => p.index === k);
+      assert.equal(i % 2, 0, `hoja ${k} de ${mandalas}: página derecha`);
+      assert.equal(D[i + 1].kind, "blank");
+    }
+  }
   // pad: false revela el total natural (impar) que la app corrige con un mandala más
-  assert.equal(bookLayout({ mandalas: 9, blankBack: false, titlePage: true, keepBack: [8], pad: false }).length, 11);
+  assert.equal(bookLayout({ mandalas: 8, blankBack: false, titlePage: true, copyrightPage: true, pad: false }).length % 2, 0);
+  assert.equal(bookLayout({ mandalas: 8, blankBack: false, titlePage: true, pad: false }).length, 9);
 });
 
 test("muralTilePositions coincide con dónde addSpecialPages pone las hojas del mural", async () => {
@@ -1021,4 +1032,43 @@ test("figura en la página: la cara (clase 3) queda libre y el resto de la figur
   // Los paquetes traen la cara marcada
   const fox = unpackFigures(fs.readFileSync("assets/figuras-animales.json", "utf8")).find(f => f.name === "zorro");
   assert.ok(fox.cls.reduce((a, v) => a + (v === 3), 0) > fox.cls.length * 0.008);
+});
+
+test("organización del libro: especiales separadas, del estilo de su capítulo, y naturaleza entre capítulos", async () => {
+  const { BOOK_THEMES, chapterLayout, insertChapterDividers } = await import("../js/core/bookPlan.js");
+  const prof = bestSellerProfile("KDP_8_5x11");
+  for (const [key, t] of Object.entries(BOOK_THEMES)) for (const count of [30, 50]) for (const seed of [1, 2, 3]) {
+    const styles = t.styles ?? prof.styles, styleWeights = t.styles ? t.styleWeights : prof.styleWeights;
+    const chapters = chapterLayout(count, styles, styleWeights), id = `${key}, ${count} páginas, semilla ${seed}`;
+    const plan = insertChapterDividers(addSpecialPages(planBook({ ...prof, count, seed, styles, styleWeights, chapters }),
+      { seed, growth: 1, mystery: 3, nature: true, mural: { cols: 3, rows: 3 }, styles, styleWeights }), seed);
+    let ch = null;
+    plan.forEach((p, i) => {
+      const type = p.special?.type, before = plan[i - 1]?.special?.type;
+      if (type === "chapter") ch = chapters[p.special.n - 1];
+      if (type === "grow" || type === "mystery") {
+        assert.ok(!ch || ch.styles.includes(p.styleMode), `${id}: ${p.styleMode} en «${ch?.title}»`);
+        if (before !== type) assert.ok(!before || before === "chapter", `${id}: ${type} pegada a ${before}`);
+      }
+      if (ch && before === "nature" && type !== "nature") assert.equal(type, "chapter", `${id}: la naturaleza parte un capítulo`);
+    });
+  }
+});
+
+// 3 de cada 4 por sorteo, y algo más: a los estilos geométricos no les va el redondeado
+test("marcos del perfil recomendado: domina «sin marco» y uno visible no se repite seguido", () => {
+  for (const preset of ["KDP_8_5x11", "KDP_8_5x8_5"]) for (const seed of [1, 2, 3, 4]) {
+    const f = planBook({ count: 60, seed, ...bestSellerProfile(preset) }).map(p => p.frameStyle);
+    const share = f.filter(x => x === "ninguno").length / f.length;
+    assert.ok(share >= 0.65 && share <= 0.92, `${preset} ${seed}: ${Math.round(share * 100)} % sin marco`);
+    for (let i = 1; i < f.length; i++) assert.ok(f[i] === "ninguno" || f[i] !== f[i - 1]);
+  }
+});
+
+test("KDP: máximo de páginas según el formato y el papel", async () => {
+  const { kdpMaxPages } = await import("../js/core/kdp.js");
+  assert.equal(kdpMaxPages(215.9, 279.4), 590);
+  assert.equal(kdpMaxPages(215.9, 279.4, "cream"), 550);
+  assert.equal(kdpMaxPages(152.4, 228.6), 828);
+  assert.ok(kdpChecklist({ pages: 600, marginMm: 25, maxPages: 590 }).some(c => !c.ok));
 });
