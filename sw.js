@@ -50,7 +50,7 @@ const PRECACHE = [
   { url: 'js/generators/mandalaLayers.js', revision: 'bb8c4541d6' },
   { url: 'js/generators/mandalaRadial.js', revision: '15fa398e0b' },
   { url: 'js/generators/muralPage.js', revision: '5558466007' },
-  { url: 'js/generators/mysteryIconos.js', revision: '1565d3d6d5' },
+  { url: 'js/generators/mysteryIconos.js', revision: '48000d98ac' },
   { url: 'js/generators/mysteryKawaii.js', revision: '8d60ddf551' },
   { url: 'js/generators/mysteryMandala.js', revision: 'fbf8f1b753' },
   { url: 'js/generators/mysteryMasks.js', revision: '1995a51d2b' },
