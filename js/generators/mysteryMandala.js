@@ -157,7 +157,7 @@ export function mysteryGrid({ cx, cy, R, shape = "corazon", complexity = 130 }) 
   const Rg = R * 0.86;
   const rCore = Math.max(4, Rg * 0.07);
   const nR = 12 + Math.round(cF * 5); // menos anillos = celdas más grandes
-  const t = (Rg - rCore) / nR;
+  const t = Math.max(0.2, (Rg - rCore) / nR); // nunca ≤ 0: el bucle de sectores no terminaría
   const S = Rg * 0.66; // la figura ocupa ~2/3 del disco: se reconoce y no toca el borde
   const inside = (r, a) => test((r * Math.cos(a)) / S, -(r * Math.sin(a)) / S);
   const rings = [];
@@ -256,13 +256,15 @@ export function generateMysteryMandala(doc, opts) {
       }
     });
     if (g.coreMarked) circle(fill, cx, cy, g.rCore);
-    emit(fill, 0.01, "#4a4a4a", "none");
+    // El contorno del mismo gris cierra las rendijas entre celdas vecinas
+    emit(fill, 0.2, "#4a4a4a", "#4a4a4a");
   }
 
   // ---------- Rejilla ----------
   const rings = new PathBuilder(), radial = new PathBuilder();
-  circle(rings, cx, cy, g.rCore);
-  g.rings.forEach((ring) => {
+  // En la solución no se traza la rejilla: a tamaño miniatura las líneas ahogaban la figura
+  if (!reveal) circle(rings, cx, cy, g.rCore);
+  if (!reveal) g.rings.forEach((ring) => {
     circle(rings, cx, cy, ring.r1);
     const step = TAU / ring.n;
     for (let j = 0; j < ring.n; j++) { const a = ring.off + j * step; edge(radial, ring.r0, a, ring.r1, a + ring.twist, true); }

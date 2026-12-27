@@ -1133,6 +1133,17 @@ test("figuras ocultas por tema: sólo salen las del tema y todas existen", async
   assert.deepEqual(MYSTERY_KEYS.filter(k => !themed.has(k)), []);
 });
 
+test("soluciones: se reparten en páginas de 12 y ninguna miniatura cuelga el dibujo", async () => {
+  const { specialPageCount, muralTilePositions } = await import("../js/core/bookPlan.js");
+  const sp = { mystery: 41, mural: { cols: 2, rows: 2 } };
+  const plan = addSpecialPages(planBook({ count: 20, seed: 2 }), { seed: 2, ...sp });
+  assert.equal(plan.filter(p => p.special?.type === "solutions").length, 4);
+  assert.equal(plan.length, 20 + specialPageCount(sp));
+  assert.deepEqual(muralTilePositions(plan.length, sp), plan.map((p, i) => (p.special?.type === "mural" && !p.special.guide ? i : -1)).filter(i => i >= 0));
+  // Radio diminuto o negativo: la rejilla debe terminar
+  assert.ok(mysteryGrid({ cx: 0, cy: 0, R: 1, shape: "gato" }).rings.length > 0);
+});
+
 test("serie: volúmenes consecutivos no repiten figura y no dependen de la semilla", () => {
   const vol = (mysteryVolume, seed, mysteryTheme = "tarot") => addSpecialPages(planBook({ count: 12, seed }), { seed, mystery: 5, mysteryTheme, mysteryVolume })
     .filter(p => p.special?.type === "mystery").map(p => p.special.shape).sort();

@@ -6,7 +6,7 @@
 //   uid «a1», «a2»…: página añadida a mano
 // edits: { list: [uid] | null, added: { uid: página }, base: nº de páginas del plan, tiles: [uid] }
 //   list null = sin editar. tiles: hojas del mural (a doble cara conservan el reverso en blanco).
-import { BOOK_STYLES, BOOK_COMPOSITIONS, BOOK_FRAMES } from "./bookPlan.js";
+import { BOOK_STYLES, BOOK_COMPOSITIONS, BOOK_FRAMES, solutionPageCount } from "./bookPlan.js";
 
 export const emptyEdits = () => ({ list: null, added: {}, base: 0, tiles: [] });
 
@@ -22,8 +22,9 @@ export function bookOrder(plan, edits) {
 function normalize(plan, edits, list) {
   const seen = new Set();
   const out = list.filter(u => pageOf(plan, edits, u) && !seen.has(u) && seen.add(u) && !isSolutions(pageOf(plan, edits, u)));
-  const sol = plan.findIndex(isSolutions);
-  if (sol >= 0 && out.some(u => pageOf(plan, edits, u).special?.type === "mystery")) out.push(sol);
+  // Sólo las páginas de soluciones que hacen falta para los misteriosos que quedan
+  const mysteries = out.filter(u => pageOf(plan, edits, u).special?.type === "mystery").length;
+  out.push(...plan.map((p, i) => (isSolutions(p) ? i : -1)).filter(i => i >= 0).slice(0, solutionPageCount(mysteries)));
   return out;
 }
 

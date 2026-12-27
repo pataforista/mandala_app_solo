@@ -1993,10 +1993,13 @@ function bindUI() {
   const refreshSeriesHelp = () => {
     if (!bookMysteryVolumeEl) return;
     const size = mysteryPool(bookMysteryThemeEl?.value, MYSTERY_KEYS).length;
-    const n = parseInt(bookMysteryEl?.value, 10) || 0;
-    bookMysteryVolumeEl.helpText = n
-      ? `0 = al azar. El tema tiene ${size} figuras: ${Math.floor(size / n)} volúmenes de ${n} sin repetir (mismo tema y cantidad en todos).`
-      : "0 = figuras al azar.";
+    const n = Math.max(0, Math.min(41, parseInt(bookMysteryEl?.value, 10) || 0));
+    const vol = Math.max(0, parseInt(bookMysteryVolumeEl.value, 10) || 0);
+    const fit = n ? Math.floor(size / n) : 0;
+    bookMysteryVolumeEl.helpText = !n ? "0 = figuras al azar."
+      : n > size ? `⚠️ El tema sólo tiene ${size} figuras: en este libro habrá repetidas.`
+      : vol > fit ? `⚠️ El tema da ${fit} volúmenes de ${n} sin repetir: el volumen ${vol} repite figuras de los primeros.`
+      : `0 = al azar. El tema tiene ${size} figuras: ${fit} volúmenes de ${n} sin repetir (mismo tema y cantidad en todos).`;
   };
   const bookNatureEl = document.getElementById("bookNature");
   const bookMuralEl = document.getElementById("bookMural");
@@ -2294,6 +2297,7 @@ function bindUI() {
     assignFigureUses(list, !!bookMixUsesEl?.checked, mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0));
 
   const updateBookSummary = () => {
+    refreshSeriesHelp();
     if (!bookSummaryEl) return;
     const total = bookPageCount(bookLayoutOpts());
     const margin = bookMargin(total);
@@ -2630,7 +2634,12 @@ function bindUI() {
       }
       if (pg.special) {
         const special = { ...pg.special };
-        if (special.type === "solutions") special.entries = solutionEntries();
+        if (special.type === "solutions") {
+          // Se reparten parejo entre las páginas de soluciones que quedan en el libro
+          const all = solutionEntries(), parts = plan.filter(p => p.special?.type === "solutions");
+          const size = Math.ceil(all.length / Math.max(1, parts.length)), at = Math.max(0, parts.findIndex(p => p.uid === plan[i]?.uid));
+          special.entries = all.slice(at * size, (at + 1) * size);
+        }
         const o = { ...base, seed, complexity: pg.complexity, petals: pg.petals, styleMode: pg.styleMode,
           frameStyle: specialFrame,
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
@@ -3423,9 +3432,8 @@ function bindUI() {
   bookChaptersEl?.addEventListener("sl-change", () => { updateReviewInfo(); updateBookSummary(); });
   bookDifficultyEl?.addEventListener("sl-change", () => { updateReviewInfo(); });
   [bookGrowthEl, bookMysteryEl, bookMysteryThemeEl, bookMysteryVolumeEl, bookNatureEl, bookMuralEl, bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-change", () => {
-    refreshMuralUI(); refreshSeriesHelp(); updateReviewInfo(); updateBookSummary();
+    refreshMuralUI(); updateReviewInfo(); updateBookSummary();
   }));
-  refreshSeriesHelp();
   [bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-input", () => { refreshMuralUI(); updateBookSummary(); }));
   refreshMuralUI();
   bookMysteryEl?.addEventListener("sl-input", updateBookSummary);

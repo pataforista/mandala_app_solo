@@ -39,6 +39,7 @@ dibujo, pedir uno al azar (dado), **quitar** la página o deshacer. **Editar pá
 Reglas que la app mantiene sola:
 
 - Un mandala que crece y un mural se quitan y se mueven enteros.
+- Las soluciones ocupan una página por cada 12 misteriosos (hasta 4) y muestran sólo la silueta.
 - Las soluciones van al final y desaparecen si quitas todos los misteriosos; misteriosos y capítulos se renumeran.
 - Lo que eliges o añades a mano queda fijado.
 - El total de páginas, el margen y los números del PDF salen del libro editado.

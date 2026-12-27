@@ -734,19 +734,23 @@ export function parseMuralSize(choice, cols = null, rows = null) {
   return c * r >= 2 ? { cols: c, rows: r } : null;
 }
 
+/** Soluciones por página: 3×4 miniaturas, todavía legibles en el papel más pequeño. */
+export const SOLUTIONS_PER_PAGE = 12;
+export const solutionPageCount = (mystery) => Math.ceil(Math.max(0, mystery) / SOLUTIONS_PER_PAGE);
+
 export function specialPageCount({ growth = 0, mystery = 0, nature = false, mural = null } = {}) {
   return growth * GROWTH_STAGES + mystery + (nature ? NATURE_ORDER.length : 0)
-    + (mural ? mural.cols * mural.rows + 1 : 0) + (mystery > 0 ? 1 : 0);
+    + (mural ? mural.cols * mural.rows + 1 : 0) + solutionPageCount(mystery);
 }
 
 /**
  * Posiciones (índice en el plan) de las hojas del mural, sin construir el plan.
- * addSpecialPages las pone al final, antes de la página de soluciones; si eso cambia,
+ * addSpecialPages las pone al final, antes de las páginas de soluciones; si eso cambia,
  * cambia también aquí (lo comprueba una prueba).
  */
 export function muralTilePositions(total, { mystery = 0, mural = null } = {}) {
   if (!mural) return [];
-  const tiles = mural.cols * mural.rows, sol = mystery > 0 ? 1 : 0;
+  const tiles = mural.cols * mural.rows, sol = solutionPageCount(mystery);
   return Array.from({ length: tiles }, (_, k) => total - sol - tiles + k);
 }
 
@@ -838,7 +842,9 @@ export function addSpecialPages(plan, opts = {}) {
       pages.push({ ...blank, seed: s, styleMode, petals: pet, special: { type: "mural", group, cols: mural.cols, rows: mural.rows, col, row } });
     }
   }
-  if (mystery > 0) pages.push({ ...blank, seed: sub(key++), styleMode: "floral", petals: 12, special: { type: "solutions" } });
+  for (let part = 0; part < solutionPageCount(mystery); part++) {
+    pages.push({ ...blank, seed: sub(key++), styleMode: "floral", petals: 12, special: { type: "solutions", part } });
+  }
 
   // Dificultad creciente sobre el libro completo. Los grupos toman la complejidad de su
   // primera página; las soluciones no cuentan (no se colorean).
