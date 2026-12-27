@@ -1003,7 +1003,7 @@ test("mural: cada tamaño da cols×filas hojas más la guía, rotuladas sin repe
 test("mandala misterioso: 41 figuras, la lista del libro coincide con la del dibujo y todas tienen nombre en es y en", async () => {
   const { MYSTERY_ORDER } = await import("../js/core/bookPlan.js");
   const { PAGE_TEXTS } = await import("../js/core/pageTexts.js");
-  assert.equal(MYSTERY_KEYS.length, 78);
+  assert.equal(MYSTERY_KEYS.length, 161);
   assert.deepEqual([...MYSTERY_ORDER].sort(), [...MYSTERY_KEYS].sort());
   for (const k of MYSTERY_KEYS) for (const lang of ["es", "en"]) assert.ok(PAGE_TEXTS[lang].shapes[k], `${lang}: falta el nombre de «${k}»`);
   // Un libro con 35 misteriosos usa las 35 figuras, sin repetir
@@ -1131,4 +1131,12 @@ test("figuras ocultas por tema: sólo salen las del tema y todas existen", async
   // Ninguna figura queda fuera de todos los temas
   const themed = new Set(Object.values(MYSTERY_THEMES).flat());
   assert.deepEqual(MYSTERY_KEYS.filter(k => !themed.has(k)), []);
+});
+
+test("serie: volúmenes consecutivos no repiten figura y no dependen de la semilla", () => {
+  const vol = (mysteryVolume, seed, mysteryTheme = "tarot") => addSpecialPages(planBook({ count: 12, seed }), { seed, mystery: 5, mysteryTheme, mysteryVolume })
+    .filter(p => p.special?.type === "mystery").map(p => p.special.shape).sort();
+  const all = [1, 2, 3, 4].flatMap(v => vol(v, v * 7));
+  assert.equal(new Set(all).size, 20);
+  assert.deepEqual(vol(2, 1), vol(2, 999));
 });

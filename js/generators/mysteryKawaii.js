@@ -3,11 +3,11 @@
 // Regla de dibujo: masa oscura grande, cabeza generosa y la cara recortada en blanco. La rejilla
 // borra los detalles de menos de ~0,2 de ancho: ojos y bocas deben superar ese tamaño.
 
-const ell = (cx, cy, a, b = a, rot = 0) => {
+export const ell = (cx, cy, a, b = a, rot = 0) => {
   const c = Math.cos(rot), s = Math.sin(rot);
   return (x, y) => { const X = (x - cx) * c + (y - cy) * s, Y = -(x - cx) * s + (y - cy) * c; return (X / a) ** 2 + (Y / b) ** 2 <= 1; };
 };
-const poly = (...p) => (x, y) => {
+export const poly = (...p) => (x, y) => {
   let r = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const [a, b] = p[i], [c, d] = p[j];
@@ -15,19 +15,19 @@ const poly = (...p) => (x, y) => {
   }
   return r;
 };
-const box = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-const any = (...f) => (x, y) => f.some((g) => g(x, y));
-const cut = (base, ...holes) => (x, y) => base(x, y) && !holes.some((g) => g(x, y));
-const both = (f) => (x, y) => f(x, y) || f(-x, y); // simetría izquierda-derecha
-const star = (cx, cy, R, n = 5, k = 0.5) => poly(...Array.from({ length: 2 * n }, (_, i) => {
+export const box = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+export const any = (...f) => (x, y) => f.some((g) => g(x, y));
+export const cut = (base, ...holes) => (x, y) => base(x, y) && !holes.some((g) => g(x, y));
+export const both = (f) => (x, y) => f(x, y) || f(-x, y); // simetría izquierda-derecha
+export const star = (cx, cy, R, n = 5, k = 0.5) => poly(...Array.from({ length: 2 * n }, (_, i) => {
   const r = i % 2 ? R * k : R, a = Math.PI / 2 + (i * Math.PI) / n;
   return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 }));
 
 // Cara kawaii: dos ojos grandes y un hocico pequeño
-const eyes = (y, dx = 0.34, a = 0.17, b = 0.21) => both(ell(dx, y, a, b));
-const nose = (y, w = 0.15) => poly([-w, y], [w, y], [0, y - 1.1 * w]);
-const face = (y) => any(eyes(y), nose(y - 0.3));
+export const eyes = (y, dx = 0.34, a = 0.17, b = 0.21) => both(ell(dx, y, a, b));
+export const nose = (y, w = 0.15) => poly([-w, y], [w, y], [0, y - 1.1 * w]);
+export const face = (y) => any(eyes(y), nose(y - 0.3));
 
 const catEars = both(poly([0.3, 0.45], [0.86, 1.05], [0.94, 0.05]));
 const catHead = any(ell(0, -0.1, 0.96, 0.78), catEars);

@@ -13,6 +13,8 @@ import { PathBuilder } from "../core/pathBuilder.js";
 import { svgText, wrapLines, fitSize } from "../core/svgText.js";
 import { maskTest } from "./mysteryMasks.js";
 import { KAWAII_SHAPES } from "./mysteryKawaii.js";
+import { ICON_SHAPES } from "./mysteryIconos.js";
+import { SYMBOL_SHAPES } from "./mysterySimbolos.js";
 
 const TAU = Math.PI * 2;
 
@@ -140,7 +142,7 @@ Object.assign(MYSTERY_SHAPES, {
 // Siluetas de boceto (mysteryMasks.js): sustituyen a las geométricas del mismo nombre.
 for (const [k, name] of Object.entries({ tulipan: "tulipán", mariposa: "mariposa", pez: "pez", saturno: "Saturno", cohete: "cohete", torre_eiffel: "torre Eiffel", ubicacion: "ubicación", gota: "gota" })) MYSTERY_SHAPES[k] = { name, test: maskTest(k) };
 // Siluetas kawaii (mysteryKawaii.js): redibujan las del mismo nombre y añaden el resto.
-Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES);
+Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES, ICON_SHAPES, SYMBOL_SHAPES);
 export const MYSTERY_KEYS = Object.keys(MYSTERY_SHAPES);
 /** Máximo de mandalas misteriosos por libro: uno por figura distinta. */
 export const MYSTERY_MAX = MYSTERY_KEYS.length;

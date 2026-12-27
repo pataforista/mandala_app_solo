@@ -4,7 +4,7 @@
 // "geométricos" seguidos, el mismo encuadre cuatro veces); aquí cada dimensión sale de
 // una "bolsa barajada": se agotan todas las opciones antes de repetir y nunca se repite
 // la misma opción en páginas consecutivas. Mismo semilla ⇒ mismo libro.
-import { mysteryPool } from "./mysteryThemes.js";
+import { mysteryPool, seriesShapes } from "./mysteryThemes.js";
 import { mulberry32 } from "./prng.js";
 
 export const BOOK_STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
@@ -710,7 +710,8 @@ export const GROWTH_STAGES = 4;
 export const MYSTERY_ORDER = ["corazon", "estrella", "gato", "mariposa", "luna", "pez", "casa", "arbol", "flor", "hoja", "gota", "campana", "ancla", "barco", "pajaro", "trebol", "manzana", "seta", "nube", "sol",
   "perro", "colibri", "caballo", "jirafa", "pino", "tulipan", "montana", "buho", "oso", "saturno", "cohete", "ovni", "avion", "torre_eiffel", "ubicacion",
   "pera", "donut", "taza", "magdalena", "lazo", "sandia",
-  "gatito", "conejo", "panda", "koala", "zorro", "raton", "leon", "elefante", "rana", "pollito", "pinguino", "ballena", "cactus", "girasol", "maceta", "caracol", "abeja", "catarina", "lluvia", "arcoiris", "lunacara", "estrellita", "gatomago", "solmistico", "lunaestrella", "bola", "sombrero", "calaverita", "copa", "reloj", "llave", "vela", "ojo", "fantasma", "monstruo", "alien", "pulpo"];
+  "gatito", "conejo", "panda", "koala", "zorro", "raton", "leon", "elefante", "rana", "pollito", "pinguino", "ballena", "cactus", "girasol", "maceta", "caracol", "abeja", "catarina", "lluvia", "arcoiris", "lunacara", "estrellita", "gatomago", "solmistico", "lunaestrella", "bola", "sombrero", "calaverita", "copa", "reloj", "llave", "vela", "ojo", "fantasma", "monstruo", "alien", "pulpo",
+  "cerdito", "vaca", "oveja", "gallo", "pato", "cangrejo", "tortuga", "medusa", "tiburon", "estrellamar", "concha", "trex", "triceratops", "brontosaurio", "estegosaurio", "dinohuevo", "unicornio", "dragon", "sirena", "corona", "varita", "castillo", "pocion", "regalo", "pastel", "globo", "calabaza", "muneco", "arbolnavidad", "baston", "nopal", "chile", "sombrerocharro", "maracas", "ajolote", "cempasuchil", "coche", "tren", "bici", "submarino", "globoaero", "faro", "tienda", "helado", "paleta", "pizza", "hamburguesa", "cafe", "aguacate", "cereza", "zanahoria", "paraguas", "libro", "foco", "nota", "diamante", "estrellafugaz", "planeta", "telescopio", "bellota", "bambu", "rosa", "monstera", "ola", "palmera", "montanas", "bonsai", "triluna", "espada", "balanza", "torre", "chistera", "flechado", "rueda", "rosavientos", "brindis", "orbitas", "leonperfil", "peludo", "nubemonstruo", "dienton", "cornudo", "trisojos"];
 const NATURE_ORDER = ["girasol", "estrella", "copo", "diatomea"];
 
 /** Cuántas páginas añaden las opciones especiales (sin contar los reversos). */
@@ -763,7 +764,7 @@ export function muralTilePositions(total, { mystery = 0, mural = null } = {}) {
  */
 export function addSpecialPages(plan, opts = {}) {
   const {
-    seed = 1, growth = 0, mystery = 0, mysteryTheme = "todas", nature = false, mural = null,
+    seed = 1, growth = 0, mystery = 0, mysteryTheme = "todas", mysteryVolume = 0, nature = false, mural = null,
     difficulty = "mixta", baseComplexity = 130,
     styles = BOOK_STYLES, styleWeights = null, petals = [12, 16, 18, 20, 24],
   } = opts;
@@ -816,7 +817,9 @@ export function addSpecialPages(plan, opts = {}) {
     pages.splice(at, 0, ...block);
   }
   const shapes = mysteryPool(mysteryTheme, MYSTERY_ORDER);
-  for (let i = shapes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [shapes[i], shapes[j]] = [shapes[j], shapes[i]]; }
+  // Con volumen de serie el tramo es fijo; sin él, lo sortea la semilla del libro
+  if (mysteryVolume > 0) shapes.splice(0, shapes.length, ...seriesShapes(mysteryTheme, MYSTERY_ORDER, mysteryVolume, mystery));
+  else for (let i = shapes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [shapes[i], shapes[j]] = [shapes[j], shapes[i]]; }
   for (let k = 0; k < mystery; k++) {
     const at = slot(Math.round(((k + 0.75) * pages.length) / (mystery + 0.5)));
     pages.splice(at, 0, {
