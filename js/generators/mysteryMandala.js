@@ -12,6 +12,7 @@ import { pageTexts } from "../core/pageTexts.js";
 import { PathBuilder } from "../core/pathBuilder.js";
 import { svgText, wrapLines, fitSize } from "../core/svgText.js";
 import { maskTest } from "./mysteryMasks.js";
+import { KAWAII_SHAPES } from "./mysteryKawaii.js";
 
 const TAU = Math.PI * 2;
 
@@ -36,16 +37,6 @@ const STAR = Array.from({ length: 10 }, (_, i) => {
 export const MYSTERY_SHAPES = {
   corazon: { name: "corazón", test: (x, y) => { const X = x * 1.22, Y = y * 1.22 + 0.15; return (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3 <= 0; } },
   estrella: { name: "estrella", test: (x, y) => inPoly(x, y, STAR) },
-  gato: {
-    name: "gato",
-    test: (x, y) => {
-      const head = inEllipse(x, y, 0, -0.18, 0.66, 0.6)
-        || inPoly(x, y, [[-0.62, 0.05], [-0.52, 0.9], [-0.1, 0.36]])
-        || inPoly(x, y, [[0.62, 0.05], [0.52, 0.9], [0.1, 0.36]]);
-      const eyes = inEllipse(x, y, -0.25, -0.06, 0.12, 0.17) || inEllipse(x, y, 0.25, -0.06, 0.12, 0.17);
-      return head && !eyes;
-    },
-  },
   mariposa: {
     name: "mariposa",
     test: (x, y) => inEllipse(x, y, -0.45, 0.32, 0.48, 0.36, -0.5) || inEllipse(x, y, 0.45, 0.32, 0.48, 0.36, 0.5)
@@ -57,15 +48,6 @@ export const MYSTERY_SHAPES = {
     name: "pez",
     test: (x, y) => (inEllipse(x, y, -0.15, 0, 0.66, 0.42) || inPoly(x, y, [[0.38, 0], [0.95, 0.45], [0.95, -0.45]]))
       && !inEllipse(x, y, -0.48, 0.08, 0.09, 0.09),
-  },
-  casa: {
-    name: "casa",
-    test: (x, y) => {
-      const body = (x >= -0.58 && x <= 0.58 && y >= -0.82 && y <= 0.12) || inPoly(x, y, [[-0.85, 0.1], [0.85, 0.1], [0, 0.88]]);
-      const door = x >= -0.15 && x <= 0.15 && y >= -0.82 && y <= -0.3;
-      const win = x >= 0.25 && x <= 0.46 && y >= -0.32 && y <= -0.1;
-      return body && !door && !win;
-    },
   },
   // Figuras añadidas (de 7 a 20): siluetas simples que se reconocen a la escala de la rejilla.
   arbol: { name: "árbol", test: (x, y) => inEllipse(x, y, 0, 0.22, 0.62, 0.62) || (x >= -0.14 && x <= 0.14 && y >= -0.88 && y <= -0.2) },
@@ -115,15 +97,6 @@ export const MYSTERY_SHAPES = {
     test: (x, y) => inEllipse(x, y, -0.28, -0.1, 0.48, 0.62) || inEllipse(x, y, 0.28, -0.1, 0.48, 0.62)
       || (x >= -0.05 && x <= 0.06 && y >= 0.45 && y <= 0.82) || inEllipse(x, y, 0.28, 0.7, 0.22, 0.1, 0.5),
   },
-  seta: {
-    name: "seta",
-    test: (x, y) => (inEllipse(x, y, 0, 0.1, 0.9, 0.7) && y >= 0.1) || (x >= -0.22 && x <= 0.22 && y >= -0.85 && y <= 0.12),
-  },
-  nube: {
-    name: "nube",
-    test: (x, y) => inEllipse(x, y, -0.45, -0.12, 0.38, 0.32) || inEllipse(x, y, 0.45, -0.12, 0.38, 0.32)
-      || inEllipse(x, y, -0.05, 0.18, 0.45, 0.42) || (x >= -0.75 && x <= 0.75 && y >= -0.44 && y <= -0.1),
-  },
   sol: {
     name: "sol",
     test: (x, y) => {
@@ -163,15 +136,11 @@ Object.assign(MYSTERY_SHAPES, {
       || inEllipse(x, y, 0, 0, 0.2, 0.22) || inPoly(x, y, [[-0.1, -0.08], [-0.5, -0.88], [-0.26, -0.92], [0.04, -0.15]])
       || inPoly(x, y, [[0.1, -0.08], [0.5, -0.88], [0.26, -0.92], [-0.04, -0.15]]),
   },
-  sandia: {
-    name: "sandía",
-    // Cuña de sandía: triángulo con la punta arriba y la corteza curva abajo (las pepitas rompían
-    // la silueta en la rejilla y se quitaron)
-    test: (x, y) => inPoly(x, y, [[0, 0.82], [-0.8, -0.5], [0.8, -0.5]]) || (inEllipse(x, y, 0, -0.5, 0.8, 0.32) && y <= -0.5),
-  },
 });
-// Siluetas de boceto (mysteryMasks.js): sustituyen a las geométricas del mismo nombre y suman 15.
-for (const [k, name] of Object.entries({"perro": "perro", "gato": "gato", "colibri": "colibrí", "caballo": "caballo", "jirafa": "jirafa", "pino": "pino", "tulipan": "tulipán", "montana": "sol y montaña", "nube": "nube", "mariposa": "mariposa", "buho": "búho", "pez": "pez", "oso": "oso", "saturno": "Saturno", "cohete": "cohete", "ovni": "ovni", "avion": "avión", "torre_eiffel": "torre Eiffel", "ubicacion": "ubicación", "gota": "gota"})) MYSTERY_SHAPES[k] = { name, test: maskTest(k) };
+// Siluetas de boceto (mysteryMasks.js): sustituyen a las geométricas del mismo nombre.
+for (const [k, name] of Object.entries({ tulipan: "tulipán", mariposa: "mariposa", pez: "pez", saturno: "Saturno", cohete: "cohete", torre_eiffel: "torre Eiffel", ubicacion: "ubicación", gota: "gota" })) MYSTERY_SHAPES[k] = { name, test: maskTest(k) };
+// Siluetas kawaii (mysteryKawaii.js): redibujan las del mismo nombre y añaden el resto.
+Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES);
 export const MYSTERY_KEYS = Object.keys(MYSTERY_SHAPES);
 /** Máximo de mandalas misteriosos por libro: uno por figura distinta. */
 export const MYSTERY_MAX = MYSTERY_KEYS.length;

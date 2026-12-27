@@ -4,6 +4,7 @@
 // "geométricos" seguidos, el mismo encuadre cuatro veces); aquí cada dimensión sale de
 // una "bolsa barajada": se agotan todas las opciones antes de repetir y nunca se repite
 // la misma opción en páginas consecutivas. Mismo semilla ⇒ mismo libro.
+import { mysteryPool } from "./mysteryThemes.js";
 import { mulberry32 } from "./prng.js";
 
 export const BOOK_STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
@@ -708,7 +709,8 @@ export const GROWTH_STAGES = 4;
 // tests/book.test.mjs comprueba que las dos listas coinciden.
 export const MYSTERY_ORDER = ["corazon", "estrella", "gato", "mariposa", "luna", "pez", "casa", "arbol", "flor", "hoja", "gota", "campana", "ancla", "barco", "pajaro", "trebol", "manzana", "seta", "nube", "sol",
   "perro", "colibri", "caballo", "jirafa", "pino", "tulipan", "montana", "buho", "oso", "saturno", "cohete", "ovni", "avion", "torre_eiffel", "ubicacion",
-  "pera", "donut", "taza", "magdalena", "lazo", "sandia"];
+  "pera", "donut", "taza", "magdalena", "lazo", "sandia",
+  "gatito", "conejo", "panda", "koala", "zorro", "raton", "leon", "elefante", "rana", "pollito", "pinguino", "ballena", "cactus", "girasol", "maceta", "caracol", "abeja", "catarina", "lluvia", "arcoiris", "lunacara", "estrellita", "gatomago", "solmistico", "lunaestrella", "bola", "sombrero", "calaverita", "copa", "reloj", "llave", "vela", "ojo", "fantasma", "monstruo", "alien", "pulpo"];
 const NATURE_ORDER = ["girasol", "estrella", "copo", "diatomea"];
 
 /** Cuántas páginas añaden las opciones especiales (sin contar los reversos). */
@@ -761,7 +763,7 @@ export function muralTilePositions(total, { mystery = 0, mural = null } = {}) {
  */
 export function addSpecialPages(plan, opts = {}) {
   const {
-    seed = 1, growth = 0, mystery = 0, nature = false, mural = null,
+    seed = 1, growth = 0, mystery = 0, mysteryTheme = "todas", nature = false, mural = null,
     difficulty = "mixta", baseComplexity = 130,
     styles = BOOK_STYLES, styleWeights = null, petals = [12, 16, 18, 20, 24],
   } = opts;
@@ -813,7 +815,7 @@ export function addSpecialPages(plan, opts = {}) {
     }));
     pages.splice(at, 0, ...block);
   }
-  const shapes = MYSTERY_ORDER.slice();
+  const shapes = mysteryPool(mysteryTheme, MYSTERY_ORDER);
   for (let i = shapes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [shapes[i], shapes[j]] = [shapes[j], shapes[i]]; }
   for (let k = 0; k < mystery; k++) {
     const at = slot(Math.round(((k + 0.75) * pages.length) / (mystery + 0.5)));

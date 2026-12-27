@@ -14,7 +14,7 @@ import { PathBuilder } from "./core/pathBuilder.js";
 import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses } from "./core/bookPlan.js";
 import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCORE, CURATE_TRIES } from "./core/bookCurator.js";
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
-import { MYSTERY_SHAPES } from "./generators/mysteryMandala.js";
+import { MYSTERY_SHAPES, MYSTERY_MAX } from "./generators/mysteryMandala.js";
 import { pageTexts } from "./core/pageTexts.js";
 import { countTextEdits, pageTextEdits, resolveTexts, sanitizeTexts } from "./core/bookTexts.js";
 import { drawTextPage } from "./core/textPages.js";
@@ -1986,6 +1986,7 @@ function bindUI() {
   // Páginas sorprendentes: se suman a los mandalas normales
   const bookGrowthEl = document.getElementById("bookGrowth");
   const bookMysteryEl = document.getElementById("bookMystery");
+  const bookMysteryThemeEl = document.getElementById("bookMysteryTheme");
   const bookNatureEl = document.getElementById("bookNature");
   const bookMuralEl = document.getElementById("bookMural");
   const bookMuralColsEl = document.getElementById("bookMuralCols");
@@ -2005,7 +2006,8 @@ function bindUI() {
     const mural = muralFromUI();
     return {
       growth: Math.max(0, Math.min(3, parseInt(bookGrowthEl?.value, 10) || 0)),
-      mystery: Math.max(0, Math.min(41, parseInt(bookMysteryEl?.value, 10) || 0)), // 41 figuras distintas
+      mystery: Math.max(0, Math.min(MYSTERY_MAX, parseInt(bookMysteryEl?.value, 10) || 0)),
+      mysteryTheme: bookMysteryThemeEl?.value || "todas",
       nature: !!bookNatureEl?.checked,
       mural,
     };
@@ -2116,7 +2118,7 @@ function bindUI() {
   // Ajustes del libro: una sola lista para el navegador (localStorage) y los proyectos
   const SELECT_SETTINGS = { title: "bookTitle", subtitle: "bookSubtitle", author: "bookAuthor", pages: "bookPages",
     difficulty: "bookDifficulty", productProfile: "bookProductProfile", theme: "bookTheme", back: "bookBack",
-    dpi: "bookDpi", language: "bookLanguage", paper: "bookPaper", growth: "bookGrowth", mystery: "bookMystery",
+    dpi: "bookDpi", language: "bookLanguage", paper: "bookPaper", growth: "bookGrowth", mystery: "bookMystery", mysteryTheme: "bookMysteryTheme",
     mural: "bookMural", muralCols: "bookMuralCols", muralRows: "bookMuralRows", figureShare: "bookFigureShare", designs: "bookProfile" };
   const CHECK_SETTINGS = { titlePage: "bookTitlePage", copyright: "bookCopyright", belongsPage: "bookBelongsPage",
     welcomePage: "bookWelcomePage", reviewPage: "bookReviewPage", colorTest: "bookColorTest",
@@ -2469,10 +2471,10 @@ function bindUI() {
   // que reparte las páginas tiene su propia edición: si cambias un ajuste, la anterior no se pierde
   // y vuelve al deshacer el cambio o con «Recuperar mi edición».
   const works = new Map(); // firma → { overrides, auto, pins, edits, past, future, settings, seed, at }
-  const PLAN_SETTINGS = ["pages", "difficulty", "productProfile", "theme", "back", "growth", "mystery", "mural", "muralCols", "muralRows", "designs",
+  const PLAN_SETTINGS = ["pages", "difficulty", "productProfile", "theme", "back", "growth", "mystery", "mysteryTheme", "mural", "muralCols", "muralRows", "designs",
     "titlePage", "copyright", "belongsPage", "welcomePage", "reviewPage", "colorTest", "nature", "vary", "chapters", "compositions", "styles", "frames"];
   const planSettings = () => { const all = collectBookSettings(); return Object.fromEntries(PLAN_SETTINGS.map(k => [k, all[k]])); };
-  const planSig = (c = planSettings(), seed = state.seed) => JSON.stringify([seed >>> 0, regularCount(), c.difficulty, c.productProfile, c.theme, c.growth, c.mystery,
+  const planSig = (c = planSettings(), seed = state.seed) => JSON.stringify([seed >>> 0, regularCount(), c.difficulty, c.productProfile, c.theme, c.growth, c.mystery, c.mysteryTheme,
     c.nature, c.mural === "custom" ? [c.muralCols, c.muralRows] : c.mural, c.vary, c.chapters, c.designs === "personalizada" ? [c.compositions, c.styles, c.frames] : 0]);
   const newWork = () => ({ overrides: new Map(), auto: new Set(), pins: new Set(), edits: emptyEdits(), past: [], future: [], at: 0 });
   const work = () => {
@@ -3408,7 +3410,7 @@ function bindUI() {
   bookVaryEl?.addEventListener("sl-change", () => { updateReviewInfo(); updateGeneratorUI(); });
   bookChaptersEl?.addEventListener("sl-change", () => { updateReviewInfo(); updateBookSummary(); });
   bookDifficultyEl?.addEventListener("sl-change", () => { updateReviewInfo(); });
-  [bookGrowthEl, bookMysteryEl, bookNatureEl, bookMuralEl, bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-change", () => {
+  [bookGrowthEl, bookMysteryEl, bookMysteryThemeEl, bookNatureEl, bookMuralEl, bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-change", () => {
     refreshMuralUI(); updateReviewInfo(); updateBookSummary();
   }));
   [bookMuralColsEl, bookMuralRowsEl].forEach(el => el?.addEventListener("sl-input", () => { refreshMuralUI(); updateBookSummary(); }));

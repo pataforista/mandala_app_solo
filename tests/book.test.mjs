@@ -1003,7 +1003,7 @@ test("mural: cada tamaño da cols×filas hojas más la guía, rotuladas sin repe
 test("mandala misterioso: 41 figuras, la lista del libro coincide con la del dibujo y todas tienen nombre en es y en", async () => {
   const { MYSTERY_ORDER } = await import("../js/core/bookPlan.js");
   const { PAGE_TEXTS } = await import("../js/core/pageTexts.js");
-  assert.equal(MYSTERY_KEYS.length, 41);
+  assert.equal(MYSTERY_KEYS.length, 78);
   assert.deepEqual([...MYSTERY_ORDER].sort(), [...MYSTERY_KEYS].sort());
   for (const k of MYSTERY_KEYS) for (const lang of ["es", "en"]) assert.ok(PAGE_TEXTS[lang].shapes[k], `${lang}: falta el nombre de «${k}»`);
   // Un libro con 35 misteriosos usa las 35 figuras, sin repetir
@@ -1117,4 +1117,18 @@ test("KDP: páginas en blanco seguidas y normas del título", async () => {
   assert.deepEqual(kdpTitleIssues({ title: "Mandalas para gente libre", subtitle: "Freedom" }), []);
   assert.equal(kdpTitleIssues({ title: "El libro más vendido" }).length, 1);
   assert.equal(kdpTitleIssues({ title: "Mandalas", subtitle: "x".repeat(200) }).length, 1);
+});
+
+test("figuras ocultas por tema: sólo salen las del tema y todas existen", async () => {
+  const { MYSTERY_THEMES } = await import("../js/core/mysteryThemes.js");
+  for (const [theme, keys] of Object.entries(MYSTERY_THEMES)) {
+    for (const k of keys) assert.ok(MYSTERY_KEYS.includes(k), `${theme}: no existe «${k}»`);
+    const plan = addSpecialPages(planBook({ count: 12, seed: 4 }), { seed: 4, mystery: 5, mysteryTheme: theme });
+    const used = plan.filter(p => p.special?.type === "mystery").map(p => p.special.shape);
+    assert.equal(new Set(used).size, 5, theme);
+    assert.ok(used.every(k => keys.includes(k)), theme);
+  }
+  // Ninguna figura queda fuera de todos los temas
+  const themed = new Set(Object.values(MYSTERY_THEMES).flat());
+  assert.deepEqual(MYSTERY_KEYS.filter(k => !themed.has(k)), []);
 });
