@@ -58,6 +58,33 @@ export function drawStar(ctx, cx, cy, size) {
   ctx.closePath(); ctx.fill();
 }
 
+/** Mandala de portadilla: coronas de pétalos de fuera adentro; cada una tapa a la anterior. */
+function drawOrnament(ctx, cx, cy, r, lineW) {
+  ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff"; ctx.lineWidth = lineW; ctx.lineJoin = "round";
+  const ring = (n, r0, r1, w, off = 0) => {
+    for (let i = 0; i < n; i++) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(((i + off) / n) * Math.PI * 2);
+      for (const k of [1, 0.55]) { // pétalo y su eco
+        const a = -r * (r0 + (1 - k) * (r1 - r0) * 0.35), b = -r * (r1 - (1 - k) * (r1 - r0) * 0.45), h = b - a, x = r * w * k;
+        ctx.beginPath(); ctx.moveTo(0, a);
+        ctx.bezierCurveTo(x * 1.2, a + h * 0.3, x, a + h * 0.75, 0, b);
+        ctx.bezierCurveTo(-x, a + h * 0.75, -x * 1.2, a + h * 0.3, 0, a);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+  const circle = (x, y, rr) => { ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+  const beads = (n, at, rr, off = 0) => { for (let i = 0; i < n; i++) { const a = ((i + off) / n) * Math.PI * 2; circle(cx + Math.sin(a) * r * at, cy - Math.cos(a) * r * at, r * rr); } };
+  ring(16, 0.55, 0.94, 0.12, 0.5);
+  ring(16, 0.5, 1, 0.12);
+  circle(cx, cy, r * 0.62); circle(cx, cy, r * 0.5);
+  beads(24, 0.56, 0.035);
+  ring(8, 0.12, 0.47, 0.13, 0.5);
+  ring(8, 0.1, 0.47, 0.13);
+  circle(cx, cy, r * 0.16); circle(cx, cy, r * 0.08);
+}
+
 /** Texto completo de la página de derechos. */
 export function copyrightLines(t, { title = "", author = "" } = {}, year = new Date().getFullYear()) {
   const holder = t.publisher || author || title;
@@ -78,8 +105,12 @@ export function drawTextPage(ctx, kind, { wMm, hMm, marginMm, pxPerMm }, { title
   const wPx = ctx.canvas.width, hPx = ctx.canvas.height, x = wPx / 2, mm = pxPerMm;
   const maxW = (wMm - 2 * marginMm - 20) * mm, wideW = (wMm - 2 * marginMm - 10) * mm, bottom = hPx - marginMm * mm;
   if (kind === "title") {
-    const y = drawTextBlock(ctx, title || t.defaultTitle, { x, y: hPx * 0.4, maxW: wideW, maxH: hPx * 0.22, sizePx: Math.min(wMm, hMm) / 11 * mm, weight: "bold" });
-    if (subtitle) drawTextBlock(ctx, subtitle, { x, y: y + 4 * mm, maxW: wideW, maxH: hPx * 0.75 - y - 4 * mm, sizePx: 6 * mm });
+    // Mandala arriba y título debajo; el radio deja libres el margen y la primera línea
+    const sizePx = Math.min(wMm, hMm) / 11 * mm, top = marginMm * mm + 4 * mm, floor = hPx * 0.57 - sizePx * 1.4;
+    const r = Math.min(wPx * 0.3, (floor - top) / 2);
+    drawOrnament(ctx, x, floor - r, r, 0.45 * mm);
+    const y = drawTextBlock(ctx, title || t.defaultTitle, { x, y: hPx * 0.57, maxW: wideW, maxH: hPx * 0.13, sizePx, weight: "bold" });
+    if (subtitle) drawTextBlock(ctx, subtitle, { x, y: y + 4 * mm, maxW: wideW, maxH: hPx * 0.77 - y - 4 * mm, sizePx: 6 * mm });
     if (author) drawTextBlock(ctx, author, { x, y: hPx * 0.8, maxW: wideW, maxH: bottom - hPx * 0.8, sizePx: 5 * mm });
   } else if (kind === "copyright") {
     // Empieza al 70 % de la hoja; un texto largo crece hacia arriba

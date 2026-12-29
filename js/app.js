@@ -189,6 +189,8 @@ const coloringPresetEl = document.getElementById("coloringPreset");
 const outlineModeEl = document.getElementById("outlineMode");
 
 const styleModeEl = document.getElementById("styleMode");
+// Marca la miniatura del estilo activo en «Diseñar»
+const syncStyleModeThumbs = () => document.querySelectorAll("[data-style-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.styleMode === state.styleMode)));
 const layer1IntensityEl = document.getElementById("layer1Intensity");
 const layer2IntensityEl = document.getElementById("layer2Intensity");
 const layer3IntensityEl = document.getElementById("layer3Intensity");
@@ -1035,6 +1037,7 @@ function bindUI() {
   if (outlineModeEl) outlineModeEl.checked = state.outlineMode;
 
   styleModeEl.value = state.styleMode;
+  syncStyleModeThumbs();
   if (compositionEl) compositionEl.value = state.composition;
   if (frameStyleEl) frameStyleEl.value = state.frameStyle;
     if (centerArtScaleEl) centerArtScaleEl.value = String(state.centerArtScale);
@@ -1281,6 +1284,7 @@ function bindUI() {
 
   styleModeEl.addEventListener("sl-change", () => {
     state.styleMode = styleModeEl.value;
+    syncStyleModeThumbs();
     state.structurePreset = "custom";
     structurePresetEl.value = "custom";
     updateImmediate();
@@ -1920,6 +1924,7 @@ function bindUI() {
     const box = document.getElementById("styleThumbs");
     if (!box || box.dataset.ready) return;
     box.dataset.ready = "1";
+    const pickBox = document.getElementById("styleModeThumbs");
     for (const st of THUMB_STYLES) {
       const doc = createDoc({ preset: "KDP_8_5x11", seed: 4242, marginMm: 12 });
       try { generateMandalaClassic(doc, { ...levelToGeneratorOpts("adulto"), organicLevel: 0.2, textures: false, pageBorder: true, seed: 4242, petals: 16, styleMode: st }); } catch (e) { continue; }
@@ -1932,6 +1937,16 @@ function bindUI() {
       btn.dataset.style = st;
       btn.title = STYLE_LABELS[st] || st;
       btn.innerHTML = `<span class="style-thumb-art">${svg.replace("<svg ", '<svg style="width:100%;height:auto;display:block" ')}</span><span class="style-thumb-name">${STYLE_LABELS[st] || st}</span>`;
+      if (pickBox) {
+        // La misma miniatura elige el estilo del diseño en «Diseñar»
+        const one = document.createElement("button");
+        one.type = "button";
+        one.className = "style-thumb";
+        one.dataset.styleMode = st;
+        one.innerHTML = btn.innerHTML;
+        one.addEventListener("click", () => { styleModeEl.value = st; styleModeEl.dispatchEvent(new CustomEvent("sl-change")); });
+        pickBox.appendChild(one);
+      }
       btn.addEventListener("click", () => {
         const cb = document.querySelector(`.bookStyle[value="${st}"]`);
         if (!cb) return;
@@ -1951,6 +1966,7 @@ function bindUI() {
   });
   renderStyleThumbs();
   syncStyleThumbs();
+  syncStyleModeThumbs();
   document.querySelectorAll(".bookStyle").forEach(cb => cb.addEventListener("sl-change", syncStyleThumbs));
 
   const setChecked = (sel, values) => {
@@ -2214,7 +2230,27 @@ function bindUI() {
     });
   }
 
+  // Tarjetas de tema: una muestra de su paquete; eligen en el desplegable oculto, que guarda el valor
+  const THEME_CARDS = { none: ["Variado"], oceano: ["Océano", "marinas"], bosque: ["Bosque", "animales"], espacio: ["Espacio", "espacio"], mistico: ["Místico", "misticas"], mitologia: ["Mitología", "mitologia"],
+    egipto: ["Egipto", "egipto"], mexico: ["México", "mexico"], colombia: ["Colombia", "colombia"], japon: ["Japón", "japon"], prehistorico: ["Dinosaurios", "dinosaurios"], infantil: ["Infantil", "infantiles"] };
+  const themeCardsEl = document.getElementById("themeCards");
+  if (themeCardsEl) for (const [key, [label, pack]] of Object.entries(THEME_CARDS)) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "theme-card";
+    card.dataset.themeCard = key;
+    card.title = BOOK_THEMES[key].description;
+    card.innerHTML = `<span class="art"${pack ? ` style="background-image:url(assets/miniaturas/${pack}.webp)"` : ""}>${pack ? "" : '<sl-icon name="stars" style="font-size:1.6rem"></sl-icon>'}</span><span>${label}</span>`;
+    card.addEventListener("click", () => {
+      if (!bookThemeEl) return;
+      bookThemeEl.value = key;
+      bookThemeEl.dispatchEvent(new CustomEvent("sl-change", { bubbles: true }));
+    });
+    themeCardsEl.appendChild(card);
+  }
+
   const updateThemeActionUI = () => {
+    document.querySelectorAll("[data-theme-card]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.themeCard === (bookThemeEl?.value || "none"))));
     if (!themeActionBox) return;
     const themeKey = bookThemeEl?.value || "none";
     const theme = themeKey !== "none" ? BOOK_THEMES[themeKey] : null;

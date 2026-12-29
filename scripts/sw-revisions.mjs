@@ -22,7 +22,7 @@ export function precacheEntries(swSource) {
 export function appFiles() {
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
   return ["index.html", "offline.html", "preprocesar.html", "manifest.json", "favicon.ico", "assets/sekaiwo/SekaiwoRegular.ttf",
-    ...walk("assets/icons"), ...walk("js"), ...walk("vendor").filter(f => !/LICENSE/.test(f))].sort();
+    ...walk("assets/icons"), ...walk("assets/miniaturas"), ...walk("js"), ...walk("vendor").filter(f => !/LICENSE/.test(f))].sort();
 }
 
 /** Paquetes de figuras: el service worker sólo guarda su versión, para saber cuándo renovarlos. */

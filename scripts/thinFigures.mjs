@@ -10,7 +10,7 @@ import { encodeGrayPng, bytesToDataUrl } from "../js/core/grayPng.js";
 import { thinLines, THIN_VERSION } from "../js/core/thinLines.js";
 
 // Narices y pupilas que tocan el contorno: se señalan a mano, [x, y] en fracción del lado largo
-const NOSES = {
+export const NOSES = {
   oso: [[0.961, 0.25]], ciervo: [[0.048, 0.39]], zorro: [[0.968, 0.26]], buho: [[0.387, 0.187], [0.539, 0.187]],
   tejon: [[0.955, 0.245]], ardilla: [[0.07, 0.44]], erizo: [[0.961, 0.413]], mapache: [[0.861, 0.255]],
   "zorro-artico": [[0.068, 0.323]], equidna: [[0.035, 0.465]], mofeta: [[0.04, 0.6]], "panda-rojo": [[0.177, 0.31]],

@@ -73,3 +73,15 @@ test("conversor: el contorno de una imagen pequeña sale continuo al ampliarlo",
   assert.ok(ink > 0);
   assert.ok(lost / ink < 0.01, `se pierde el ${(100 * lost / ink).toFixed(1)} % del contorno`);
 });
+
+test("biblioteca: la página enumera cada paquete con su número real de figuras y su muestra", () => {
+  const html = fs.readFileSync("index.html", "utf-8");
+  assert.ok(html.includes(`<span class="menu-value">${catalog.length} paquetes</span>`), "número de paquetes");
+  const rows = [...html.matchAll(/<div class="lib-row">[\s\S]*?<\/sl-button>/g)].map(m => m[0]);
+  for (const { id, count } of catalog) {
+    const row = rows.find(r => r.includes(`data-id="${id}"`));
+    assert.ok(row?.includes(`(${count} `), `${id}: debería decir ${count}`);
+    assert.ok(row.includes(`assets/miniaturas/${id}.webp`) && fs.existsSync(`assets/miniaturas/${id}.webp`), `${id}: sin muestra`);
+    assert.match(html, new RegExp(`class="bookPkg" value="${id}">[^<]*\\(${count}\\)`), `${id}: casilla del libro`);
+  }
+});

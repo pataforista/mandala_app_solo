@@ -26,6 +26,8 @@ export function limb(pts, step = 9) {
     + q.filter((_, i) => i % 3 === 1 && i < q.length - 1).map(([x, y, r]) => C(n1(x), n1(y), n1(Math.max(0.2, r * 0.94)))).join("");
   return { outline, pos, turn,
     edge: (v, t0, t1) => L(line(v, t0, t1)),
+    /** Contorno abierto por el arranque: los dos lados desde t0 y la punta redonda. */
+    open: (t0) => L(`${line(1, t0, 1)}A${n1(q.at(-1)[2])} ${n1(q.at(-1)[2])} 0 0 1${line(-1, 1, t0).slice(1)}`),
     band: (t, v0 = 1, v1 = -1, k = 0.035) => { const a = pos(t, v0), b = pos(t, v1), c = pos(t + k, (v0 + v1) / 2); return L(`M${a.join(" ")}Q${c.join(" ")} ${b.join(" ")}`); },
     /** Pieza s (dibujada hacia arriba) apoyada en (t, v) y perpendicular al cuerpo. */
     put: (t, v, s, k = 1, tilt = 0) => at(...pos(t, v), s, k, turn(t) + tilt),
@@ -102,16 +104,21 @@ export const ramHorn = (x, y, k = 1, sx = 1) => { const b = limb(seq(0, 1, 11).m
  * cabeza; hold: lo que abraza; mark: manchas de la cara, bajo los ojos.
  */
 /** Brazo que nace del cuerpo: tubo con el hombro abierto, sin línea que lo separe. */
-export const arm = (...pts) => { const [[x, y, r], [u, v]] = pts, l = Math.hypot(u - x, v - y) || 1; return blend(tube(...pts)) + `<circle cx="${n1(x - (u - x) / l * 2.4)}" cy="${n1(y - (v - y) / l * 2.4)}" r="${n1(r + 0.4)}" stroke="none"/>`; };
+export const arm = (...pts) => { const b = limb(pts); return `<g style="stroke-width:calc(var(--ink) * var(--k, 1) * 2px)">${b.open(0.1)}</g><g stroke="none">${b.outline}</g>`; };
 export function sit(o = {}) {
-  const { behind = "", ears = "", hw = 46, hh = 39, hy = -36, fluff = "", bw = 33, by = 46, bh = 42, belly = 0.6, chest = "", arms = "down", hold = "", feet = 19, mark = "", ex = 18, er = 5, muzzle = [19, 13], nose = 5.5, face, cheek = 31, front = "" } = o;
-  // Felinos y perrunos: patas delanteras rectas apoyadas entre las traseras
-  const paws = arms === "paws", legs = () => both(L(`M${bw + 5} 76C${bw + 8} 58 ${bw - 1} 47 ${bw - 12} 44`)) + both(arm([10.5, 34, 8], [11, 58, 9], [11.5, 81, 10])) + det(both(L("M8 84v6M15 84v6")));
-  const down = tube([bw - 11, by - 20, 8], [bw - 1, by - 4, 8], [bw - 7, by + 10, 7.5]), y = by + 10;
-  // Brazos caídos: forman parte de la silueta y por dentro sólo se dibuja la línea del brazo y la mano
-  const inner = L(`M${n1(bw - 15)} ${by - 12}Q${n1(bw - 8)} ${by - 2} ${n1(bw - 14)} ${y}A7.5 7.5 0 0 0 ${n1(bw - 3)} ${y + 6}`);
-  return behind + blend(tube([0, by - bh + 18, bw * 0.8], [0, by + bh - bw, paws ? bw + 1 : bw]), arms === "down" ? both(down) : "", feet ? both(paws ? E(bw + 2, 84, 15, 8.5) : E(feet, 84, 14, 8.5)) : "") + (belly && !paws ? det(E(0, by + 10, bw * belly, bh * 0.56)) : "") + chest + hold + (arms === "hold" ? both(arm([bw - 17, by - 20, 7], [bw - 3, by - 6, 7.5], [16, by + 4, 7])) : paws ? legs() : arms ? both(inner) : "") + ears + blend(E(0, hy, hw, hh), fluff) + mark
+  const { behind = "", ears = "", hw = 46, hh = 39, hy = -36, fluff = "", bw = 33, belly = 0.6, chest = "", arms = "down", hold = "", feet = "paw", mark = "", ex = 18, er = 5, muzzle = [19, 13], nose = 5.5, face, cheek = 31, front = "" } = o;
+  const head = ears + blend(E(0, hy, hw, hh), fluff) + mark
     + (face ?? (muzzle ? E(0, hy + 18, ...muzzle) : "") + O(0, hy + 12, nose, nose * 0.72) + smile(hy + 19) + cheeks(cheek, hy + 16)) + (er ? eyes(ex, hy + 2, er) : "") + front;
+  if (arms === "paws") { // felinos y perrunos: ancas a los lados y patas delanteras rectas en medio
+    const r = bw * 0.84;
+    return behind + both(blend(C(bw - 4, 63, 22), E(bw + 8, 86, 16, 9))) + det(both(L(`M${bw + 13} 94v-6M${bw + 19} 92.500v-6`)))
+      + blend(tube([0, 0, r], [0, 28, r + 1], [0, 50, r - 3]), both(tube([r - 13, 42, 12.5], [11.5, 64, 11.5], [11.5, 84, 11.5]) + E(13, 87, 14, 8.5))) + L("M0 62V93") + det(both(L("M10.500 95v-6M17.500 94.500v-6"))) + chest + hold + head;
+  }
+  // Peluche sentado: barriga ancha, piernas hacia delante con la planta a la vista y brazos por encima
+  const w = bw + 4, hug = arms === "hold";
+  const legs = feet ? both(blend(tube([w - 11, 66, 12.5], [w - 1, 73, 16])) + E(w, 74, 17, 19.5, 12) + (feet === "paw" ? det(E(w, 79, 8, 7, 12) + C(w - 7.5, 66.5, 2.9) + C(w + 1.5, 63.5, 2.9) + C(w + 9.5, 67.5, 2.9)) : "")) : "";
+  return behind + E(0, 34, w, 47) + (belly ? det(E(0, 42, w * belly, 27)) : "") + chest + legs + hold
+    + (arms ? both(arm([w - 15, 13, 8], [w + 3, 30, 10], hug ? [w - 17, 45, 9.5] : [w - 3, 47, 10])) : "") + head;
 }
 
 /** Pata de terópodo: muslo grande, caña fina hacia atrás y pie largo con garras. */
