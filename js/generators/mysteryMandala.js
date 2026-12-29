@@ -15,6 +15,7 @@ import { maskTest } from "./mysteryMasks.js";
 import { KAWAII_SHAPES } from "./mysteryKawaii.js";
 import { ICON_SHAPES } from "./mysteryIconos.js";
 import { SYMBOL_SHAPES } from "./mysterySimbolos.js";
+import { INSECT_SHAPES } from "./mysteryInsectos.js";
 
 const TAU = Math.PI * 2;
 
@@ -70,10 +71,10 @@ export const MYSTERY_SHAPES = {
   ancla: {
     name: "ancla",
     test: (x, y) => {
-      const ring = inEllipse(x, y, 0, 0.72, 0.22, 0.22) && !inEllipse(x, y, 0, 0.72, 0.1, 0.1);
-      const shaft = x >= -0.08 && x <= 0.08 && y >= -0.75 && y <= 0.52;
-      const bar = y >= 0.25 && y <= 0.38 && x >= -0.42 && x <= 0.42;
-      const arc = inEllipse(x, y, 0, -0.35, 0.75, 0.55) && !inEllipse(x, y, 0, -0.35, 0.6, 0.42) && y <= -0.35;
+      const ring = inEllipse(x, y, 0, 0.72, 0.28, 0.28) && !inEllipse(x, y, 0, 0.72, 0.11, 0.11);
+      const shaft = x >= -0.14 && x <= 0.14 && y >= -0.78 && y <= 0.52;
+      const bar = y >= 0.18 && y <= 0.40 && x >= -0.56 && x <= 0.56;
+      const arc = inEllipse(x, y, 0, -0.25, 0.86, 0.62) && !inEllipse(x, y, 0, -0.25, 0.58, 0.36) && y <= -0.2;
       return ring || shaft || bar || arc;
     },
   },
@@ -85,9 +86,9 @@ export const MYSTERY_SHAPES = {
   },
   pajaro: {
     name: "pájaro",
-    test: (x, y) => inEllipse(x, y, -0.05, -0.1, 0.55, 0.36) || inEllipse(x, y, 0.5, 0.25, 0.24, 0.24)
-      || inPoly(x, y, [[0.7, 0.3], [0.95, 0.22], [0.7, 0.16]]) || inPoly(x, y, [[-0.3, 0.05], [0.15, 0.1], [-0.35, 0.72]])
-      || inPoly(x, y, [[-0.55, -0.05], [-0.95, 0.2], [-0.9, -0.3]]),
+    test: (x, y) => inEllipse(x, y, -0.06, -0.14, 0.66, 0.46) || inEllipse(x, y, 0.44, 0.34, 0.34, 0.32)
+      || inPoly(x, y, [[0.68, 0.42], [1.02, 0.3], [0.68, 0.18]]) || inPoly(x, y, [[-0.4, 0.02], [0.22, 0.12], [-0.36, 0.82]])
+      || inPoly(x, y, [[-0.52, -0.02], [-1.02, 0.26], [-0.96, -0.38]]),
   },
   trebol: {
     name: "trébol",
@@ -102,10 +103,10 @@ export const MYSTERY_SHAPES = {
   sol: {
     name: "sol",
     test: (x, y) => {
-      if (inEllipse(x, y, 0, 0, 0.45, 0.45)) return true;
+      if (inEllipse(x, y, 0, 0, 0.52, 0.52)) return true;
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a);
-        if (inPoly(x, y, [[0.55 * c - 0.16 * s, 0.55 * s + 0.16 * c], [0.95 * c, 0.95 * s], [0.55 * c + 0.16 * s, 0.55 * s - 0.16 * c]])) return true;
+        if (inPoly(x, y, [[0.46 * c - 0.22 * s, 0.46 * s + 0.22 * c], [1.0 * c, 1.0 * s], [0.46 * c + 0.22 * s, 0.46 * s - 0.22 * c]])) return true;
       }
       return false;
     },
@@ -134,15 +135,20 @@ Object.assign(MYSTERY_SHAPES, {
   },
   lazo: {
     name: "lazo",
-    test: (x, y) => inPoly(x, y, [[-0.1, 0.02], [-0.92, 0.55], [-0.92, -0.38]]) || inPoly(x, y, [[0.1, 0.02], [0.92, 0.55], [0.92, -0.38]])
-      || inEllipse(x, y, 0, 0, 0.2, 0.22) || inPoly(x, y, [[-0.1, -0.08], [-0.5, -0.88], [-0.26, -0.92], [0.04, -0.15]])
-      || inPoly(x, y, [[0.1, -0.08], [0.5, -0.88], [0.26, -0.92], [-0.04, -0.15]]),
+    test: (x, y) => inPoly(x, y, [[-0.02, 0.04], [-0.98, 0.64], [-0.98, -0.42]]) || inPoly(x, y, [[0.02, 0.04], [0.98, 0.64], [0.98, -0.42]])
+      || inEllipse(x, y, 0, 0.02, 0.28, 0.3) || inPoly(x, y, [[-0.06, -0.05], [-0.56, -0.92], [-0.22, -0.96], [0.1, -0.1]])
+      || inPoly(x, y, [[0.06, -0.05], [0.56, -0.92], [0.22, -0.96], [-0.1, -0.1]]),
   },
 });
 // Siluetas de boceto (mysteryMasks.js): sustituyen a las geométricas del mismo nombre.
 for (const [k, name] of Object.entries({ tulipan: "tulipán", mariposa: "mariposa", pez: "pez", saturno: "Saturno", cohete: "cohete", torre_eiffel: "torre Eiffel", ubicacion: "ubicación", gota: "gota" })) MYSTERY_SHAPES[k] = { name, test: maskTest(k) };
 // Siluetas kawaii (mysteryKawaii.js): redibujan las del mismo nombre y añaden el resto.
-Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES, ICON_SHAPES, SYMBOL_SHAPES);
+Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES, ICON_SHAPES, SYMBOL_SHAPES, INSECT_SHAPES);
+// Siluetas kawaii sólidas (mysteryMasks.js): contornos limpios y redondeados que no se rompen en la rejilla.
+// Las caras con ojos (oso, rana, ratón, búho, koala) conservan su diseño kawaii original.
+for (const k of ["oveja", "unicornio", "pez", "ballena", "medusa", "pinguino", "conejo", "jirafa", "elefante"]) {
+  if (MYSTERY_SHAPES[k]) MYSTERY_SHAPES[k] = { ...MYSTERY_SHAPES[k], test: maskTest(`${k}_sil`) };
+}
 export const MYSTERY_KEYS = Object.keys(MYSTERY_SHAPES);
 /** Máximo de mandalas misteriosos por libro: uno por figura distinta. */
 export const MYSTERY_MAX = MYSTERY_KEYS.length;
@@ -156,9 +162,9 @@ export function mysteryGrid({ cx, cy, R, shape = "corazon", complexity = 130 }) 
   const cF = Math.max(0, Math.min(1, (complexity - 20) / 300));
   const Rg = R * 0.86;
   const rCore = Math.max(4, Rg * 0.07);
-  const nR = 12 + Math.round(cF * 5); // menos anillos = celdas más grandes
+  const nR = 14 + Math.round(cF * 5); // mayor nitidez para que las siluetas kawaii se reconozcan mejor
   const t = Math.max(0.2, (Rg - rCore) / nR); // nunca ≤ 0: el bucle de sectores no terminaría
-  const S = Rg * 0.66; // la figura ocupa ~2/3 del disco: se reconoce y no toca el borde
+  const S = Rg * 0.74; // la figura ocupa ~74 % del disco: más grande y nítida sin saturar la rejilla
   const inside = (r, a) => test((r * Math.cos(a)) / S, -(r * Math.sin(a)) / S);
   const rings = [];
   const marked = new Set();
