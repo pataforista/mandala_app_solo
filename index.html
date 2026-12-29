@@ -194,6 +194,20 @@
     .style-thumb-art { width: 100%; aspect-ratio: 8.5 / 11; overflow: hidden; border-radius: 6px; }
     .style-thumb-art svg { width: 100%; height: 100%; }
     .style-thumb-name { font-size: 12px; font-weight: 600; }
+    /* Elegir uno: estilo del diseño y tema del libro */
+    .field-label { margin: 0; font-size: 0.8rem; font-weight: 600; }
+    .style-thumbs.one { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+    .style-thumbs.one .style-thumb { padding: 3px; border-color: var(--m3-surface-variant); }
+    .style-thumbs.one .style-thumb[aria-pressed="true"] { border-color: var(--m3-primary, #5D7096); box-shadow: 0 0 0 1px var(--m3-primary, #5D7096); }
+    .style-thumbs.one .style-thumb-name { font-size: 10.5px; letter-spacing: -0.02em; }
+    .theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 10px; }
+    .theme-card { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 4px 4px 6px; border: 2px solid var(--m3-surface-variant); border-radius: 12px; background: #fff; color: #2b2f36; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+    .theme-card .art { width: 100%; aspect-ratio: 2 / 1; border-radius: 8px; background: #fff center / 200% auto no-repeat; background-position: left center; display: grid; place-items: center; }
+    .theme-card[aria-pressed="true"] { border-color: var(--m3-primary, #5D7096); box-shadow: 0 0 0 1px var(--m3-primary, #5D7096); }
+    .theme-card:focus-visible { outline: 3px solid var(--m3-primary, #5D7096); outline-offset: 2px; }
+    #styleMode, #bookTheme { display: none; } /* las miniaturas de encima los manejan */
+    .bulk-use { gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 0.78rem; }
+    .bulk-use #btnClearFigures::part(base) { color: var(--sl-color-danger-600); }
     .comp-box.hidden-by-profile { display: none !important; }
     #bookPkgBox { margin: 6px 0 10px; grid-template-columns: 1fr; }
     #bookPkgBox > :not(.bookPkg) { grid-column: 1 / -1; }
@@ -245,8 +259,10 @@
     .meta-footer #bookPick span { display: inline; white-space: pre; }
     @media (max-width: 600px) {
       sl-dialog.editor { --footer-spacing: 10px; --header-spacing: 12px 16px; }
-      #reviewDialog::part(footer) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-      #reviewDialog > sl-button[slot="footer"] { margin: 0; }
+      #reviewDialog::part(footer) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+      #reviewDialog > sl-button[slot="footer"] { margin: 0; width: 100%; min-width: 0; }
+      #reviewDialog > sl-button[slot="footer"]::part(base) { height: 100%; min-height: 44px; align-items: center; }
+      #reviewDialog > sl-button[slot="footer"]::part(label) { padding: 4px 8px; white-space: normal; line-height: 1.2; }
       .view-book { gap: 0; }
       .meta-footer #bookPick .wide-only { display: none; }
       .meta-footer .view-book .book-pos { min-width: 104px; }
@@ -609,7 +625,9 @@
     .menu-value { flex: 1; min-width: 0; padding-right: 6px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--m3-on-surface-variant); }
     .menu-section[open] .menu-title { color: var(--sl-color-primary-700); }
     #goToBook { display: block; }
-    .lib-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+    .lib-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 10px 0; }
+    .lib-row > div { flex: 1; min-width: 0; }
+    .lib-art { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; border: 1px solid var(--m3-surface-variant); }
     .lib-row + .lib-row { border-top: 1px solid var(--m3-surface-variant); }
     .lib-name { font-size: 0.83rem; font-weight: 600; line-height: 1.3; }
     .lib-name small { font-weight: 400; color: var(--m3-on-surface-variant); }
@@ -739,6 +757,8 @@
               <sl-option value="experto">Experto - Detallado</sl-option>
               <sl-option value="zen">Zen - Minimalista</sl-option>
             </sl-select>
+                <p class="field-label" id="styleModeLabel">Estilo</p>
+                <div id="styleModeThumbs" class="style-thumbs one" role="group" aria-labelledby="styleModeLabel"></div>
                 <sl-select id="styleMode" label="Estilo" size="small">
               <sl-option value="sashiko">Sashiko</sl-option>
               <sl-option value="floral">Floral</sl-option>
@@ -918,6 +938,8 @@
                 <sl-option value="intricate_sacred">Expertos · geometría sagrada muy detallada</sl-option>
                 <sl-option value="kids_mandalas">Niños · trazo grueso y formas amigables</sl-option>
               </sl-select>
+              <p class="field-label" id="bookThemeLabel" style="margin-top:10px;">Tema del libro</p>
+              <div id="themeCards" class="theme-cards" role="group" aria-labelledby="bookThemeLabel"></div>
               <sl-select id="bookTheme" label="Tema del libro" size="small" value="none">
                 <sl-option value="none">Sin tema (variado)</sl-option>
                 <sl-option value="oceano">Océano y vida marina (olas, conchas, escamas)</sl-option>
@@ -935,7 +957,7 @@
               <div id="themeActionBox" style="display:none; margin: 6px 0 10px; padding: 10px; border-radius: 8px; background: var(--m3-surface); border: 1px solid var(--sl-color-primary-300);">
                 <div id="themeDescText" style="font-size: 0.76rem; color: var(--m3-on-surface); margin-bottom: 6px; line-height: 1.35;"></div>
                 <sl-button id="btnApplyThemePackage" size="small" variant="primary" style="width: 100%;">
-                  <sl-icon slot="prefix" name="stars"></sl-icon> Aplicar tema: título, ilustraciones y fondos
+                  <sl-icon slot="prefix" name="stars"></sl-icon> Usar este tema en mi libro
                 </sl-button>
               </div>
               <sl-select id="bookDifficulty" label="Dificultad a lo largo del libro" size="small" value="progresiva" help-text="Creciente es lo recomendado: el lector empieza con páginas fáciles.">
@@ -1176,11 +1198,12 @@
             </div>
             <p class="hint with-figures">Elige bajo cada imagen cómo usarla y toca su miniatura para verla. Entran al libro las que tienen uso y están listas.</p>
             <div id="medallionList" class="with-figures"></div>
-            <div class="with-figures" style="gap:6px; flex-wrap:wrap; margin:6px 0;">
-              <sl-button id="btnSetAllFigura" size="small" variant="text" style="font-size:0.72rem; font-weight:600;">Todas como figura rellena</sl-button>
-              <sl-button id="btnSetAllAnillos" size="small" variant="text" style="font-size:0.72rem;">Todas como anillos</sl-button>
-              <sl-button id="btnSetAllExtra" size="small" variant="text" style="font-size:0.72rem;">Todas como decorado de fondo</sl-button>
-              <sl-button id="btnClearFigures" size="small" variant="text" style="font-size:0.72rem; color:var(--sl-color-danger-600);">Vaciar lista</sl-button>
+            <div class="with-figures bulk-use" role="group" aria-label="Usar todas las imágenes como">
+              <span>Usar todas como</span>
+              <sl-button id="btnSetAllFigura" size="small" title="Figura rellena en el centro de la página">Figura</sl-button>
+              <sl-button id="btnSetAllAnillos" size="small" title="Repetidas en los anillos del mandala">Anillos</sl-button>
+              <sl-button id="btnSetAllExtra" size="small" title="Sueltas alrededor, como fondo">Fondo</sl-button>
+              <sl-button id="btnClearFigures" size="small" variant="text">Vaciar lista</sl-button>
             </div>
             <sl-button id="figuresToBook" class="with-figures" variant="primary" size="medium" pill>
               <sl-icon slot="prefix" name="book"></sl-icon>
@@ -1189,10 +1212,11 @@
             <div id="figureChecks" style="font-size:0.78rem;"></div>
             <div class="menu">
             <sl-details id="librarySection" class="menu-section" open>
-              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">9 paquetes</span></div>
+              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">12 paquetes</span></div>
               <div class="control-group">
               <div id="libraryContainer">
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/animales.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🦊 Animales del Bosque y Safari <small>(45 figuras)</small></div>
                     <div class="lib-note">Ideales para mandalas con figura rellena o medallón</div>
@@ -1200,20 +1224,23 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="animales" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/marinas.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🌊 Criaturas y Arrecifes del Océano <small>(63 figuras)</small></div>
-                    <div class="lib-note">45 animales marinos + 13 corales y fondos de arrecife</div>
+                    <div class="lib-note">50 animales y motivos marinos + 13 corales y fondos de arrecife</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="marinas" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/espacio.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🚀 Exploración Espacial y Cosmos <small>(42 figuras)</small></div>
-                    <div class="lib-note">20 planetas, naves y astronautas + 12 fenómenos cósmicos</div>
+                    <div class="lib-note">Planetas, naves, astronautas, galaxias y lunas</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="espacio" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/misticas.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🔮 Místico, Tarot y Alquimia <small>(49 figuras)</small></div>
                     <div class="lib-note">Árbol de la vida, tarot, unicornio, alquimia, runas y lunas</div>
@@ -1221,6 +1248,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="misticas" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/mitologia.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🐉 Criaturas y Leyendas Mitológicas <small>(49 figuras)</small></div>
                     <div class="lib-note">Grifos, hidras, minotauro, fénix, pegaso, medusa y dragón</div>
@@ -1228,6 +1256,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="mitologia" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/egipto.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🏺 Egipto Antiguo <small>(23 figuras)</small></div>
                     <div class="lib-note">Esfinge, Anubis, Bastet, faraón, escarabajo y pirámides</div>
@@ -1235,6 +1264,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="egipto" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/mexico.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🌵 México <small>(28 figuras)</small></div>
                     <div class="lib-note">Calaveras, ajolote, alebrije, jaguar, piñata y cempasúchil</div>
@@ -1242,6 +1272,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="mexico" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/colombia.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">☕ Colombia <small>(19 figuras)</small></div>
                     <div class="lib-note">Orquídea, café, guacamaya, mochila wayuu, chiva y cóndor</div>
@@ -1249,6 +1280,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="colombia" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/japon.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🎎 Japón <small>(28 figuras)</small></div>
                     <div class="lib-note">Gato de la fortuna, carpa koi, cerezos, pagoda y daruma</div>
@@ -1256,6 +1288,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="japon" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/dinosaurios.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🦕 Dinosaurios y Prehistoria <small>(41 figuras)</small></div>
                     <div class="lib-note">Para coronas de anillos y medallón</div>
@@ -1263,6 +1296,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="dinosaurios" data-use="anillos">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/naturaleza.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🌿 Adornos de Naturaleza <small>(97 adornos)</small></div>
                     <div class="lib-note">Hojas y flores para decorar fondos</div>
@@ -1270,6 +1304,7 @@
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="naturaleza" data-use="extra">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/infantiles.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
                     <div class="lib-name">🎈 Adornos Infantiles <small>(74 adornos)</small></div>
                     <div class="lib-note">Motivos alegres para libros de niños</div>

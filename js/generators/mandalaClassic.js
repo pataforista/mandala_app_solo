@@ -714,7 +714,7 @@ export function generateMandalaClassic(doc, opts) {
     out.push(...pageFrame(page, marginMm + mainW / 2, { mainW, detailW, includeFrames, recinto: grammar.recinto, stroke }));
   }
 
-  const isRespiro = (b, k) => respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8;
+  const isRespiro = (b, k) => respiroOn && k > 0 && k < B - 1 && k % 3 === 1 && b.motif !== "beads" && (b.r1 - b.r0) >= 8 && (b.r1 - b.r0) <= 14; // más ancho ya no descansa: parece una página sin terminar
   let kDraw = B;
   if (Number.isFinite(opts.growth)) {
     const steps = growthSteps(bands.map(b => b.r1 / R), opts.growthStages ?? 4, bands.map((b, k) => isRespiro(b, k)));
