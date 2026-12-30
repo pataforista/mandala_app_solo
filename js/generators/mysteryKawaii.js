@@ -66,7 +66,8 @@ export const KAWAII_SHAPES = {
   raton: { name: "ratón", test: cut(any(ell(0, -0.3, 0.58, 0.6), both(ell(0.62, 0.46, 0.46))), both(ell(0.66, 0.5, 0.2)), face(-0.18)) },
   leon: {
     name: "león",
-    test: cut(star(0, 0, 1.08, 12, 0.82), cut(ell(0, -0.04, 0.62, 0.6), eyes(0.06, 0.25, 0.14, 0.16), nose(-0.2, 0.15))),
+    test: cut(any(star(0, 0.02, 1.06, 12, 0.78), both(ell(0.62, 0.68, 0.24))),
+      eyes(0.14, 0.26, 0.13, 0.16), poly([-0.18, -0.08], [0.18, -0.08], [0, -0.28]), cut(ell(0, -0.36, 0.28, 0.16), box(-2, -0.38, 2, 2))),
   },
   elefante: {
     name: "elefante",
@@ -94,7 +95,11 @@ export const KAWAII_SHAPES = {
       box(0.4, -0.25, 0.95, 0.02), box(0.65, -0.1, 0.95, 0.42), ell(0.8, 0.42, 0.15), poly([-0.65, -0.55], [0.65, -0.55], [0.48, -1.05], [-0.48, -1.05])),
       eyes(0.3, 0.19, 0.12, 0.17), box(-0.8, -0.58, 0.8, -0.44)),
   },
-  girasol: { name: "girasol", test: cut(star(0, 0, 1.1, 10, 0.7), cut(ell(0, 0, 0.56), face(0.12))) },
+  girasol: {
+    name: "girasol",
+    test: any(cut(star(0, 0.3, 0.74, 10, 0.52), ell(0, 0.3, 0.26)),
+      box(-0.09, -1.02, 0.09, -0.25), ell(-0.42, -0.68, 0.36, 0.17, -0.45), ell(0.42, -0.68, 0.36, 0.17, 0.45)),
+  },
   seta: {
     name: "hongo",
     test: any(cut(ell(0, 0.08, 1.02, 0.9), box(-2, -2, 2, 0.08), ell(-0.5, 0.45, 0.2), ell(0.5, 0.45, 0.2), ell(0, 0.72, 0.17)),
@@ -112,9 +117,16 @@ export const KAWAII_SHAPES = {
   },
   abeja: {
     name: "abeja",
-    // Vista de frente: cara arriba, una franja blanca en la panza y alas a los lados
-    test: any(cut(ell(0, -0.12, 0.66, 0.82), eyes(0.14, 0.27, 0.15, 0.18), box(-2, -0.45, 2, -0.22)),
-      cut(both(ell(0.9, 0.08, 0.32, 0.5, -0.5)), ell(0, -0.12, 0.82, 0.98)), both(ell(0.32, 0.92, 0.13))),
+    // Abejita kawaii de lado: cabecita redonda, cuerpo gordito con rayita, dos alas arriba y antenitas
+    test: cut(any(
+      ell(-0.44, -0.14, 0.38, 0.36),
+      ell(0.24, -0.22, 0.54, 0.42),
+      poly([0.7, -0.14], [1.02, -0.22], [0.7, -0.32]),
+      ell(0.08, 0.46, 0.26, 0.42, -0.25),
+      ell(0.46, 0.4, 0.26, 0.38, 0.45),
+      poly([-0.58, 0.18], [-0.78, 0.56], [-0.66, 0.6], [-0.46, 0.2]),
+      poly([-0.34, 0.18], [-0.4, 0.56], [-0.28, 0.58], [-0.22, 0.2]),
+    ), ell(-0.56, -0.06, 0.09, 0.1), box(0.18, -0.65, 0.3, 0.06)),
   },
   catarina: {
     name: "catarina",
