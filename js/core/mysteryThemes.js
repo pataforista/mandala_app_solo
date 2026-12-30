@@ -3,8 +3,8 @@
 const list = (s) => s.split(" ");
 
 export const MYSTERY_THEMES = {
-  animales: list("gato gatito perro conejo oso panda koala zorro raton leon elefante rana pollito pinguino ballena buho caballo jirafa colibri pez mariposa pajaro pulpo caracol abeja catarina cerdito vaca oveja gallo pato cangrejo tortuga medusa tiburon estrellamar ajolote libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa"),
-  naturaleza: list("cactus girasol seta maceta arbol flor hoja pino tulipan trebol manzana montana mariposa caracol abeja catarina colibri rana bellota bambu rosa monstera ola palmera montanas bonsai nopal cempasuchil libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa"),
+  animales: list("gato gatito perro conejo oso panda koala zorro raton leon elefante rana pollito pinguino ballena buho caballo jirafa colibri pez mariposa pajaro pulpo caracol abeja catarina cerdito vaca oveja gallo pato cangrejo tortuga medusa tiburon estrellamar ajolote libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa llama cebra ciervo camello bisonte cocodrilo lagarto ibis"),
+  naturaleza: list("cactus girasol seta maceta arbol flor hoja pino tulipan trebol manzana montana mariposa caracol abeja catarina colibri rana bellota bambu rosa monstera ola palmera montanas bonsai nopal cempasuchil libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa llama cebra ciervo camello bisonte cocodrilo lagarto ibis"),
   insectos: list("mariposa abeja catarina caracol libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa"),
   mar: list("ballena pez pulpo cangrejo tortuga medusa tiburon estrellamar concha sirena submarino faro ola ancla barco"),
   fantasia: list("trex triceratops brontosaurio estegosaurio dinohuevo dragon unicornio sirena corona varita castillo pocion"),

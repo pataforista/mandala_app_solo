@@ -57,11 +57,21 @@ export const MYSTERY_SHAPES = {
   flor: {
     name: "flor",
     test: (x, y) => {
-      for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + (k * 2 * Math.PI) / 5; if (inEllipse(x, y, 0.42 * Math.cos(a), 0.28 + 0.42 * Math.sin(a), 0.3, 0.2, a)) return true; }
-      return inEllipse(x, y, 0, 0.28, 0.2, 0.2) || (x >= -0.07 && x <= 0.07 && y >= -0.9 && y <= 0.1);
+      if (inEllipse(x, y, 0, 0.34, 0.16, 0.16)) return false;
+      for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + (k * 2 * Math.PI) / 5; if (inEllipse(x, y, 0.36 * Math.cos(a), 0.34 + 0.36 * Math.sin(a), 0.32, 0.28, a)) return true; }
+      return (x >= -0.09 && x <= 0.09 && y >= -0.95 && y <= 0.08) || inEllipse(x, y, 0.34, -0.58, 0.32, 0.16, 0.45);
     },
   },
-  hoja: { name: "hoja", test: (x, y) => inEllipse(x, y, 0.05, 0.05, 0.85, 0.42, 0.75) || (Math.abs(x + y + 0.95) < 0.08 && x < -0.45) },
+  hoja: {
+    name: "hoja",
+    test: (x, y) => {
+      const u = (x + y) * 0.7071, v = (y - x) * 0.7071;
+      const blade = u >= -0.65 && u <= 0.92 && Math.abs(v) <= 0.62 * Math.sin(((u + 0.65) / 1.57) * Math.PI);
+      const vein = Math.abs(v) < 0.05 && u > -0.3 && u < 0.55;
+      const stem = Math.abs(v) < 0.08 && u >= -1.02 && u <= -0.55;
+      return (blade && !vein) || stem;
+    },
+  },
   gota: { name: "gota", test: (x, y) => inEllipse(x, y, 0, -0.3, 0.58, 0.58) || inPoly(x, y, [[-0.5, -0.05], [0.5, -0.05], [0, 0.95]]) },
   campana: {
     name: "campana",
@@ -116,8 +126,8 @@ export const MYSTERY_SHAPES = {
 Object.assign(MYSTERY_SHAPES, {
   pera: {
     name: "pera",
-    test: (x, y) => inEllipse(x, y, 0, -0.35, 0.56, 0.52) || inEllipse(x, y, 0, 0.18, 0.34, 0.42)
-      || (x >= -0.06 && x <= 0.06 && y >= 0.5 && y <= 0.9) || inEllipse(x, y, 0.24, 0.78, 0.2, 0.09, 0.5),
+    test: (x, y) => inEllipse(x, y, 0, -0.34, 0.66, 0.56) || inEllipse(x, y, 0, 0.22, 0.38, 0.46)
+      || (x >= -0.07 && x <= 0.07 && y >= 0.52 && y <= 0.95) || inEllipse(x, y, 0.34, 0.78, 0.3, 0.14, 0.45),
   },
   donut: { name: "dónut", test: (x, y) => inEllipse(x, y, 0, 0, 0.82, 0.82) && !inEllipse(x, y, 0, 0, 0.3, 0.3) },
   taza: {
@@ -148,6 +158,10 @@ Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES, ICON_SHAPES, SYMBOL_SHAPES, INSECT_
 // Las caras con ojos (oso, rana, ratón, búho, koala) conservan su diseño kawaii original.
 for (const k of ["oveja", "unicornio", "pez", "ballena", "medusa", "pinguino", "conejo", "jirafa", "elefante"]) {
   if (MYSTERY_SHAPES[k]) MYSTERY_SHAPES[k] = { ...MYSTERY_SHAPES[k], test: maskTest(`${k}_sil`) };
+}
+MYSTERY_SHAPES.caballo = { name: "caballito", test: maskTest("poni_sil") };
+for (const [k, name] of Object.entries({ llama: "llama", cebra: "cebra", ciervo: "ciervo", camello: "camello", bisonte: "bisonte", cocodrilo: "cocodrilo", lagarto: "lagarto", ibis: "ibis" })) {
+  MYSTERY_SHAPES[k] = { name, test: maskTest(`${k}_sil`) };
 }
 export const MYSTERY_KEYS = Object.keys(MYSTERY_SHAPES);
 /** Máximo de mandalas misteriosos por libro: uno por figura distinta. */
