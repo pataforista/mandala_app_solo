@@ -78,6 +78,45 @@ export const BOOK_THEMES = {
     description: "Mezcla libre de estilos y fondos",
     styles: null, backgrounds: null, scatterTheme: null, packages: [],
   },
+  boho: {
+    name: "Boho",
+    description: "Mandalas boho: plumas, lunas, macramé, faroles y plantas",
+    packages: ["boho"],
+    styles: ["boho", "floral"],
+    styleWeights: [3, 1],
+    backgrounds: ["dulce", "hojas", "sol", "ondas"],
+    scatterTheme: "hojas",
+    titlePreset: {
+      title: "Mandalas Boho",
+      subtitle: "Plumas, Lunas y Calma"
+    }
+  },
+  cottagecore: {
+    name: "Cottagecore",
+    description: "Mandalas de campo: casitas, hongos, animalitos y flores",
+    packages: ["cottagecore"],
+    styles: ["floral", "sashiko"],
+    styleWeights: [3, 1],
+    backgrounds: ["jardin", "hojas", "vinas", "flor_vida"],
+    scatterTheme: "hojas",
+    titlePreset: {
+      title: "Mi Rincón Cottagecore",
+      subtitle: "La Vida Tranquila del Campo"
+    }
+  },
+  gotico: {
+    name: "Gótico y brujería",
+    description: "Mandalas góticos: grimorios, calaveras, cuervos y lunas",
+    packages: ["gotico"],
+    styles: ["geometric", "yantra", "celtico"],
+    styleWeights: [2, 1, 1],
+    backgrounds: ["estrellas", "cielo", "vinas", "mosaico"],
+    scatterTheme: "estrellas",
+    titlePreset: {
+      title: "Mandalas Góticos",
+      subtitle: "Grimorios, Lunas y Sombras"
+    }
+  },
   oceano: {
     name: "Océano y Vida Marina",
     description: "Mandalas marinos: olas, criaturas oceánicas, arrecifes y conchas",

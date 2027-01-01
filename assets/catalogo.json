@@ -100,6 +100,36 @@
     "description": "26 dinosaurios, 5 fósiles y huellas, y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
   },
   {
+    "id": "boho",
+    "file": "assets/figuras-boho.json",
+    "name": "Boho",
+    "count": 56,
+    "theme": "boho",
+    "icon": "🪶",
+    "defaultUse": "figura",
+    "description": "56 figuras de estilo boho (atrapasueños, macramé, faroles, hamaca, camper, cestas, plantas y colgantes)."
+  },
+  {
+    "id": "cottagecore",
+    "file": "assets/figuras-cottagecore.json",
+    "name": "Cottagecore",
+    "count": 24,
+    "theme": "cottagecore",
+    "icon": "🍄",
+    "defaultUse": "figura",
+    "description": "24 figuras de campo (cabaña, tetera, pasteles, animalitos, pozo, colmena y máquina de coser)."
+  },
+  {
+    "id": "gotico",
+    "file": "assets/figuras-gotico.json",
+    "name": "Gótico y brujería",
+    "count": 40,
+    "theme": "gotico",
+    "icon": "🦇",
+    "defaultUse": "figura",
+    "description": "40 figuras góticas y de brujería (caldero, grimorio, calaveras, gárgola, cuervo, búho y faroles)."
+  },
+  {
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",

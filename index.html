@@ -953,6 +953,9 @@
                 <sl-option value="colombia">Colombia (café, orquídeas, guacamayas)</sl-option>
                 <sl-option value="japon">Japón (cerezos, carpas, pagodas)</sl-option>
                 <sl-option value="prehistorico">Dinosaurios y prehistoria (helechos, huellas)</sl-option>
+                <sl-option value="boho">Boho (plumas, lunas, macramé)</sl-option>
+                <sl-option value="cottagecore">Cottagecore (casitas, hongos, flores)</sl-option>
+                <sl-option value="gotico">Gótico y brujería (grimorios, cuervos, lunas)</sl-option>
                 <sl-option value="infantil">Infantil (animales amigables, corazones)</sl-option>
               </sl-select>
               <div id="themeActionBox" style="display:none; margin: 6px 0 10px; padding: 10px; border-radius: 8px; background: var(--m3-surface); border: 1px solid var(--sl-color-primary-300);">
@@ -1031,6 +1034,9 @@
                 <sl-checkbox size="small" class="bookPkg" value="colombia">☕ Colombia (19)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="japon">🎎 Japón (28)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="dinosaurios">🦕 Dinosaurios y prehistoria (41)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="boho">🪶 Boho (56)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="cottagecore">🍄 Cottagecore (24)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="gotico">🦇 Gótico y brujería (40)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="naturaleza">🌿 Adornos de naturaleza · fondo (97)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="infantiles">🎈 Adornos infantiles · fondo (74)</sl-checkbox>
                 <sl-button id="btnLoadBookPkgs" size="small" variant="default" style="width:100%; margin-top:4px;">
@@ -1214,7 +1220,7 @@
             <div id="figureChecks" style="font-size:0.78rem;"></div>
             <div class="menu">
             <sl-details id="librarySection" class="menu-section" open>
-              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">12 paquetes</span></div>
+              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">15 paquetes</span></div>
               <div class="control-group">
               <div id="libraryContainer">
                 <div class="lib-row">
@@ -1296,6 +1302,30 @@
                     <div class="lib-note">Para coronas de anillos y medallón</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="dinosaurios" data-use="anillos">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/boho.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🪶 Boho <small>(56 figuras)</small></div>
+                    <div class="lib-note">Atrapasueños, macramé, faroles, hamacas y plantas</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="boho" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/cottagecore.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🍄 Cottagecore <small>(24 figuras)</small></div>
+                    <div class="lib-note">Casita de campo, animales, pozo y costura</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="cottagecore" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/gotico.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🦇 Gótico y brujería <small>(40 figuras)</small></div>
+                    <div class="lib-note">Grimorios, calaveras, gárgolas y cuervos</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="gotico" data-use="figura">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/naturaleza.webp" alt="" width="448" height="112" loading="lazy">
