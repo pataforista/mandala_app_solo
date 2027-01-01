@@ -112,7 +112,7 @@ test("paquetes: toda figura de página completa trae su línea fina al día", as
   const { THIN_VERSION } = await import("../js/core/thinLines.js");
   for (const f of fs.readdirSync("assets").filter(x => /^figuras-/.test(x)))
     for (const g of JSON.parse(fs.readFileSync(`assets/${f}`, "utf8")).figures)
-      if (g.use !== "extra" && !g.noPage) assert.ok(g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
+      if (g.use !== "extra" && !g.noPage && !g.fullPage) assert.ok(g.thinV === THIN_VERSION, `${f}/${g.name}: ejecuta scripts/thinFigures.mjs`);
 });
 
 test("figuras dibujadas por código: están todas en su paquete, listas y con línea fina", async () => {

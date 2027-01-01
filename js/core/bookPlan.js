@@ -94,7 +94,7 @@ export const BOOK_THEMES = {
   cottagecore: {
     name: "Cottagecore",
     description: "Mandalas de campo: casitas, hongos, animalitos y flores",
-    packages: ["cottagecore"],
+    packages: ["cottagecore", "hongos"],
     styles: ["floral", "sashiko"],
     styleWeights: [3, 1],
     backgrounds: ["jardin", "hojas", "vinas", "flor_vida"],
@@ -133,7 +133,7 @@ export const BOOK_THEMES = {
   bosque: {
     name: "Bosque y Vida Silvestre",
     description: "Mandalas del bosque: animales de safari y bosque, hojas botánicas y naturaleza",
-    packages: ["animales", "naturaleza"],
+    packages: ["animales", "insectos", "naturaleza"],
     styles: ["floral", "celtico", "sashiko"],
     styleWeights: [3, 1, 1],
     backgrounds: ["flor_vida", "hojas", "vinas", "bosque"],
@@ -526,7 +526,7 @@ export function assignFigureUses(list, mix, rng) {
   const all = ["figura", "anillos", "medallon"], next = shuffleBag(rng, all, [2, 1.5, 1]);
   let last = null;
   return list.map(m => {
-    if (!all.includes(m.use) || !m.fig?.cls) return m.use;
+    if (!all.includes(m.use) || !m.fig?.cls || m.fig.fullPage) return m.use;
     let u = next();
     for (let k = 0; k < 6 && u === last; k++) u = next();
     if (m.fig.noPage && u === "figura") u = last === "anillos" ? "medallon" : "anillos";

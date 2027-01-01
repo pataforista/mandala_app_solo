@@ -519,6 +519,8 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   const stamp = fig.stampHref || fig.href;
   // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
   if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref || fig.href } : fig;
+  // Una página terminada sale tal cual: sin mandalas dentro, sin adornos alrededor y sin marco
+  if (entry.use === "figura" && fig.fullPage) Object.assign(out, { figureFillInside: false, figureFillOutside: false, frameStyle: "ninguno" });
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
   // El medallón mide el doble que las copias del anillo: si el dibujo ya es de trazo grueso (tiene versión
   // afinada), el sello lo ennegrecería.
@@ -534,7 +536,7 @@ function thinOn() {
 async function ensureThinFigures(list = userFigures) {
   if (!thinOn()) return;
   for (const m of list) {
-    if (m?.fig && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
+    if (m?.fig && !m.fig.fullPage && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
       try { await withThinInk(m.fig); } catch (e) { console.warn("Afinado de ilustración:", e); }
     }
   }
@@ -1509,6 +1511,8 @@ function bindUI() {
     boho: { file: "assets/figuras-boho.json", name: "Boho", defaultUse: "figura" },
     cottagecore: { file: "assets/figuras-cottagecore.json", name: "Cottagecore", defaultUse: "figura" },
     gotico: { file: "assets/figuras-gotico.json", name: "Gótico y brujería", defaultUse: "figura" },
+    hongos: { file: "assets/figuras-hongos.json", name: "Hongos del bosque", defaultUse: "figura" },
+    insectos: { file: "assets/figuras-insectos.json", name: "Insectos folclóricos", defaultUse: "figura" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },
@@ -3658,6 +3662,8 @@ function bindUI() {
       thinHref: m.fig?.thinHref,
       thinV: m.fig?.thinV,
       noPage: m.fig?.noPage,
+      fullPage: m.fig?.fullPage,
+      reviewed: m.fig?.reviewed,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
     }));
 
@@ -3714,6 +3720,8 @@ function bindUI() {
           thinHref: f.thinHref,
           thinV: f.thinV,
           noPage: f.noPage,
+          fullPage: f.fullPage,
+          reviewed: f.reviewed,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),
           w: f.w || 100,
           h: f.h || 100,

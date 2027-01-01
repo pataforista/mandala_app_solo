@@ -19,6 +19,8 @@ export const SAMPLES = {
   boho: ["atrapasuenos", "camper-flores", "mano-hamsa", "maceta-cactus"],
   cottagecore: ["cabana-paja", "raton-taza", "tetera-flores", "rana-hongo"],
   gotico: ["buho-libro", "caldero-hierbas", "gargola", "craneo-cuernos"],
+  hongos: ["amanita", "trio-hongos", "rebozuelo", "parasol"],
+  insectos: ["escarabajo", "polilla", "mariposa", "libelula"],
   naturaleza: ["seta-lunares", "flor-ocho-petalos", "alas-mariposa", "helecho-fino"],
   infantiles: ["osito-corazon", "arcoiris", "globos", "caballo-balancin"],
 };

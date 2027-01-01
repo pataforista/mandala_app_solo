@@ -146,6 +146,14 @@ export function checkFigure(fig, use, meta = {}) {
   else if (m.srcLong >= 100) add("warn", `Resolución moderada (${m.srcLong} px): las líneas pueden verse suaves al ampliar.`, "Busca una versión más grande o amplíala.", TOOLS.upscale);
   else add("error", `Resolución muy baja (${m.srcLong} px; mínimo 100, ideal 800+).`, "Amplíala antes de procesar.", TOOLS.upscale);
 
+  // Una página terminada se imprime tal cual: no hay fondo que quitar ni interior que rellenar
+  if (fig.fullPage) {
+    add("ok", "Página completa: se imprime tal cual.");
+    if (meta.rightsConfirmed) add("ok", "Marcada como propia o de uso libre.");
+    else add("error", "Falta confirmar que es de dominio público o propia.", "Marca la casilla (y, si quieres, anota su fuente).", TOOLS.rights);
+    return { ready: use !== "ninguno" && !checks.some(c => c.level === "error"), checks };
+  }
+
   // 2. Sin fondo
   if (m.boxFill <= 0.78) add("ok", "Fondo eliminado.");
   else if (m.boxFill <= 0.9) add("warn", "Parte del fondo o del marco sigue pegada a la figura.", "Haz clic sobre el fondo (puntos rojos) o recorta el marco.", TOOLS.background);
@@ -188,6 +196,10 @@ export function checkFigure(fig, use, meta = {}) {
   // Basta con confirmarla; la fuente es opcional (si se anota, queda en el registro de fuentes del libro)
   if (meta.rightsConfirmed) add("ok", (meta.source || "").trim() ? "Derechos confirmados y fuente registrada." : "Marcada como propia o de uso libre.");
   else add("error", "Falta confirmar que es de dominio público o propia.", "Marca la casilla (y, si quieres, anota su fuente).", TOOLS.rights);
+
+  // Revisada a la vista (fig.reviewed): las medidas de forma son estimaciones y aquí se equivocan (un frasco
+  // «parece» un fondo rectangular; los lunares de una catarina, manchas). Quedan como aviso; derechos no.
+  if (fig.reviewed) for (const c of checks) if (c.level === "error" && c.tools !== TOOLS.rights) c.level = "warn";
 
   const ready = use !== "ninguno" && !checks.some(c => c.level === "error");
   return { ready, checks };

@@ -103,11 +103,11 @@
     "id": "boho",
     "file": "assets/figuras-boho.json",
     "name": "Boho",
-    "count": 56,
+    "count": 57,
     "theme": "boho",
     "icon": "🪶",
     "defaultUse": "figura",
-    "description": "56 figuras de estilo boho (atrapasueños, macramé, faroles, hamaca, camper, cestas, plantas y colgantes)."
+    "description": "57 figuras de estilo boho (atrapasueños, macramé, faroles, hamaca, camper, cestas, plantas y colgantes)."
   },
   {
     "id": "cottagecore",
@@ -123,11 +123,31 @@
     "id": "gotico",
     "file": "assets/figuras-gotico.json",
     "name": "Gótico y brujería",
-    "count": 40,
+    "count": 42,
     "theme": "gotico",
     "icon": "🦇",
     "defaultUse": "figura",
-    "description": "40 figuras góticas y de brujería (caldero, grimorio, calaveras, gárgola, cuervo, búho y faroles)."
+    "description": "42 figuras góticas y de brujería (caldero, grimorio, calaveras, gárgola, cuervo, búho y faroles)."
+  },
+  {
+    "id": "hongos",
+    "file": "assets/figuras-hongos.json",
+    "name": "Hongos del bosque",
+    "count": 11,
+    "theme": "hongos",
+    "icon": "🍄",
+    "defaultUse": "figura",
+    "description": "8 hongos sueltos y 3 páginas completas."
+  },
+  {
+    "id": "insectos",
+    "file": "assets/figuras-insectos.json",
+    "name": "Insectos folclóricos",
+    "count": 8,
+    "theme": "insectos",
+    "icon": "🪲",
+    "defaultUse": "figura",
+    "description": "Escarabajo, polilla, mariposa, abeja y libélula."
   },
   {
     "id": "naturaleza",
