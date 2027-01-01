@@ -153,11 +153,11 @@
     "id": "paginas",
     "file": "assets/figuras-paginas.json",
     "name": "Viñetas y folclor",
-    "count": 4,
+    "count": 12,
     "theme": "paginas",
     "icon": "🖼️",
     "defaultUse": "figura",
-    "description": "Páginas completas: paisajes en óvalo y composición en espejo."
+    "description": "Páginas completas: cinco paisajes en óvalo y siete composiciones en espejo."
   },
   {
     "id": "naturaleza",
