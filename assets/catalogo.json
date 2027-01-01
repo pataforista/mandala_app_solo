@@ -150,6 +150,16 @@
     "description": "Escarabajo, polilla, mariposa, abeja y libélula."
   },
   {
+    "id": "paginas",
+    "file": "assets/figuras-paginas.json",
+    "name": "Viñetas y folclor",
+    "count": 4,
+    "theme": "paginas",
+    "icon": "🖼️",
+    "defaultUse": "figura",
+    "description": "Páginas completas: paisajes en óvalo y composición en espejo."
+  },
+  {
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",

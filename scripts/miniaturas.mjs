@@ -21,6 +21,7 @@ export const SAMPLES = {
   gotico: ["buho-libro", "caldero-hierbas", "gargola", "craneo-cuernos"],
   hongos: ["amanita", "trio-hongos", "rebozuelo", "parasol"],
   insectos: ["escarabajo", "polilla", "mariposa", "libelula"],
+  paginas: ["vineta-cabana", "vineta-puerto", "vineta-montanas", "espejo-aves"],
   naturaleza: ["seta-lunares", "flor-ocho-petalos", "alas-mariposa", "helecho-fino"],
   infantiles: ["osito-corazon", "arcoiris", "globos", "caballo-balancin"],
 };
