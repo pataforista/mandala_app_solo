@@ -370,6 +370,12 @@ const STRUCTURE_PRESETS = {
     layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.85, layer8Intensity: 0.4,
     frames: true, pageBorder: true,
   },
+  boho: {
+    petals: 12, complexity: 140, organic: 0.35, strokeWidth: 0.55,
+    styleMode: "boho", layer1Intensity: 0.85, layer2Intensity: 0.85, layer3Intensity: 0.9,
+    layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.75, layer8Intensity: 0.4,
+    frames: true, pageBorder: true,
+  },
   celtico: {
     petals: 12, complexity: 135, organic: 0.55, strokeWidth: 0.55,
     styleMode: "celtico", layer1Intensity: 0.8, layer2Intensity: 0.85, layer3Intensity: 0.9,
@@ -406,7 +412,7 @@ const STATE_CHOICES = {
   preset: Object.keys(PAGE_PRESETS), styleMode: BOOK_STYLES, composition: COMPOSITIONS, frameStyle: FRAME_STYLES,
   generatorType: ["classic", "layers", "radial"], previewQuality: ["low", "medium", "high"], layoutMode: ["single", "grid2x2", "grid3x3"],
   pngDpi: [150, 300, 600], layerPreset: ["custom", "equilibrado", "centro", "borde", "alterno"],
-  // Las plantillas sin opción en el selector (azteca, yantra, céltico) lo dejarían en blanco
+  // Las plantillas sin opción en el selector (azteca, yantra, céltico, boho) lo dejarían en blanco
   structurePreset: ["custom", "simple", "balanced", "detailed", "botanical", "geometric", "islamico"],
   coloringPreset: Object.keys(COLORING_PRESETS), centerArt: ["ninguno", "figura", "medallon"],
 };
@@ -1919,7 +1925,7 @@ function bindUI() {
   const checkedValues = (sel) => [...document.querySelectorAll(sel)].filter(b => b.checked).map(b => b.value);
   // Miniaturas de cada estilo: una página pequeña del motor clásico, generada al abrir la pestaña.
   // Cada miniatura marca (o desmarca) su casilla; no se guarda nada, se calcula en el navegador.
-  const STYLE_LABELS = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
+  const STYLE_LABELS = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico", boho: "Boho" };
   const renderStyleThumbs = () => {
     const box = document.getElementById("styleThumbs");
     if (!box || box.dataset.ready) return;
@@ -2726,7 +2732,7 @@ function bindUI() {
   const reviewGrid = document.getElementById("reviewGrid");
   const reviewInfo = document.getElementById("bookReviewInfo");
   const COMP_NAMES = { centro: "Centrado", fondo: "Fondo decorado", constelacion: "Constelación", esquinas: "Esquinas", gigante: "Gigante", medio: "Medio mandala", figura: "Figura", anillos: "Anillos", medallon: "Medallón" };
-  const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
+  const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico", boho: "Boho" };
   let reviewToken = 0;
   let reviewAbort = null; // detiene el control de calidad si se cierra la ventana
 

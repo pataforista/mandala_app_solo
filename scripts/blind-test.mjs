@@ -52,7 +52,7 @@ const sheet = [
   "# Hoja de respuestas · prueba a ciegas de estilos",
   "",
   "Escribe el estilo que crees para cada página. Elige uno de estos siete:",
-  "floral · geométrico · islámico · sashiko · céltico · azteca · yantra",
+  "floral · geométrico · islámico · sashiko · céltico · azteca · yantra · boho",
   "",
   "| Página | Tu respuesta | Seguridad (1–3) |",
   "|---|---|---|",

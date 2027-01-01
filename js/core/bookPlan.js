@@ -7,7 +7,7 @@
 import { mysteryPool, seriesShapes } from "./mysteryThemes.js";
 import { mulberry32 } from "./prng.js";
 
-export const BOOK_STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
+export const BOOK_STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico", "boho"];
 export const BOOK_COMPOSITIONS = ["centro", "fondo", "constelacion", "esquinas", "gigante", "medio", "trama"];
 export const BOOK_FRAMES = ["redondeado", "doble", "feston", "ninguno", "cordon", "ondas", "gotas", "esquinas", "recinto"];
 
@@ -22,6 +22,7 @@ export const FRAME_AFFINITY = {
   celtico: ["cordon", "redondeado", "ondas"],
   azteca: ["doble", "feston", "ninguno"],
   yantra: ["recinto", "doble", "ninguno"],
+  boho: ["gotas", "ondas", "esquinas"],
 };
 export function framesFor(style, allowed) {
   const fit = FRAME_AFFINITY[style] ? allowed.filter(f => FRAME_AFFINITY[style].includes(f)) : [];
@@ -35,7 +36,7 @@ export const BOOK_PETALS = [8, 10, 12, 14, 16, 18, 20, 24];
 // Dos familias: flor abierta y medallón cerrado (rombo, triángulo: contorno circular).
 // El zigzag (chevron) queda fuera: como silueta deja una corona casi vacía.
 // Las siluetas propias de un estilo (p. ej. «arco», islámico) sólo aparecen en su lista.
-export const BOOK_SILHOUETTES = ["lotus", "scallop", "ogee", "petal", "leaf", "round", "heart", "diamond", "triangle", "arco", "eslabones", "rayos", "greca", "seigaiha", "padma", "facetas", "corola"];
+export const BOOK_SILHOUETTES = ["lotus", "scallop", "ogee", "petal", "leaf", "round", "heart", "diamond", "triangle", "arco", "eslabones", "rayos", "greca", "seigaiha", "padma", "facetas", "corola", "penacho", "arcoiris", "borlas"];
 // Cada lista respeta los vetos de la gramática del estilo (js/generators/styles/*.js):
 // tests/styles.test.mjs falla si una silueta vetada vuelve a entrar aquí.
 export const SILHOUETTES_BY_STYLE = {
@@ -44,6 +45,7 @@ export const SILHOUETTES_BY_STYLE = {
   azteca:    ["rayos", "greca", "triangle", "diamond", "petal", "lotus"],
   islamico:  ["arco", "ogee", "diamond", "lotus", "scallop", "petal"],
   yantra:    ["padma", "lotus", "petal", "triangle", "ogee"],
+  boho:      ["penacho", "arcoiris", "borlas", "lotus", "petal", "leaf"],
   sashiko:   ["seigaiha", "scallop", "round", "diamond", "lotus", "ogee", "petal"],
   celtico:   ["eslabones", "round", "heart", "leaf", "scallop", "ogee", "lotus"],
 };
@@ -62,7 +64,7 @@ export const PATTERN_BACKGROUNDS = ["escamas", "flor_vida", "sol", "ondas", "mos
 // Pesos de estilos para el perfil "best seller": floral y geométrico dominan, el resto
 // aparece como variación ocasional. Unificado para que el libro y los capítulos usen
 // el mismo reparto (antes había dos versiones con pesos diferentes).
-export const BESTSELLER_STYLE_W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2 };
+export const BESTSELLER_STYLE_W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2, boho: 0.5 };
 
 // Temas de libro: un tema dirige figuras, fondos y motivos para crear coherencia visual.
 // - packages: paquetes de ilustraciones que propone (assets/catalogo.json); el usuario
@@ -275,12 +277,12 @@ export const PRODUCT_PROFILES = {
 // mosaico) antes salían igual con cualquier estilo: un mosaico detrás de un sashiko o unas ondas
 // detrás de un azteca no tienen sentido. Cada estilo recibe al menos dos tramas de su familia.
 const BACKGROUND_STYLES = {
-  dulce: ["floral", "celtico", "sashiko"],
-  hojas: ["floral", "celtico", "sashiko", "yantra", "islamico"],
+  dulce: ["floral", "celtico", "sashiko", "boho"],
+  hojas: ["floral", "celtico", "sashiko", "yantra", "islamico", "boho"],
   escamas: ["floral", "celtico", "sashiko"],
   flor_vida: ["islamico", "geometric", "yantra", "celtico"],
-  sol: ["floral", "azteca", "yantra"],
-  ondas: ["floral", "sashiko", "celtico"],
+  sol: ["floral", "azteca", "yantra", "boho"],
+  ondas: ["floral", "sashiko", "celtico", "boho"],
   mosaico: ["geometric", "islamico", "azteca", "yantra"],
 };
 // Composiciones con espacio libre que se decora (el resto no usa tema de fondo)
@@ -343,6 +345,7 @@ export const SILHOUETTE_FAMILY = {
   scallop: "lobulos", round: "lobulos",
   heart: "corazones", leaf: "rayos",
   diamond: "medallon", triangle: "medallon",
+  penacho: "plumas", arcoiris: "arcos", borlas: "flecos",
   arco: "arcos", eslabones: "cadena",
   rayos: "solar",
   greca: "almenas",
@@ -537,6 +540,7 @@ export const CHAPTERS = [
   { key: "arabesco", title: "Arabescos y vitrales", styles: ["islamico"], near: "geometrico" },
   { key: "geometrico", title: "Geometría sagrada", styles: ["geometric", "yantra"], near: "solar" },
   { key: "solar", title: "Soles y piedras", styles: ["azteca"], near: "geometrico" },
+  { key: "boho", title: "Aire boho", styles: ["boho"], near: "floral" },
 ];
 
 /**

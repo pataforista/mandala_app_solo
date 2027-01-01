@@ -32,6 +32,7 @@ export const FILLERS = {
   sashiko:   { daisy: 2, heart: 1, leaf: 1, star: 1, sun: 2, feather: 1.5, shell: 1 },
   azteca:    { daisy: 1, heart: 0.3, leaf: 1, star: 2, sun: 3, crown: 2, shell: 1.5 },
   yantra:    { daisy: 3, heart: 0.5, leaf: 1, star: 1.5, sun: 2, shell: 1, crown: 0.8 },
+  boho:      { daisy: 2, heart: 0.3, leaf: 2, star: 2, sun: 2, feather: 3, butterfly: 1 },
   celtico:   { daisy: 2, heart: 2, leaf: 3, star: 0.5, sun: 1, feather: 2, butterfly: 1 },
 };
 
