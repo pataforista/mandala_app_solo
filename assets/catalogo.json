@@ -133,7 +133,7 @@
     "id": "hongos",
     "file": "assets/figuras-hongos.json",
     "name": "Hongos del bosque",
-    "count": 12,
+    "count": 14,
     "theme": "hongos",
     "icon": "🍄",
     "defaultUse": "figura",
