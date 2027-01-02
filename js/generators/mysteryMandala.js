@@ -155,12 +155,21 @@ for (const [k, name] of Object.entries({ tulipan: "tulipán", mariposa: "maripos
 // Siluetas kawaii (mysteryKawaii.js): redibujan las del mismo nombre y añaden el resto.
 Object.assign(MYSTERY_SHAPES, KAWAII_SHAPES, ICON_SHAPES, SYMBOL_SHAPES, INSECT_SHAPES);
 // Siluetas kawaii sólidas (mysteryMasks.js): contornos limpios y redondeados que no se rompen en la rejilla.
-// Las caras con ojos (oso, rana, ratón, búho, koala) conservan su diseño kawaii original.
-for (const k of ["oveja", "unicornio", "pez", "ballena", "medusa", "pinguino", "conejo", "jirafa", "elefante"]) {
+for (const k of [
+  "unicornio", "pez", "ballena", "medusa", "pinguino", "conejo", "jirafa",
+  "camello", "elefante", "cocodrilo", "ciervo", "oveja", "llama", "dienton", "caballo", "abeja",
+  "paleta", "torre", "sirena", "girasol", "montanas", "chile", "cempasuchil", "bambu",
+  "bellota", "seta", "pino", "manzana", "concha", "paraguas", "barco",
+  "hoja", "tulipan", "cafe", "cereza", "cactus", "llave", "globoaero",
+  "perro", "zorro", "pollito", "cerdito", "vaca", "gallo", "pato", "cangrejo", "tortuga",
+  "dragon", "castillo", "bici", "coche", "tren", "faro", "helado", "pastel", "hamburguesa",
+]) {
   if (MYSTERY_SHAPES[k]) MYSTERY_SHAPES[k] = { ...MYSTERY_SHAPES[k], test: maskTest(`${k}_sil`) };
 }
-MYSTERY_SHAPES.caballo = { name: "caballito", test: maskTest("poni_sil") };
-for (const [k, name] of Object.entries({ llama: "llama", cebra: "cebra", ciervo: "ciervo", camello: "camello", bisonte: "bisonte", cocodrilo: "cocodrilo", lagarto: "lagarto", ibis: "ibis" })) {
+for (const [k, name] of Object.entries({
+  cebra: "cebra", bisonte: "bisonte", lagarto: "lagarto", ibis: "ibis",
+  fresa: "fresa", regadera: "regadera", tetera: "tetera", nubeluna: "luna en nube",
+})) {
   MYSTERY_SHAPES[k] = { name, test: maskTest(`${k}_sil`) };
 }
 export const MYSTERY_KEYS = Object.keys(MYSTERY_SHAPES);
