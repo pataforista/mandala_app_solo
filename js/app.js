@@ -11,7 +11,7 @@ import { StateHistory } from "./core/history.js";
 import { saveToFavorites, getFavorites, deleteFavorite } from "./core/storage.js";
 import { ImageProcessor } from "./core/imageProcessor.js";
 import { PathBuilder } from "./core/pathBuilder.js";
-import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses } from "./core/bookPlan.js";
+import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses, stylesForSize, packTheme, DECOR_PACKS } from "./core/bookPlan.js";
 import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCORE, CURATE_TRIES } from "./core/bookCurator.js";
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
 import { mysteryPool } from "./core/mysteryThemes.js";
@@ -25,6 +25,7 @@ import { blankRun, kdpMaxPages, kdpTitleIssues, kdpSafeMarginMm, kdpChecklist, b
 import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
+import { motifDealer, motifVocabulary } from "./generators/motifs.js";
 import { isAiImage, packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
 import { emptyEdits, applyEdits, removePages, removedUnits, restorePages, addPages, movePages, stepPage, editCounts, packEdits, unpackEdits } from "./core/bookEdits.js";
@@ -2108,6 +2109,8 @@ function bindUI() {
         backgrounds = theme.backgrounds;
       }
     }
+    // Libro grande: más estilos y pesos más parejos (no si el público elegido fija los suyos)
+    if (vary && !prod) ({ styles, styleWeights } = stylesForSize(styles, styleWeights, bookCount()));
     // «Los elijo yo»: los estilos marcados mandan sobre el tema y el público
     if (vary && !bestSeller()) {
       const picked = checkedValues(".bookStyle");
@@ -2280,6 +2283,18 @@ function bindUI() {
     themeCardsEl.appendChild(card);
   }
 
+  // Paquetes que propone un tema. En un libro grande, si sus ilustraciones no alcanzan para las páginas
+  // que las llevan, se añaden colecciones afines hasta cubrirlas: antes que repetir o quedarse corto
+  let proposedPkgs = "";
+  const proposePackages = (theme) => {
+    const count = (id) => +(document.querySelector(`.bookPkg[value="${id}"]`)?.textContent.match(/\((\d+)\)/)?.[1] || 0);
+    const ids = [...theme.packages], need = Math.round(regularCount() * figureShare());
+    let have = ids.filter(id => !DECOR_PACKS.includes(id)).reduce((s, id) => s + count(id), 0);
+    if (have) for (const id of theme.related || []) { if (have >= need) break; ids.push(id); have += count(id); }
+    for (const b of bookPkgBoxes()) b.checked = ids.includes(b.value);
+    proposedPkgs = checkedBookPkgs().join();
+  };
+
   const updateThemeActionUI = () => {
     document.querySelectorAll("[data-theme-card]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.themeCard === (bookThemeEl?.value || "none"))));
     if (!themeActionBox) return;
@@ -2289,7 +2304,7 @@ function bindUI() {
       themeActionBox.style.display = "block";
       // El tema propone sus paquetes; el usuario puede marcar otros antes de cargar
       if (Array.isArray(theme.packages)) {
-        for (const b of bookPkgBoxes()) b.checked = theme.packages.includes(b.value);
+        proposePackages(theme);
       }
       if (themeDescText) {
         themeDescText.innerHTML = `<b>${escapeXml(theme.name)}:</b> ${escapeXml(theme.description)}`;
@@ -2312,7 +2327,9 @@ function bindUI() {
           if (bookTitleEl) bookTitleEl.value = theme.titlePreset.title || "";
           if (bookSubtitleEl) bookSubtitleEl.value = theme.titlePreset.subtitle || "";
         }
-        // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar)
+        // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar). Si nadie los
+        // tocó, se recalcula la propuesta: el número de páginas pudo cambiar después de elegir el tema
+        if (checkedBookPkgs().join() === proposedPkgs) proposePackages(theme);
         const pkgIds = bookPkgBoxes().length ? checkedBookPkgs() : (theme.packages || []);
         if (pkgIds.length) await loadLibraryPackages(pkgIds);
         else if (userFigures.length) { userFigures.length = 0; activeFigure = -1; useFigures(); }
@@ -2359,6 +2376,13 @@ function bindUI() {
     const a = chosen.slice();
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
+  };
+  // Las del tema del libro van antes; las de colecciones afines sólo cubren los huecos que queden
+  const themeFiguresFirst = (list) => {
+    const t = BOOK_THEMES[bookThemeEl?.value];
+    if (!t?.related?.length) return list;
+    const far = new Set(t.related.map(packTheme)); t.packages.forEach(p => far.delete(packTheme(p)));
+    return [...list.filter(m => !far.has(m.fig?.theme)), ...list.filter(m => far.has(m.fig?.theme))];
   };
   const bookFigureUses = (list, seed) =>
     assignFigureUses(list, !!bookMixUsesEl?.checked, mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0));
@@ -2621,7 +2645,7 @@ function bindUI() {
     const baseSeed = state.seed >>> 0;
     const isClassic = true; // El libro siempre usa el motor clásico (mejor calidad: ≈84 vs 57-71)
     const allChosen = chosenFigures();
-    const chosen = bookFigureOrder(allChosen, baseSeed).slice(0, bookFigureSlots(allChosen, regular));
+    const chosen = bookFigureOrder(themeFiguresFirst(bookFigureOrder(allChosen, baseSeed)).slice(0, bookFigureSlots(allChosen, regular)), baseSeed + 1);
     const chosenUses = bookFigureUses(chosen, baseSeed);
     const vary = bookVaryEl.checked;
     // lang: idioma de los rótulos impresos dentro de las páginas (crece, misterio, mural…)
@@ -2664,6 +2688,24 @@ function bindUI() {
     }), baseSeed);
     const { overrides, edits, pins } = work();
     const plan = applyEdits(autoPlan, edits, overrides);
+    // Motivos de relleno repartidos por todo el libro. Tema de cada página: el del libro; si no hay,
+    // el de su ilustración; y en las que no llevan, el que más ilustraciones aporta (constancia)
+    const tally = new Map();
+    for (const m of chosen) if (motifVocabulary(m.fig?.theme)) tally.set(m.fig.theme, (tally.get(m.fig.theme) || 0) + 1);
+    const mainTheme = theme?.scatterTheme || [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] || "general";
+    const themeOf = (pg) => {
+      const own = !theme && pg.centerArt ? chosen[pg.centerArt.imageIndex]?.fig?.theme : null;
+      return motifVocabulary(own) ? own : mainTheme;
+    };
+    const deal = motifDealer(mulberry32((baseSeed ^ 0x0D15EA5E) >>> 0)), dealt = new Map();
+    // Las páginas de un grupo (mural, secuencia) son un solo dibujo: comparten motivos
+    const motifKey = (pg) => (pg.special?.group != null ? `g:${pg.special.group}` : pg.uid ?? `s:${pg.seed}`);
+    const motifsFor = (pg) => {
+      const k = motifKey(pg);
+      if (!dealt.has(k)) dealt.set(k, motifDealer(mulberry32((pg.seed ^ 0x0D15EA5E) >>> 0))(themeOf(pg)));
+      return dealt.get(k);
+    };
+    autoPlan.forEach((pg, i) => { const k = motifKey({ ...pg, uid: i }); if (!dealt.has(k)) dealt.set(k, deal(themeOf(pg))); });
     const count = plan.length;
     // Las páginas de un grupo (secuencia que crece, mural) cambian juntas
     const ovKey = (i) => (plan[i].special?.group != null ? `g:${plan[i].special.group}` : plan[i].uid);
@@ -2714,7 +2756,7 @@ function bindUI() {
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
           ...(pg.silhouette ? { silhouette: pg.silhouette } : {}),
           // El mural se decora con los motivos del tema, como el resto del libro
-          ...(theme?.scatterTheme ? { motifTheme: theme.scatterTheme } : {}) };
+          motifs: motifsFor(pg) };
         log({ composition: specialLabel(special, texts), style: o.styleMode, image: "", source: "" });
         return o;
       }
@@ -2739,7 +2781,7 @@ function bindUI() {
         const k = pg.centerArt ? pg.centerArt.imageIndex : -1;
         const entry = k >= 0 && chosen[k] ? { ...chosen[k], use: chosenUses[k] } : null;
         // Motivos del fondo: los del tema del libro (peces, copos…) en vez de corazones genéricos
-        if (theme?.scatterTheme) o.motifTheme = theme.scatterTheme;
+        o.motifs = motifsFor(pg);
         Object.assign(o, resolveUserImage(state, entry));
         log({ composition: entry ? entry.use : o.composition, style: o.styleMode, image: entry ? entry.name : "", source: entry ? entry.source : "" });
         return o;

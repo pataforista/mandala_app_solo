@@ -24,6 +24,28 @@ export const FRAME_AFFINITY = {
   yantra: ["recinto", "doble", "ninguno"],
   boho: ["gotas", "ondas", "esquinas"],
 };
+// Estilos que se mezclan bien con cada uno, de más a menos afín
+const STYLE_NEAR = {
+  floral: ["boho", "celtico", "sashiko", "islamico"], boho: ["floral", "celtico", "azteca", "sashiko"],
+  geometric: ["islamico", "yantra", "celtico", "azteca"], yantra: ["islamico", "geometric", "floral", "celtico"],
+  sashiko: ["floral", "celtico", "geometric", "islamico"], celtico: ["floral", "islamico", "yantra", "sashiko"],
+  azteca: ["geometric", "boho", "yantra", "floral"], islamico: ["yantra", "geometric", "celtico", "floral"],
+};
+/**
+ * Estilos para un libro de `count` páginas. Un reparto pensado para 30 páginas (mitad floral) da en
+ * uno de 100 cincuenta mandalas del mismo aire. A partir de 60, los pesos se acercan entre sí y, si
+ * hay menos de cinco estilos, entran otros afines con poco peso: el libro conserva su carácter.
+ */
+export function stylesForSize(styles, weights, count) {
+  if (count < 60 || styles.length < 2) return { styles, styleWeights: weights };
+  const k = Math.max(0.5, 50 / count), W = styles.map((s, i) => Math.pow((Array.isArray(weights) ? weights[i] : weights?.[s]) ?? 1, k));
+  const out = styles.slice(), low = Math.min(...W) * 0.8;
+  for (let d = 0; d < 4 && out.length < 5; d++) for (const s of styles) {
+    const n = STYLE_NEAR[s]?.[d];
+    if (n && !out.includes(n) && out.length < 5) { out.push(n); W.push(low); }
+  }
+  return { styles: out, styleWeights: W.map(w => Math.round(w * 2) / 2 || 0.5) };
+}
 export function framesFor(style, allowed) {
   const fit = FRAME_AFFINITY[style] ? allowed.filter(f => FRAME_AFFINITY[style].includes(f)) : [];
   return fit.length ? fit : allowed;
@@ -59,7 +81,7 @@ export const STYLE_PETALS = { yantra: [12, 16, 12, 8] };
 export const BOOK_STRUCTURES = ["corona", "heroe", "equilibrio", "nucleo", "aurea", "doble"];
 const STRUCTURE_WEIGHTS = [1.2, 1.1, 1.1, 1, 1, 0.9]; // muy equilibrado para evitar repeticiones
 export const SCATTER_BACKGROUNDS = ["jardin", "cielo", "hojas", "dulce", "estrellas", "vinas"];
-export const PATTERN_BACKGROUNDS = ["escamas", "flor_vida", "sol", "ondas", "mosaico"];
+export const PATTERN_BACKGROUNDS = ["escamas", "flor_vida", "sol", "ondas", "mosaico", "panal", "abanicos", "cuatrifolio", "octogonos", "picos", "cupula", "girasol", "hojarasca", "ogivas", "plumaje", "triangulos"];
 
 // Pesos de estilos para el perfil "best seller": floral y geométrico dominan, el resto
 // aparece como variación ocasional. Unificado para que el libro y los capítulos usen
@@ -72,6 +94,12 @@ export const BESTSELLER_STYLE_W = { floral: 3, geometric: 2, islamico: 0.3, sash
 // - backgrounds: tramas (sólo «fondo decorado» y centrado) + fondos sueltos del tema. El
 //   fondo suelto del tema (scatterTheme) rodea también a las figuras. Antes cada tema
 //   tenía sólo 2 tramas y el libro alternaba ondas/escamas durante 50 páginas.
+// Campo «theme» de las figuras de cada paquete (si no coincide con su id)
+const PACK_THEME = { animales: "naturaleza", marinas: "oceano", misticas: "mistico", dinosaurios: "prehistorico", infantiles: "infantil" };
+export const packTheme = (id) => PACK_THEME[id] || id;
+/** Paquetes de adornos de fondo: no dan ilustraciones de página. */
+export const DECOR_PACKS = ["naturaleza", "infantiles"];
+// related: colecciones afines que completan un libro grande cuando las del tema no alcanzan
 export const BOOK_THEMES = {
   none: {
     name: "Sin tema",
@@ -82,10 +110,11 @@ export const BOOK_THEMES = {
     name: "Boho",
     description: "Mandalas boho: plumas, lunas, macramé, faroles y plantas",
     packages: ["boho"],
+    related: ["misticas", "adornos", "composiciones"],
     styles: ["boho", "floral"],
     styleWeights: [3, 1],
-    backgrounds: ["dulce", "hojas", "sol", "ondas"],
-    scatterTheme: "hojas",
+    backgrounds: ["boho", "sol", "ondas", "plumaje", "abanicos", "hojarasca", "picos", "cupula"],
+    scatterTheme: "boho",
     titlePreset: {
       title: "Mandalas Boho",
       subtitle: "Plumas, Lunas y Calma"
@@ -95,10 +124,11 @@ export const BOOK_THEMES = {
     name: "Cottagecore",
     description: "Mandalas de campo: casitas, hongos, animalitos y flores",
     packages: ["cottagecore", "hongos", "paginas", "adornos"],
+    related: ["insectos", "composiciones", "animales"],
     styles: ["floral", "sashiko"],
     styleWeights: [3, 1],
-    backgrounds: ["jardin", "hojas", "vinas", "flor_vida"],
-    scatterTheme: "hojas",
+    backgrounds: ["cottagecore", "flor_vida", "hojarasca", "cuatrifolio", "abanicos", "panal", "cupula"],
+    scatterTheme: "cottagecore",
     titlePreset: {
       title: "Mi Rincón Cottagecore",
       subtitle: "La Vida Tranquila del Campo"
@@ -108,10 +138,11 @@ export const BOOK_THEMES = {
     name: "Gótico y brujería",
     description: "Mandalas góticos: grimorios, calaveras, cuervos y lunas",
     packages: ["gotico"],
+    related: ["misticas", "mitologia"],
     styles: ["geometric", "yantra", "celtico"],
     styleWeights: [2, 1, 1],
-    backgrounds: ["estrellas", "cielo", "vinas", "mosaico"],
-    scatterTheme: "estrellas",
+    backgrounds: ["gotico", "mosaico", "ogivas", "cupula", "octogonos", "triangulos", "cuatrifolio"],
+    scatterTheme: "gotico",
     titlePreset: {
       title: "Mandalas Góticos",
       subtitle: "Grimorios, Lunas y Sombras"
@@ -121,9 +152,10 @@ export const BOOK_THEMES = {
     name: "Océano y Vida Marina",
     description: "Mandalas marinos: olas, criaturas oceánicas, arrecifes y conchas",
     packages: ["marinas"],
+    related: ["mitologia"],
     styles: ["floral", "geometric", "sashiko"],
     styleWeights: [2, 1.5, 2],
-    backgrounds: ["ondas", "escamas", "oceano"],
+    backgrounds: ["oceano", "ondas", "escamas", "abanicos", "girasol", "cupula", "cuatrifolio", "plumaje"],
     scatterTheme: "oceano",
     titlePreset: {
       title: "Mandalas del Océano",
@@ -134,9 +166,10 @@ export const BOOK_THEMES = {
     name: "Bosque y Vida Silvestre",
     description: "Mandalas del bosque: animales de safari y bosque, hojas botánicas y naturaleza",
     packages: ["animales", "insectos", "composiciones", "naturaleza"],
+    related: ["hongos", "cottagecore"],
     styles: ["floral", "celtico", "sashiko"],
     styleWeights: [3, 1, 1],
-    backgrounds: ["flor_vida", "hojas", "vinas", "bosque"],
+    backgrounds: ["bosque", "flor_vida", "hojarasca", "plumaje", "girasol", "panal", "ogivas"],
     scatterTheme: "bosque",
     titlePreset: {
       title: "Mandalas del Bosque Encantado",
@@ -147,9 +180,10 @@ export const BOOK_THEMES = {
     name: "Espacio y Cosmos",
     description: "Mandalas cósmicos: planetas, estrellas, galaxias, astronautas, naves",
     packages: ["espacio"],
+    related: ["misticas"],
     styles: ["geometric", "yantra", "islamico"],
     styleWeights: [2.5, 2, 1.5],
-    backgrounds: ["sol", "mosaico", "espacio", "cielo"],
+    backgrounds: ["espacio", "sol", "mosaico", "triangulos", "octogonos", "cupula", "picos", "panal"],
     scatterTheme: "espacio",
     titlePreset: {
       title: "Mandalas del Cosmos",
@@ -160,9 +194,10 @@ export const BOOK_THEMES = {
     name: "Místico y Tarot",
     description: "Mandalas esotéricos: tarot, alquimia, lunas, sol radiante, geometría sagrada",
     packages: ["misticas"],
+    related: ["gotico", "espacio"],
     styles: ["yantra", "islamico", "celtico", "geometric"],
     styleWeights: [3, 2, 1.5, 1],
-    backgrounds: ["sol", "flor_vida", "mosaico", "mistico", "cielo"],
+    backgrounds: ["mistico", "sol", "flor_vida", "mosaico", "ogivas", "cupula", "triangulos", "octogonos", "girasol"],
     scatterTheme: "mistico",
     titlePreset: {
       title: "Mandalas Místicos y Sagrados",
@@ -173,9 +208,10 @@ export const BOOK_THEMES = {
     name: "Mitología y Leyendas",
     description: "Mandalas de criaturas mitológicas: dragones, grifos, pegasos, fénix, leyendas",
     packages: ["mitologia"],
+    related: ["misticas"],
     styles: ["celtico", "geometric", "yantra", "islamico"],
     styleWeights: [2.5, 2, 1.5, 1],
-    backgrounds: ["escamas", "sol", "mosaico", "mitologia"],
+    backgrounds: ["mitologia", "escamas", "sol", "mosaico", "plumaje", "cupula", "picos", "ogivas", "octogonos"],
     scatterTheme: "mitologia",
     titlePreset: {
       title: "Mandalas Mitológicos y Criaturas Legendarias",
@@ -187,9 +223,10 @@ export const BOOK_THEMES = {
     name: "Egipto Antiguo",
     description: "Mandalas del Nilo: esfinge, faraones, Anubis, Bastet, escarabajos, lotos y pirámides",
     packages: ["egipto"],
+    related: ["mitologia", "misticas"],
     styles: ["geometric", "yantra", "floral", "azteca"],
     styleWeights: [2.5, 1.5, 1.5, 1],
-    backgrounds: ["sol", "mosaico", "escamas", "egipto"],
+    backgrounds: ["egipto", "sol", "mosaico", "escamas", "picos", "plumaje", "triangulos", "cupula", "octogonos"],
     scatterTheme: "egipto",
     titlePreset: {
       title: "Mandalas del Antiguo Egipto",
@@ -200,9 +237,10 @@ export const BOOK_THEMES = {
     name: "México",
     description: "Mandalas mexicanos: calaveras de azúcar, ajolotes, alebrijes, cempasúchil, nopales y pirámides",
     packages: ["mexico"],
+    related: ["adornos", "insectos", "animales"],
     styles: ["azteca", "floral", "geometric"],
     styleWeights: [2.5, 2.5, 1],
-    backgrounds: ["sol", "mosaico", "escamas", "mexico"],
+    backgrounds: ["mexico", "sol", "mosaico", "escamas", "picos", "cuatrifolio", "triangulos", "plumaje", "cupula"],
     scatterTheme: "mexico",
     titlePreset: {
       title: "Mandalas de México",
@@ -213,9 +251,10 @@ export const BOOK_THEMES = {
     name: "Colombia",
     description: "Mandalas colombianos: orquídeas, café, guacamayas, cóndor, mochila wayuu, chiva y sombrero vueltiao",
     packages: ["colombia"],
+    related: ["insectos", "animales", "adornos"],
     styles: ["floral", "geometric", "azteca"],
     styleWeights: [3, 1.5, 1],
-    backgrounds: ["sol", "mosaico", "escamas", "colombia"],
+    backgrounds: ["colombia", "sol", "mosaico", "escamas", "hojarasca", "plumaje", "girasol", "triangulos", "cuatrifolio"],
     scatterTheme: "colombia",
     titlePreset: {
       title: "Mandalas de Colombia",
@@ -226,9 +265,10 @@ export const BOOK_THEMES = {
     name: "Japón",
     description: "Mandalas japoneses: gato de la fortuna, zorros, carpas, grullas, cerezos en flor y pagodas",
     packages: ["japon"],
+    related: ["mitologia", "adornos"],
     styles: ["sashiko", "floral", "geometric"],
     styleWeights: [3, 2, 1],
-    backgrounds: ["ondas", "escamas", "sol", "japon"],
+    backgrounds: ["japon", "ondas", "escamas", "sol", "abanicos", "panal", "cuatrifolio", "triangulos", "hojarasca"],
     scatterTheme: "japon",
     titlePreset: {
       title: "Mandalas de Japón",
@@ -239,9 +279,10 @@ export const BOOK_THEMES = {
     name: "Dinosaurios y Prehistoria",
     description: "Coronas de dinosaurios alrededor del mandala, helechos, palmeras, huevos y huellas",
     packages: ["dinosaurios", "naturaleza"],
+    related: ["animales"],
     styles: ["floral", "celtico", "azteca", "sashiko"],
     styleWeights: [2, 1.5, 1.5, 1],
-    backgrounds: ["escamas", "sol", "prehistorico", "hojas"],
+    backgrounds: ["prehistorico", "escamas", "sol", "hojarasca", "plumaje", "picos", "panal", "triangulos"],
     scatterTheme: "prehistorico",
     titlePreset: {
       title: "Mandalas de Dinosaurios",
@@ -252,9 +293,10 @@ export const BOOK_THEMES = {
     name: "Infantil y Animales Amigables",
     description: "Para niños: animales simpáticos, corazones, estrellas y burbujas",
     packages: ["animales", "infantiles"],
+    related: ["animales", "cottagecore"],
     styles: ["floral", "sashiko", "celtico"],
     styleWeights: [2, 1, 1],
-    backgrounds: ["dulce", "cielo", "infantil", "flor_vida"],
+    backgrounds: ["infantil", "flor_vida", "panal", "cuatrifolio", "hojarasca", "abanicos", "girasol"],
     scatterTheme: "infantil",
     titlePreset: {
       title: "Mis Mandalas de Animales",
@@ -323,6 +365,17 @@ const BACKGROUND_STYLES = {
   sol: ["floral", "azteca", "yantra", "boho"],
   ondas: ["floral", "sashiko", "celtico", "boho"],
   mosaico: ["geometric", "islamico", "azteca", "yantra"],
+  panal: ["geometric", "floral", "islamico", "sashiko"],
+  abanicos: ["sashiko", "floral", "boho", "celtico"],
+  cuatrifolio: ["islamico", "floral", "celtico", "yantra", "sashiko"],
+  octogonos: ["islamico", "geometric", "azteca", "yantra"],
+  picos: ["azteca", "geometric", "boho", "yantra"],
+  cupula: ["floral", "islamico", "yantra", "celtico", "boho", "geometric"],
+  girasol: ["floral", "yantra", "boho", "geometric", "azteca"],
+  hojarasca: ["floral", "celtico", "boho", "sashiko"],
+  ogivas: ["islamico", "floral", "celtico", "boho"],
+  plumaje: ["boho", "floral", "azteca", "celtico"],
+  triangulos: ["geometric", "azteca", "yantra", "sashiko"],
 };
 // Composiciones con espacio libre que se decora (el resto no usa tema de fondo)
 const FILLED = new Set(["fondo", "constelacion", "esquinas", "medio"]);
@@ -341,7 +394,7 @@ export function backgroundPicker(rng, { fillCentro = false, patternOnly = false,
       // en constelación, esquinas o medio mandala salían como el relleno de siempre
       const fits = composition === "fondo" || centro ? backgrounds : backgrounds.filter(b => !PATTERN_BACKGROUNDS.includes(b));
       const list = fits.length ? fits : backgrounds;
-      const n = (b) => used.get(`${composition}|${b}`) || 0;
+      const n = (b) => (used.get(`${composition}|${b}`) || 0) + 0.001 * (used.get(b) || 0);
       const min = Math.min(...list.map(n));
       let least = list.filter(b => n(b) === min && b !== last);
       if (!least.length) {
@@ -350,7 +403,8 @@ export function backgroundPicker(rng, { fillCentro = false, patternOnly = false,
         least = pool.length ? pool.filter(b => n(b) === m2) : list;
       }
       const pick = least[Math.floor(rng() * least.length)];
-      used.set(`${composition}|${pick}`, n(pick) + 1);
+      used.set(`${composition}|${pick}`, (used.get(`${composition}|${pick}`) || 0) + 1);
+    used.set(pick, (used.get(pick) || 0) + 1);
       last = pick;
       return pick;
     }
@@ -362,7 +416,7 @@ export function backgroundPicker(rng, { fillCentro = false, patternOnly = false,
     // Cuenta por encuadre: si no, los temas sueltos (que también usan constelación y
     // esquinas) parecían «muy usados» y el fondo decorado repetía siempre las tramas.
     // Primero el menos usado; entre empatados, distinto del de la página anterior
-    const n = (b) => used.get(`${composition}|${b}`) || 0;
+    const n = (b) => (used.get(`${composition}|${b}`) || 0) + 0.001 * (used.get(b) || 0); // a igualdad, la menos vista en todo el libro
     const min = Math.min(...allowed.map(n));
     let least = allowed.filter(b => n(b) === min && b !== last);
     if (!least.length) {
@@ -371,7 +425,8 @@ export function backgroundPicker(rng, { fillCentro = false, patternOnly = false,
       least = pool.length ? pool.filter(b => n(b) === m2) : allowed;
     }
     const pick = least[Math.floor(rng() * least.length)];
-    used.set(`${composition}|${pick}`, n(pick) + 1);
+    used.set(`${composition}|${pick}`, (used.get(`${composition}|${pick}`) || 0) + 1);
+    used.set(pick, (used.get(pick) || 0) + 1);
     last = pick;
     return pick;
   };

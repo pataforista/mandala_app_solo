@@ -13,6 +13,7 @@ import { PathBuilder } from "../core/pathBuilder.js";
 import { drawFigure, drawRingGaps } from "./figureFill.js";
 import { enclosingCircle } from "../core/geometry.js";
 import { recintoPaths, RECINTO_DOOR } from "./recinto.js";
+import { MOTIFS, THEME_MOTIFS, drawMotif, motifVocabulary } from "./motifs.js";
 
 const TAU = Math.PI * 2;
 
@@ -46,30 +47,15 @@ export const SCATTER_THEMES = {
   dulce:  { heart: 3, clover: 2, drop: 1.5, daisy: 1 },
   estrellas: { star: 4, sun: 2, crescent: 1.5, butterfly: 1 },
   vinas: { leaf: 3, tulip: 2, feather: 1.5, drop: 1 },
-  // Páginas de dinosaurios: vegetación y huellas, no flores ni corazones. Palmeras y helechos sólo salen
-  // grandes (si no, drawFiller los sustituye por una hoja); los pequeños son hojas, huevos y huellas.
-  prehistorico: { palm: 3, fern: 2.5, egg: 1.5, footprint: 1.5, pterosaur: 1.3, leaf: 1.2 },
-  // Fondos de los temas de libro: acompañan a las figuras del paquete. Antes toda figura
-  // salía rodeada de margaritas y corazones (una orca entre corazones, página tras página)
-  oceano: { fish: 3, shell: 2, starfish: 2, bubble: 2, drop: 0.6 },
-  espacio: { star: 3, planet: 2.5, crescent: 2, bubble: 1, sun: 1 },
-  mistico: { crescent: 3, star: 2, gem: 2, sun: 1.5, drop: 0.6 },
-  mitologia: { flame: 3, sun: 2, crescent: 1.5, gem: 1, star: 1 },
-  // Lugares del mundo
-  egipto: { lotus: 2.5, ankh: 2, pyramid: 1.8, scarab: 1.5, sun: 1.2, palm: 0.8 },
-  mexico: { marigold: 3, nopal: 1.8, chili: 1.8, heart: 1, sun: 1, butterfly: 1 },
-  colombia: { orchid: 2.5, coffee: 2.5, gem: 1, leaf: 1.2, palm: 0.8, butterfly: 1 },
-  japon: { sakura: 3, fan: 1.6, lantern: 1.6, cloud: 1.4, seigaiha: 1.4 },
-  bosque: { mushroom: 2.5, leaf: 2, daisy: 1.5, acorn: 1.5, pine: 1.2, fern: 0.5 },
-  infantil: { heart: 2, star: 2, daisy: 2, butterfly: 1.5, bubble: 1, fish: 0.8 },
+  // Temas de libro y de paquete: su vocabulario está en motifs.js
+  ...THEME_MOTIFS,
 };
 // Tema de una figura (campo «theme» de los paquetes) → fondo que la acompaña
-const THEME_ALIAS = { naturaleza: "bosque" };
 /** Pesos de relleno de un tema (de fondo, de libro o de figura); null si no hay uno propio. */
 export function scatterWeights(...keys) {
   for (const k of keys) {
     if (!k) continue;
-    const w = SCATTER_THEMES[k] || SCATTER_THEMES[THEME_ALIAS[k]];
+    const w = SCATTER_THEMES[k] || motifVocabulary(k);
     if (w) return w;
   }
   return null;
@@ -86,7 +72,8 @@ export function varyWeights(W, seed) {
   const order = kinds.map(k => [k, rng()]).sort((a, b) => a[1] - b[1]).map(([k]) => k).slice(0, keep);
   return Object.fromEntries(order.map(k => [k, W[k] * (0.6 + rng() * 0.8)]));
 }
-export const PATTERN_THEMES = ["escamas", "flor_vida", "sol", "ondas", "mosaico"];
+// Con cinco tramas, un libro de 100 páginas repetía cada una unas once veces
+export const PATTERN_THEMES = ["escamas", "flor_vida", "sol", "ondas", "mosaico", "panal", "abanicos", "cuatrifolio", "octogonos", "picos", "cupula", "girasol", "hojarasca", "ogivas", "plumaje", "triangulos"];
 export const BACKGROUNDS = [...Object.keys(SCATTER_THEMES), ...PATTERN_THEMES];
 
 /**
@@ -272,6 +259,8 @@ export function composePage(doc, opts, drawMandala) {
     strokeWidthMm: Math.max(0.3, strokeWidthMm * 0.75),
     centerArt: null,
     structure: undefined, // los mandalas pequeños usan la estructura clásica
+    // Con la silueta de la página, todos los pequeños eran copias del grande: cada uno sortea la suya
+    silhouette: undefined,
   });
 
   // ---------- Mandala(s) estructurales ----------
@@ -342,7 +331,7 @@ export function composePage(doc, opts, drawMandala) {
       // Huecos blancos entre copias y alrededor del medallón (si la figura trae su silueta cls)
       if (ring.cls) {
         content.push(...drawRingGaps({ cx: acx, cy: acy, rLo: d - Math.max(1.5, R * 0.02), rHi: rExt, n, rm, sw, sh, mirror,
-          cls: ring.cls, fw: ring.w, fh: ring.h, seed, styleMode, outlineMode, stroke, mainW, detailW, weights: SCATTER_THEMES[opts.background] || scatterWeights(opts.motifTheme, ring.theme), extraArt: opts.extraArt }));
+          cls: ring.cls, fw: ring.w, fh: ring.h, seed, styleMode, outlineMode, stroke, mainW, detailW, weights: opts.motifs || SCATTER_THEMES[opts.background] || scatterWeights(opts.motifTheme, ring.theme), extraArt: opts.extraArt }));
       }
       // Mandala interior: núcleo propio del mandala. La figura sólo va al centro con opts.figureCenter
       // (una figura sola en un círculo se lee como una ilustración pegada, no como parte del mandala)
@@ -356,7 +345,7 @@ export function composePage(doc, opts, drawMandala) {
       const fw = scatterWeights(opts.motifTheme, opts.background, opts.figure.theme);
       content.push(...drawFigure({
         figure: opts.figure, A, seed, styleMode, outlineMode, stroke, mainW, detailW,
-        weights: fw ? varyWeights(fw, seed) : null,
+        weights: opts.motifs || (fw ? varyWeights(fw, seed) : null),
         fillInside: opts.figureFillInside ?? true, fillOutside: opts.figureFillOutside ?? true,
         density: opts.figureDensity ?? 0.3,
         sub: (x, y, r, i) => sub(x, y, r, miniOpts(i, r)),
@@ -474,7 +463,8 @@ export function composePage(doc, opts, drawMandala) {
   }
 
   // ---------- Relleno del espacio libre ----------
-  const theme = SCATTER_THEMES[opts.background] || scatterWeights(opts.motifTheme, opts.figureRing?.theme) || null;
+  // motifs: los que el plan del libro repartió a esta página (motifDealer)
+  const theme = opts.motifs || SCATTER_THEMES[opts.background] || scatterWeights(opts.motifTheme, opts.figureRing?.theme) || null;
   const fillItems = fill ? packFill({ A, obstacles, rng, gap, minis: fill.minis, style: styleMode, theme,
     outlineMode, stroke, mainW, detailW, sub, miniOpts, extraArt: opts.extraArt }) : [];
   if (fillPattern) fillItems.push(...drawPattern({ ...fillPattern, A, gap, stroke, mainW, detailW, outlineMode }));
@@ -577,7 +567,7 @@ export function circle(pb, x, y, rad) {
 }
 
 // Giro base de las figuras que tienen un «arriba» (el pájaro está dibujado con la cabeza en +v)
-export const UPRIGHT = { tulip: 0, drop: 0, crown: 0, shell: 0, butterfly: 0, bird: Math.PI, palm: 0, fern: 0, egg: 0, mushroom: 0, acorn: 0, pine: 0, flame: 0, gem: 0, lotus: 0, ankh: 0, pyramid: 0, scarab: 0, nopal: 0, chili: 0, orchid: 0, fan: 0, lantern: 0, cloud: 0, seigaiha: 0 };
+export const UPRIGHT = { tulip: 0, drop: 0, crown: 0, shell: 0, butterfly: 0, bird: Math.PI, palm: 0, fern: 0, egg: 0, mushroom: 0, acorn: 0, pine: 0, flame: 0, gem: 0, lotus: 0, ankh: 0, pyramid: 0, scarab: 0, nopal: 0, chili: 0, orchid: 0, fan: 0, lantern: 0, cloud: 0, seigaiha: 0, ...Object.fromEntries(Object.keys(MOTIFS).map(k => [k, 0])) };
 
 // Motivos en coordenadas locales (u, v) ∈ [-1, 1], escalados a r y girados rot
 export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
@@ -593,6 +583,7 @@ export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
   else if (kind === "marigold" && r < 4.5) kind = "daisy";
   else if (kind === "nopal" && r < 5) kind = "leaf";
   else if ((kind === "fan" || kind === "lantern" || kind === "seigaiha") && r < 5) kind = "cloud";
+  if (MOTIFS[kind] && r < MOTIFS[kind].min) kind = MOTIFS[kind].alt;
   const c = Math.cos(rot), s = Math.sin(rot);
   const T = (u, v) => [x + r * (u * c - v * s), y + r * (u * s + v * c)];
   const M = (pb, u, v) => pb.moveTo(...T(u, v));
@@ -601,7 +592,9 @@ export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
   const C = (pb, u1, v1, u2, v2, u, v) => pb.cubicTo(...T(u1, v1), ...T(u2, v2), ...T(u, v));
   const big = withDetail && r > 7;
 
-  if (kind === "daisy") {
+  if (MOTIFS[kind]) {
+    drawMotif(MOTIFS[kind], main, detail, { M, L, Q, C, O: (pb, u, v, k) => circle(pb, ...T(u, v), r * k) }, withDetail && r > 7.5);
+  } else if (kind === "daisy") {
     const n = 5 + Math.floor(rng() * 4), rc = 0.3;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU, w = Math.PI / n * 0.95;
@@ -1011,6 +1004,131 @@ export function drawFiller(kind, main, detail, x, y, r, rot, rng, withDetail) {
 // (antes: ondas de ladrillo, malla de rombos y una rueda; se veían genéricas)
 // El recorte de la página (marco o línea de borde) cierra las celdas del borde y el halo
 // blanco con contorno cierra las que rodean al mandala.
+// Tramas añadidas. Las de red dibujan cada línea una sola vez (sin trazos dobles) y se saltan lo que
+// tapa el halo; las polares crecen desde él.
+const GRID_PATTERNS = {
+  /** Panal: hexágonos con una flor o un hexágono interior alternados */
+  panal({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const R = cell * 0.95, w = R * Math.sqrt(3), h = R * 1.5;
+    const hex = (x, y, q, from = 0, to = 6) => { for (let k = from; k <= to; k++) { const a = -Math.PI / 2 + (k * TAU) / 6; (k === from ? pb.moveTo(x + q * Math.cos(a), y + q * Math.sin(a)) : pb.lineTo(x + q * Math.cos(a), y + q * Math.sin(a))); } if (to - from === 6) pb.close(); };
+    eachCell({ cx, cy, w, h, X0, X1, Y0, Y1, halo, pad: R }, (x, y, i, j) => {
+      hex(x, y, R, 0, 3); // media celda: las otras tres aristas son de las vecinas
+      const k = (((i - ((j - (((j % 2) + 2) % 2)) / 2)) + 2 * j) % 3 + 3) % 3;
+      if (k === 0) circle(pb, x, y, R * 0.5);
+      else if (k === 1 && variant > 0.35) hex(x, y, R * 0.58);
+    });
+  },
+  /** Abanicos japoneses derechos: filas de arcos concéntricos encajados */
+  abanicos({ pb, cx, cy, halo, cell, X0, X1, Y0, Y1 }) {
+    const R = cell * 1.25;
+    const arc = (x, y, q, a0) => { const n = 12; for (let k = 0; k <= n; k++) { const a = Math.PI + a0 + ((Math.PI - 2 * a0) * k) / n; (k ? pb.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)) : pb.moveTo(x + q * Math.cos(a), y + q * Math.sin(a))); } };
+    eachCell({ cx, cy, w: 2 * R, h: R / 2, X0, X1, Y0, Y1, halo, pad: R }, (x, y) => {
+      // Cada arco acaba donde lo tapan los abanicos de la fila de delante
+      for (const q of [1, 0.64, 0.3]) { const t = hideAngle(q); arc(x, y, R * q, t); }
+    });
+  },
+  /** Cuatrifolios: círculos en red cuadrada que se cortan en pétalos */
+  cuatrifolio({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const s = cell * 1.9, R = s / Math.SQRT2;
+    eachCell({ cx, cy, w: s, h: s, square: true, X0, X1, Y0, Y1, halo, pad: R }, (x, y, i, j) => {
+      circle(pb, x, y, R);
+      if (variant > 0.5 || (i + j) % 2 === 0) circle(pb, x, y, s * 0.16);
+    });
+  },
+  /** Octógonos y cuadrados, con estrella o rombo dentro */
+  octogonos({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const s = cell * 2, c = s * 0.2929;
+    eachCell({ cx, cy, w: s, h: s, square: true, X0, X1, Y0, Y1, halo, pad: s * 0.75 }, (x, y, i, j) => {
+      const a = s / 2, L = (...p) => p.forEach(([u, v], k) => (k ? pb.lineTo(x + u, y + v) : pb.moveTo(x + u, y + v)));
+      // Cuatro chaflanes y las aristas de arriba y de la izquierda
+      L([-a, -a + c], [-a + c, -a], [a - c, -a], [a, -a + c]); L([a, a - c], [a - c, a]); L([-a + c, a], [-a, a - c], [-a, -a + c]);
+      if ((i + j) % 2 === 0) { const q = a * 0.66; L([0, -q], [q, 0], [0, q], [-q, 0]); pb.close(); } else if (variant > 0.3) circle(pb, x, y, a * 0.46);
+    });
+  },
+  /** Anillos en zigzag alternados: rombos que crecen hacia el borde */
+  picos({ pb, halo, span, cell, variant, P }) {
+    const h = cell * (0.85 + variant * 0.3);
+    let n = Math.max(16, Math.round((TAU * halo) / (cell * 1.2) / 4) * 4), r = halo, k = 0;
+    while (r < span) {
+      const st = TAU / n, o = -Math.PI / 2 + (k % 2 ? st / 2 : 0);
+      for (let i = 0; i < n; i++) { const a = o + i * st; pb.moveTo(...P(r, a)); pb.lineTo(...P(r + h, a + st / 2)); pb.lineTo(...P(r, a + st)); }
+      r += h; k++;
+      if (((r + h) * TAU) / n > cell * 2.4) { n *= 2; k = 0; ringAt(pb, P, r); }
+    }
+  },
+  /** Cúpula: gajos con anillos en guirnalda, como un rosetón visto desde abajo */
+  cupula({ pb, halo, span, cell, variant, P }) {
+    let n = [16, 20, 24][Math.floor(variant * 3)], r = halo; const h = cell * 1.1;
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i * TAU) / n; pb.moveTo(...P(halo, a)); pb.lineTo(...P(span, a)); }
+    while (r < span) {
+      r += h;
+      const st = TAU / n;
+      for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * st; pb.moveTo(...P(r, a)); pb.quadTo(...P(r - h * 0.75, a + st / 2), ...P(r, a + st)); }
+    }
+  },
+  /** Girasol: dos familias de espirales que se cruzan en rombos curvos */
+  girasol({ pb, halo, span, cell, variant, P }) {
+    const n = Math.max(18, Math.round((TAU * halo) / (cell * 1.35))), k = 0.75 + variant * 0.4, r0 = Math.max(8, halo);
+    for (const sd of [-1, 1]) for (let i = 0; i < n; i++) {
+      const a0 = (i * TAU) / n - Math.PI / 2, end = Math.log(span / r0);
+      for (let t = 0; t <= 14; t++) { const u = (end * t) / 14; (t ? pb.lineTo(...P(r0 * Math.exp(u), a0 + sd * u * k)) : pb.moveTo(...P(r0, a0))); }
+    }
+  },
+  /** Hojarasca: hojas en damero, una acostada y otra de pie, con su nervio */
+  hojarasca({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const s = cell * 1.45, b = 0.3 + variant * 0.06;
+    eachCell({ cx, cy, w: s, h: s, square: true, X0, X1, Y0, Y1, halo, pad: s * 0.7 }, (x, y, i, j) => {
+      const d = (i + j) % 2 ? 1 : -1, T = (u, v) => [x + (u - d * v) * s * 0.66, y + (d * u + v) * s * 0.66];
+      pb.moveTo(...T(-0.62, 0)); pb.cubicTo(...T(-0.3, -b * 1.25), ...T(0.3, -b * 1.25), ...T(0.62, 0)); pb.cubicTo(...T(0.3, b * 1.25), ...T(-0.3, b * 1.25), ...T(-0.62, 0)); pb.close();
+      pb.moveTo(...T(-0.62, 0)); pb.lineTo(...T(0.36, 0));
+    });
+  },
+  /** Ogivas: red de curvas en S que forman almendras, con una gota dentro */
+  ogivas({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const w = cell * 1.7, h = cell * (1.25 + variant * 0.3);
+    eachCell({ cx, cy, w, h, X0, X1, Y0, Y1, halo, pad: h * 1.05 }, (x, y, i, j) => {
+      for (const sd of [-1, 1]) { pb.moveTo(x, y - h); pb.cubicTo(x + sd * w * 0.06, y - h * 0.55, x + sd * w * 0.5, y - h * 0.5, x + sd * w / 2, y); }
+      if (j % 2 === 0 || variant > 0.5) { const q = h * 0.52; pb.moveTo(x, y - q); pb.cubicTo(x + w * 0.3, y - q * 0.1, x + w * 0.2, y + q * 0.75, x, y + q * 0.75); pb.cubicTo(x - w * 0.2, y + q * 0.75, x - w * 0.3, y - q * 0.1, x, y - q); pb.close(); }
+    });
+  },
+  /** Plumaje: escamas puntiagudas con ojo, como una cola de pavo real */
+  plumaje({ pb, halo, span, cell, variant, P }) {
+    const h = cell * 1.05; let n = Math.max(14, Math.round((TAU * halo) / (cell * 1.5) / 2) * 2), r = halo, off = -Math.PI / 2;
+    while (r < span) {
+      const st = TAU / n;
+      for (let i = 0; i < n; i++) {
+        const a = off + i * st, m = a + st / 2;
+        pb.moveTo(...P(r, a)); pb.cubicTo(...P(r + h * 0.75, a - st * 0.02), ...P(r + h * 0.8, m - st * 0.14), ...P(r + h, m));
+        pb.cubicTo(...P(r + h * 0.8, m + st * 0.14), ...P(r + h * 0.75, a + st * 1.02), ...P(r, a + st));
+        if (variant > 0.3) { const [x, y] = P(r + h * 0.45, m); circle(pb, x, y, Math.min(h * 0.22, r * st * 0.18)); }
+      }
+      off += st / 2; r += h;
+      if ((r * TAU) / n > cell * 2.3) n *= 2;
+    }
+  },
+  /** Triángulos: red triangular con uno de cada cuatro partido en facetas */
+  triangulos({ pb, cx, cy, halo, cell, variant, X0, X1, Y0, Y1 }) {
+    const s = cell * 1.9, h = (s * Math.sqrt(3)) / 2;
+    eachCell({ cx, cy, w: s, h, X0, X1, Y0, Y1, halo, pad: s }, (x, y, i, j) => {
+      pb.moveTo(x, y); pb.lineTo(x + s, y); pb.lineTo(x + s / 2, y + h); pb.lineTo(x, y); // triángulo hacia abajo
+      const mx = x + s / 2, my = y + h / 3;
+      if ((((i + 2 * j) % 3) + 3) % 3 === 0) for (const [u, v] of [[x, y], [x + s, y], [mx, y + h]]) { pb.moveTo(mx, my); pb.lineTo(u, v); }
+      else if (variant > 0.5) circle(pb, mx, my, s * 0.15);
+    });
+  },
+};
+const ringAt = (pb, P, r) => { const n = 72; for (let i = 0; i < n; i++) (i ? pb.lineTo(...P(r, (i * TAU) / n)) : pb.moveTo(...P(r, 0))); pb.close(); };
+// Ángulo en que un arco interior (radio q·R) se mete detrás de los abanicos de delante (centros en ±R, R/2)
+const hideAngle = (q) => { for (let a = 0; a < Math.PI / 2; a += 0.01) if (Math.hypot(q * Math.cos(a) - 1, q * Math.sin(a) + 0.5) >= 1) return a; return 0; };
+/** Recorre una red (al tresbolillo o cuadrada) centrada en el mandala, sin las celdas que tapa el halo. */
+function eachCell({ cx, cy, w, h, square = false, X0, X1, Y0, Y1, halo, pad }, fn) {
+  const jA = Math.ceil((Math.max(cy - Y0, Y1 - cy) + pad) / h), iA = Math.ceil((Math.max(cx - X0, X1 - cx) + pad) / w) + 1;
+  for (let j = -jA; j <= jA; j++) for (let i = -iA; i <= iA; i++) {
+    const x = cx + (i + (square ? 0 : (Math.abs(j) % 2) / 2)) * w, y = cy + j * h;
+    if (x + pad < X0 || x - pad > X1 || y + pad < Y0 || y - pad > Y1 || Math.hypot(x - cx, y - cy) + pad * 1.05 < halo) continue;
+    fn(x, y, i, Math.abs(j));
+  }
+}
 function drawPattern({ kind, cx, cy, halo, variant = 0.5, A, gap, stroke, mainW, detailW, outlineMode }) {
   const pb = new PathBuilder();
   const span = Math.hypot(Math.max(cx - A.x0, A.x1 - cx) + gap, Math.max(cy - A.y0, A.y1 - cy) + gap);
@@ -1090,6 +1208,8 @@ function drawPattern({ kind, cx, cy, halo, variant = 0.5, A, gap, stroke, mainW,
         pb.close();
       }
     }
+  } else if (GRID_PATTERNS[kind]) {
+    GRID_PATTERNS[kind]({ pb, cx, cy, halo, span, cell, variant, P, X0, X1, Y0, Y1 });
   } else {
     // Sol: n rayos largos (pétalos que llegan al borde) y n cortos entre ellos
     const n = [16, 20, 24, 28][Math.floor(variant * 4)];
