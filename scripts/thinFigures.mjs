@@ -7,6 +7,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import { packFigures, unpackFigures } from "../js/core/figurePack.js";
 import { encodeGrayPng, bytesToDataUrl } from "../js/core/grayPng.js";
+import { FACES, inFace } from "./caras.mjs";
 import { thinLines, THIN_VERSION } from "../js/core/thinLines.js";
 
 // Narices y pupilas que tocan el contorno: se señalan a mano, [x, y] en fracción del lado largo
@@ -23,8 +24,10 @@ export const KEEP_ORIGINAL = new Set(["gato-ventana", "rana-hongo", "erizo-canas
 /**
  * Devuelve a la versión fina las manchas macizas del original (pupilas, narices): sólo se adelgaza el trazo.
  * Mancha = tinta cuya distancia al blanco pasa de tres veces la mediana, es decir, más gruesa que cualquier línea.
+ * Sólo cuentan las que están en una cara o sueltas (puntos, agujeros): donde se cruzan líneas también hay
+ * tinta gruesa, y devolverla ahí deja borrones en las esquinas.
  */
-export function keepBlobs(gray, thin, w, h, k = 3) {
+export function keepBlobs(gray, thin, w, h, faces = null, k = 3) {
   const d = new Float32Array(w * h), out = Uint8Array.from(thin), A = 1, B = Math.SQRT2;
   const pass = (d, free) => {
     for (let i = 0; i < d.length; i++) d[i] = free(i) ? 1e6 : 0;
@@ -33,9 +36,53 @@ export function keepBlobs(gray, thin, w, h, k = 3) {
     return d;
   };
   pass(d, (i) => gray[i] < 128);
-  const r = Math.max(4, k * median(d));
-  const near = pass(new Float32Array(w * h), ((core) => (i) => !core[i])(d.map((v) => (v >= r ? 1 : 0))));
-  for (let i = 0; i < out.length; i++) if (near[i] <= r + 1.5) out[i] = Math.min(out[i], gray[i]);
+  const r = Math.max(4, k * median(d)), core = blobCores(d, w, h, r);
+  const near = pass(new Float32Array(w * h), (i) => !core[i]);
+  const loose = looseDots(gray, d, w, h, r);
+  const mask = new Float32Array(w * h);
+  for (let i = 0; i < mask.length; i++) if (gray[i] < 128 && near[i] <= r + 1 && (loose[i] || inFace(faces, i % w, (i / w) | 0, w, h))) mask[i] = 1;
+  const soft = blur(blur(mask, w, h, 2), w, h, 2); // borde redondo y suave, sin dientes ni motas
+  for (let i = 0; i < out.length; i++) if (soft[i] > 0.3) out[i] = Math.min(out[i], Math.round(255 * Math.max(0, Math.min(1, (0.65 - soft[i]) / 0.3))));
+  return out;
+}
+/** Centros de mancha: los grupos de tinta honda que llegan bastante más adentro que un simple cruce de líneas. */
+function blobCores(d, w, h, r) {
+  const out = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+  for (let s = 0; s < out.length; s++) {
+    if (seen[s] || d[s] < r) continue;
+    const list = [s]; seen[s] = 1;
+    let deep = 0;
+    for (let q = 0; q < list.length; q++) {
+      const i = list[q]; if (d[i] > deep) deep = d[i];
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (j > 0 && j < out.length && !seen[j] && d[j] >= r) { seen[j] = 1; list.push(j); }
+    }
+    if (deep >= r * 1.25 || list.length > r * r) for (const i of list) out[i] = 1;
+  }
+  return out;
+}
+
+/** Desenfoque de caja de radio n. */
+function blur(a, w, h, n) {
+  const t = new Float32Array(a.length), o = new Float32Array(a.length), m = 2 * n + 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -n; k <= n; k++) v += a[y * w + Math.max(0, Math.min(w - 1, x + k))]; t[y * w + x] = v / m; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -n; k <= n; k++) v += t[Math.max(0, Math.min(h - 1, y + k)) * w + x]; o[y * w + x] = v / m; }
+  return o;
+}
+
+/** Píxeles de los trazos sueltos que son pura mancha (al menos la mitad de su ancho es macizo). */
+function looseDots(gray, d, w, h, r) {
+  const out = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+  for (let s = 0; s < out.length; s++) {
+    if (seen[s] || gray[s] >= 200) continue;
+    const list = [s]; seen[s] = 1;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0, deep = 0;
+    for (let q = 0; q < list.length; q++) {
+      const i = list[q], x = i % w, y = (i / w) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (d[i] > deep) deep = d[i];
+      for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < out.length && !seen[j] && gray[j] < 200) { seen[j] = 1; list.push(j); }
+    }
+    if (deep >= r && deep * 4 >= Math.min(x1 - x0, y1 - y0) && Math.max(x1 - x0, y1 - y0) < Math.max(w, h) * 0.12) for (const i of list) out[i] = 1;
+  }
   return out;
 }
 const median = (d) => { const v = d.filter((x) => x > 0).sort(); return v[v.length >> 1] || 0; };
@@ -68,7 +115,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const f of figs) {
       if (f.use === "extra" || f.noPage || f.fullPage || (!force && f.thinV === THIN_VERSION)) continue;
       const { gray, w, h } = decodeGrayPng(f.href), thin = KEEP_ORIGINAL.has(f.name) ? null : thinLines(gray, w, h, undefined, { noses: NOSES[f.name] }).gray;
-      const line = thin && /Gemini/.test(f.source) ? keepBlobs(gray, thin, w, h) : thin;
+      const line = thin && /Gemini/.test(f.source) ? keepBlobs(gray, thin, w, h, FACES[f.name]) : thin;
       f.thinHref = line ? bytesToDataUrl(await encodeGrayPng(line, w, h)) : undefined; // ya era fina: vale href
       f.thinV = THIN_VERSION; n++;
     }

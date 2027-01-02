@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { unpackFigures } from "../js/core/figurePack.js";
 import { checkFigure } from "../js/core/figureChecks.js";
+import { FACES, inFace } from "../scripts/caras.mjs";
 import { processFigure } from "../js/core/lineArt.js";
 import { createDoc } from "../js/core/svgDoc.js";
 import { renderDocToSvgString } from "../js/core/svgRender.js";
@@ -84,4 +85,16 @@ test("biblioteca: la página enumera cada paquete con su número real de figuras
     assert.ok(row.includes(`assets/miniaturas/${id}.webp`) && fs.existsSync(`assets/miniaturas/${id}.webp`), `${id}: sin muestra`);
     assert.match(html, new RegExp(`class="bookPkg" value="${id}">[^<]*\\(${count}\\)`), `${id}: casilla del libro`);
   }
+});
+
+test("caras: el relleno no puede poner adornos sobre los ojos ni la boca de las figuras de lámina", () => {
+  const seen = new Set();
+  for (const { figs } of packs) for (const f of figs) {
+    if (!FACES[f.name] || !/Gemini/.test(f.source)) continue;
+    seen.add(f.name);
+    let free = 0;
+    for (let i = 0; i < f.cls.length; i++) if (f.cls[i] === 1 && inFace(FACES[f.name], i % f.w, (i / f.w) | 0, f.w, f.h)) free++;
+    assert.equal(free, 0, `${f.name}: falta pasar scripts/caras.mjs`);
+  }
+  assert.deepEqual(Object.keys(FACES).filter(n => !seen.has(n)), [], "caras sin figura");
 });
