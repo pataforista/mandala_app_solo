@@ -63,11 +63,11 @@
     "id": "mexico",
     "file": "assets/figuras-mexico.json",
     "name": "México",
-    "count": 43,
+    "count": 49,
     "theme": "mexico",
     "icon": "🌵",
     "defaultUse": "figura",
-    "description": "43 figuras de México (calavera de azúcar, Catrina, ajolote, jaguar, alebrijes, quetzal, coyote, trajinera, talavera, conchas, pan de muerto, piedra del sol y cempasúchil)."
+    "description": "49 figuras de México (calavera de azúcar, Catrina, ajolote, jaguar, alebrijes, quetzal, coyote, trajinera, talavera, conchas, pan de muerto, piedra del sol y cempasúchil)."
   },
   {
     "id": "colombia",
@@ -83,11 +83,11 @@
     "id": "japon",
     "file": "assets/figuras-japon.json",
     "name": "Japón",
-    "count": 44,
+    "count": 50,
     "theme": "japon",
     "icon": "🎎",
     "defaultUse": "figura",
-    "description": "44 figuras de Japón (gato de la fortuna, kitsune, tanuki, kappa, panda rojo, carpa koi, koinobori, torii, castillo, monte Fuji, cerezos, té, temari y kokeshi)."
+    "description": "50 figuras de Japón (gato de la fortuna, kitsune, tanuki, kappa, panda rojo, carpa koi, koinobori, torii, castillo, monte Fuji, cerezos, té, temari y kokeshi)."
   },
   {
     "id": "dinosaurios",
