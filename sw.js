@@ -32,7 +32,7 @@ const PRECACHE = [
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
   { url: 'index.html', revision: '9173ec1ffd' },
-  { url: 'js/app.js', revision: '9af7831adc' },
+  { url: 'js/app.js', revision: '32ba824d06' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: 'c7fc456e60' },
   { url: 'js/core/bookEdits.js', revision: '830a7eb67e' },

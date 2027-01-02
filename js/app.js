@@ -2280,6 +2280,7 @@ function bindUI() {
       if (!bookThemeEl) return;
       bookThemeEl.value = key;
       bookThemeEl.dispatchEvent(new CustomEvent("sl-change", { bubbles: true }));
+      switchTheme(key);
     });
     themeCardsEl.appendChild(card);
   }
@@ -2316,33 +2317,62 @@ function bindUI() {
     }
   };
 
-  if (btnApplyThemePackage) {
-    btnApplyThemePackage.addEventListener("click", async () => {
-      const themeKey = bookThemeEl?.value || "none";
-      const theme = themeKey !== "none" ? BOOK_THEMES[themeKey] : null;
-      if (!theme) return;
-      btnApplyThemePackage.loading = true;
-      try {
-        // Los títulos de los temas están en español: en un libro en otro idioma no se
-        // rellenan (sin título, la hoja de título usa el de serie en el idioma del libro)
-        if (theme.titlePreset && (bookLanguageEl?.value || "es") === "es") {
-          if (bookTitleEl) bookTitleEl.value = theme.titlePreset.title || "";
-          if (bookSubtitleEl) bookSubtitleEl.value = theme.titlePreset.subtitle || "";
-        }
-        // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar). Si nadie los
-        // tocó, se recalcula la propuesta: el número de páginas pudo cambiar después de elegir el tema
-        if (checkedBookPkgs().join() === proposedPkgs) proposePackages(theme);
-        const pkgIds = bookPkgBoxes().length ? checkedBookPkgs() : (theme.packages || []);
-        if (pkgIds.length) await loadLibraryPackages(pkgIds);
-        else if (userFigures.length) { userFigures.length = 0; activeFigure = -1; useFigures(); }
-        updateBookSummary();
-        showToast(`✓ Libro configurado con el tema «${theme.name}»`, "success", "stars");
-      } catch (err) {
-        console.error("Error al aplicar tema:", err);
-        showToast("No se pudo cargar el paquete del tema: " + (err.message || err), "danger", "exclamation-triangle");
-      } finally {
-        btnApplyThemePackage.loading = false;
+  // Título y subtítulo del tema. Los temas están en español: en un libro en otro idioma no se rellenan
+  // (sin título, la hoja de título usa el de serie en el idioma del libro). keepOwn: respeta lo que
+  // escribió el usuario y sólo cambia un campo vacío o que aún lleve el texto de otro tema.
+  const setThemeTitle = (theme, keepOwn) => {
+    const spanish = (bookLanguageEl?.value || "es") === "es";
+    for (const [el, k] of [[bookTitleEl, "title"], [bookSubtitleEl, "subtitle"]]) {
+      if (!el) continue;
+      const preset = Object.values(BOOK_THEMES).some(t => t.titlePreset?.[k] === el.value);
+      if (keepOwn && el.value && !preset) continue;
+      if (theme.titlePreset && spanish) el.value = theme.titlePreset[k] || "";
+      else if (preset) el.value = "";
+    }
+  };
+
+  const applyTheme = async (theme, { keepOwn = false } = {}) => {
+    if (btnApplyThemePackage) btnApplyThemePackage.loading = true;
+    try {
+      setThemeTitle(theme, keepOwn);
+      // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar). Si nadie los
+      // tocó, se recalcula la propuesta: el número de páginas pudo cambiar después de elegir el tema
+      if (keepOwn || checkedBookPkgs().join() === proposedPkgs) proposePackages(theme);
+      const pkgIds = bookPkgBoxes().length ? checkedBookPkgs() : (theme.packages || []);
+      if (pkgIds.length) await loadLibraryPackages(pkgIds);
+      else if (userFigures.length) { userFigures.length = 0; activeFigure = -1; useFigures(); }
+      updateBookSummary();
+      saveBookSettings();
+      showToast(theme === BOOK_THEMES.none ? "✓ Libro sin tema" : `✓ Libro configurado con el tema «${theme.name}»`, "success", "stars");
+    } catch (err) {
+      console.error("Error al aplicar tema:", err);
+      showToast("No se pudo cargar el paquete del tema: " + (err.message || err), "danger", "exclamation-triangle");
+    } finally {
+      if (btnApplyThemePackage) btnApplyThemePackage.loading = false;
+    }
+  };
+
+  // Tocar una tarjeta cambia el libro entero. Antes sólo cambiaba la tarjeta: el título y las
+  // ilustraciones seguían siendo los del tema anterior hasta pulsar «Usar este tema».
+  // Las cargas van en fila y sólo cuenta la última tarjeta pulsada.
+  let themeQueue = Promise.resolve();
+  const switchTheme = (key) => {
+    themeQueue = themeQueue.then(async () => {
+      if (bookThemeEl.value !== key) return;
+      // Con imágenes propias no se sustituye nada sin permiso
+      if (userFigures.some(m => !m.fromLibrary)) {
+        if (key !== "none") showToast("Tienes imágenes propias: pulsa «Usar este tema en mi libro» para sustituirlas por las del tema", "warning", "exclamation-triangle", 6000);
+        return;
       }
+      await applyTheme(BOOK_THEMES[key], { keepOwn: true });
+    });
+    return themeQueue;
+  };
+
+  if (btnApplyThemePackage) {
+    btnApplyThemePackage.addEventListener("click", () => {
+      const key = bookThemeEl?.value || "none";
+      if (key !== "none") return applyTheme(BOOK_THEMES[key]);
     });
   }
 
@@ -3552,6 +3582,7 @@ function bindUI() {
   bookMysteryEl?.addEventListener("sl-input", updateBookSummary);
 
   const downloadBook = async () => {
+    await themeQueue; // un tema recién elegido termina de cargar antes de crear el libro
     const layoutOpts = bookLayoutOpts();
     const total = bookPageCount(layoutOpts);
     if (total < 24) {
@@ -3719,6 +3750,7 @@ function bindUI() {
     const figuresData = userFigures.map(m => ({
       name: m.name,
       use: m.use,
+      pkg: m.pkg,
       source: m.source,
       ai: isAiImage(m),
       rightsConfirmed: m.rightsConfirmed,
@@ -3805,6 +3837,9 @@ function bindUI() {
           ai: f.ai,
           img: null,
           use: f.use || "ninguno",
+          // Los proyectos guardados antes de llevar «pkg» se reconocen por la fuente y el tema de la biblioteca
+          pkg: f.pkg,
+          fromLibrary: !!f.pkg || (!!f.theme && /^(Mandala Studio|Gemini \(|Dibujos de lámina|Composición propia)/.test(f.source || "")),
           source: f.source || "",
           rightsConfirmed: f.rightsConfirmed ?? true,
           // Un sello guardado con el algoritmo antiguo se rehace (sólo si cls se leyó bien)
