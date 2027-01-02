@@ -117,16 +117,13 @@ export const KAWAII_SHAPES = {
   },
   abeja: {
     name: "abeja",
-    // Abejita kawaii de lado: cabecita redonda, cuerpo gordito con rayita, dos alas arriba y antenitas
+    // Abejita kawaii de frente: cuerpo gordito, dos alas redondas arriba a los lados, antenitas y ojos grandes
     test: cut(any(
-      ell(-0.44, -0.14, 0.38, 0.36),
-      ell(0.24, -0.22, 0.54, 0.42),
-      poly([0.7, -0.14], [1.02, -0.22], [0.7, -0.32]),
-      ell(0.08, 0.46, 0.26, 0.42, -0.25),
-      ell(0.46, 0.4, 0.26, 0.38, 0.45),
-      poly([-0.58, 0.18], [-0.78, 0.56], [-0.66, 0.6], [-0.46, 0.2]),
-      poly([-0.34, 0.18], [-0.4, 0.56], [-0.28, 0.58], [-0.22, 0.2]),
-    ), ell(-0.56, -0.06, 0.09, 0.1), box(0.18, -0.65, 0.3, 0.06)),
+      ell(0, -0.14, 0.56, 0.66),
+      both(ell(0.76, 0.16, 0.36, 0.24, 0.25)),
+      both(ell(0.28, 0.78, 0.14, 0.14)),
+      both(poly([0.14, 0.44], [0.24, 0.74], [0.34, 0.7], [0.24, 0.4])),
+    ), eyes(0.14, 0.22, 0.13, 0.15), box(-0.52, -0.44, 0.52, -0.28)),
   },
   catarina: {
     name: "catarina",
@@ -227,8 +224,56 @@ export const KAWAII_SHAPES = {
   },
   caballo: {
     name: "caballito",
-    test: cut(any(ell(0, 0.15, 0.56, 0.68), ell(0, -0.55, 0.45, 0.45), both(poly([0.18, 0.7], [0.55, 1.12], [0.55, 0.45]))),
-      eyes(0.2, 0.27, 0.14, 0.18), both(ell(0.19, -0.6, 0.11, 0.14))),
+    // Carita kawaii de caballito: hocico ovalado con dos fositas, ojitos, orejas puntiagudas y copete
+    test: cut(any(
+      ell(0, 0.08, 0.56, 0.56),
+      ell(0, -0.48, 0.46, 0.38),
+      both(poly([0.22, 0.48], [0.56, 1.02], [0.64, 0.34])),
+      ell(0, 0.66, 0.24, 0.22),
+    ), eyes(0.18, 0.24, 0.12, 0.15), both(ell(0.16, -0.54, 0.09, 0.1))),
+  },
+  ciervo: {
+    name: "ciervo",
+    // Carita kawaii de ciervo: cara tierna, orejas a los lados y astas grandes en Y arriba
+    test: cut(any(
+      ell(0, -0.26, 0.54, 0.58),
+      both(ell(0.68, 0.02, 0.32, 0.16, 0.3)),
+      both(poly([0.16, 0.22], [0.46, 0.96], [0.62, 0.88], [0.32, 0.18])),
+      both(poly([0.36, 0.58], [0.84, 0.78], [0.88, 0.62], [0.42, 0.44])),
+      both(poly([0.32, 0.68], [0.16, 1.02], [0.32, 1.04], [0.46, 0.72])),
+    ), eyes(-0.14, 0.22, 0.12, 0.15), ell(0, -0.54, 0.14, 0.11)),
+  },
+  llama: {
+    name: "llama",
+    // Carita kawaii de llama: cabeza esponjosa y dos orejas muy altas y redondeadas
+    test: cut(any(
+      ell(0, -0.26, 0.62, 0.54),
+      ell(0, 0.08, 0.54, 0.34),
+      both(ell(0.28, 0.64, 0.19, 0.46, -0.1)),
+      box(-0.26, -0.96, 0.26, -0.58),
+    ), eyes(-0.14, 0.24, 0.12, 0.15), ell(0, -0.44, 0.15, 0.11)),
+  },
+  camello: {
+    name: "camello",
+    // Camello tierno con dos jorobas grandes y redondas, cuello curvo y cuerpo robusto
+    test: cut(any(
+      ell(0.08, -0.24, 0.72, 0.34),
+      ell(-0.22, 0.28, 0.24, 0.44),
+      ell(0.42, 0.26, 0.24, 0.44),
+      poly([-0.54, -0.22], [-0.84, 0.12], [-0.74, 0.64], [-0.46, 0.56], [-0.56, 0.14], [-0.34, -0.06]),
+      ell(-0.74, 0.66, 0.28, 0.2),
+      box(-0.48, -0.88, -0.24, -0.34),
+      box(0.34, -0.88, 0.58, -0.34),
+    ), ell(-0.78, 0.7, 0.08, 0.08)),
+  },
+  cocodrilo: {
+    name: "cocodrilo",
+    // Carita kawaii de cocodrilo de frente: dos ojos saltones arriba, hocico ancho y sonrisa
+    test: cut(any(
+      ell(0, -0.16, 0.92, 0.56),
+      both(ell(0.42, 0.44, 0.28, 0.3)),
+    ), both(ell(0.42, 0.46, 0.13, 0.15)), both(ell(0.34, -0.02, 0.1, 0.09)),
+      cut(ell(0, -0.36, 0.62, 0.24), box(-2, -0.32, 2, 2))),
   },
   jirafa: {
     name: "jirafa",
