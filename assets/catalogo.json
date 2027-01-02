@@ -133,11 +133,11 @@
     "id": "hongos",
     "file": "assets/figuras-hongos.json",
     "name": "Hongos del bosque",
-    "count": 14,
+    "count": 8,
     "theme": "hongos",
     "icon": "🍄",
     "defaultUse": "figura",
-    "description": "8 hongos sueltos y 3 páginas completas."
+    "description": "8 hongos sueltos para mandalas y páginas."
   },
   {
     "id": "insectos",
@@ -152,12 +152,12 @@
   {
     "id": "paginas",
     "file": "assets/figuras-paginas.json",
-    "name": "Viñetas y folclor",
-    "count": 12,
+    "name": "Láminas completas",
+    "count": 18,
     "theme": "paginas",
     "icon": "🖼️",
     "defaultUse": "figura",
-    "description": "Páginas completas: cinco paisajes en óvalo y siete composiciones en espejo."
+    "description": "Ilustraciones que ocupan toda la hoja: paisajes en óvalo, animales en espejo y bosques de hongos."
   },
   {
     "id": "composiciones",

@@ -110,7 +110,7 @@ export const BOOK_THEMES = {
     name: "Boho",
     description: "Mandalas boho: plumas, lunas, macramé, faroles y plantas",
     packages: ["boho"],
-    related: ["misticas", "adornos", "composiciones"],
+    related: ["misticas", "adornos"],
     styles: ["boho", "floral"],
     styleWeights: [3, 1],
     backgrounds: ["boho", "sol", "ondas", "plumaje", "abanicos", "hojarasca", "picos", "cupula"],
@@ -123,8 +123,8 @@ export const BOOK_THEMES = {
   cottagecore: {
     name: "Cottagecore",
     description: "Mandalas de campo: casitas, hongos, animalitos y flores",
-    packages: ["cottagecore", "hongos", "paginas", "adornos"],
-    related: ["insectos", "composiciones", "animales"],
+    packages: ["cottagecore", "hongos", "adornos"],
+    related: ["insectos", "animales"],
     styles: ["floral", "sashiko"],
     styleWeights: [3, 1],
     backgrounds: ["cottagecore", "flor_vida", "hojarasca", "cuatrifolio", "abanicos", "panal", "cupula"],
@@ -132,6 +132,21 @@ export const BOOK_THEMES = {
     titlePreset: {
       title: "Mi Rincón Cottagecore",
       subtitle: "La Vida Tranquila del Campo"
+    }
+  },
+  // Ilustraciones que llenan la hoja, sin mandala: sólo entran en este libro. En los demás rompen el estilo.
+  laminas: {
+    name: "Láminas completas",
+    description: "Escenas a toda hoja: paisajes en óvalo, animales en espejo, bosques de hongos y estampillas",
+    packages: ["paginas", "composiciones"],
+    related: ["hongos", "insectos"],
+    styles: ["floral", "sashiko"],
+    styleWeights: [3, 1],
+    backgrounds: ["cottagecore", "flor_vida", "hojarasca", "cuatrifolio", "abanicos", "panal", "cupula"],
+    scatterTheme: "cottagecore",
+    titlePreset: {
+      title: "Bosques y Cuentos",
+      subtitle: "Escenas a Toda Página y Mandalas para Colorear"
     }
   },
   gotico: {
@@ -165,7 +180,7 @@ export const BOOK_THEMES = {
   bosque: {
     name: "Bosque y Vida Silvestre",
     description: "Mandalas del bosque: animales de safari y bosque, hojas botánicas y naturaleza",
-    packages: ["animales", "insectos", "composiciones", "naturaleza"],
+    packages: ["animales", "insectos", "naturaleza"],
     related: ["hongos", "cottagecore"],
     styles: ["floral", "celtico", "sashiko"],
     styleWeights: [3, 1, 1],

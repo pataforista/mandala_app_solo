@@ -1527,7 +1527,7 @@ function bindUI() {
     gotico: { file: "assets/figuras-gotico.json", name: "Gótico y brujería", defaultUse: "figura" },
     hongos: { file: "assets/figuras-hongos.json", name: "Hongos del bosque", defaultUse: "figura" },
     insectos: { file: "assets/figuras-insectos.json", name: "Insectos folclóricos", defaultUse: "figura" },
-    paginas: { file: "assets/figuras-paginas.json", name: "Viñetas y folclor", defaultUse: "figura" },
+    paginas: { file: "assets/figuras-paginas.json", name: "Láminas completas", defaultUse: "figura" },
     composiciones: { file: "assets/figuras-composiciones.json", name: "Estampillas y coronas", defaultUse: "figura" },
     adornos: { file: "assets/figuras-adornos.json", name: "Adornos para mandalas", defaultUse: "anillos" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
@@ -2266,7 +2266,8 @@ function bindUI() {
 
   // Tarjetas de tema: una muestra de su paquete; eligen en el desplegable oculto, que guarda el valor
   const THEME_CARDS = { none: ["Variado"], oceano: ["Océano", "marinas"], bosque: ["Bosque", "animales"], espacio: ["Espacio", "espacio"], mistico: ["Místico", "misticas"], mitologia: ["Mitología", "mitologia"],
-    egipto: ["Egipto", "egipto"], mexico: ["México", "mexico"], colombia: ["Colombia", "colombia"], japon: ["Japón", "japon"], prehistorico: ["Dinosaurios", "dinosaurios"], infantil: ["Infantil", "infantiles"] };
+    egipto: ["Egipto", "egipto"], mexico: ["México", "mexico"], colombia: ["Colombia", "colombia"], japon: ["Japón", "japon"], prehistorico: ["Dinosaurios", "dinosaurios"], infantil: ["Infantil", "infantiles"],
+    boho: ["Boho", "boho"], cottagecore: ["Cottagecore", "cottagecore"], gotico: ["Gótico", "gotico"], laminas: ["Láminas", "paginas"] };
   const themeCardsEl = document.getElementById("themeCards");
   if (themeCardsEl) for (const [key, [label, pack]] of Object.entries(THEME_CARDS)) {
     const card = document.createElement("button");
