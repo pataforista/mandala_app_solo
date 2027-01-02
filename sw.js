@@ -27,10 +27,10 @@ const PRECACHE = [
   { url: 'assets/miniaturas/misticas.webp', revision: '018fd12c11' },
   { url: 'assets/miniaturas/mitologia.webp', revision: 'aeee410cd2' },
   { url: 'assets/miniaturas/naturaleza.webp', revision: '82d8181d47' },
-  { url: 'assets/miniaturas/paginas.webp', revision: 'c8677e74fe' },
+  { url: 'assets/miniaturas/paginas.webp', revision: 'dbe77d9532' },
   { url: 'assets/sekaiwo/SekaiwoRegular.ttf', revision: '18b91dca8a' },
   { url: 'favicon.ico', revision: '82b6de504a' },
-  { url: 'index.html', revision: 'b949fb8b92' },
+  { url: 'index.html', revision: '405194396b' },
   { url: 'js/app.js', revision: '308fef02c1' },
   { url: 'js/core/bandMetrics.js', revision: '6bf1239a82' },
   { url: 'js/core/bookCurator.js', revision: 'c7fc456e60' },
@@ -169,7 +169,7 @@ const PACKAGES = 'figure-packages';
 const PACKAGE_REVS = {
   'assets/adornos-infantiles.json': 'd959982434',
   'assets/adornos-naturaleza.json': '71a9da8a84',
-  'assets/catalogo.json': '4b0b125bdd',
+  'assets/catalogo.json': '66bde74cfd',
   'assets/figuras-animales.json': '2925334d62',
   'assets/figuras-boho.json': '01777dd343',
   'assets/figuras-colombia.json': 'e1620258d0',
@@ -179,14 +179,14 @@ const PACKAGE_REVS = {
   'assets/figuras-egipto.json': 'a5bbcbde1b',
   'assets/figuras-espacio.json': '57a848d595',
   'assets/figuras-gotico.json': '536f6a809a',
-  'assets/figuras-hongos.json': '72a01385c8',
+  'assets/figuras-hongos.json': 'd1cb83c365',
   'assets/figuras-insectos.json': '98ba6ad559',
   'assets/figuras-japon.json': '9a1303ebb6',
   'assets/figuras-marinas.json': 'f7462c41bc',
   'assets/figuras-mexico.json': '13ecc73569',
   'assets/figuras-misticas.json': '7c6a35c69e',
   'assets/figuras-mitologia.json': 'ce29af0c7f',
-  'assets/figuras-paginas.json': '6e022410a4',
+  'assets/figuras-paginas.json': '52ddf76ef4',
 };
 const NETWORK_TIMEOUT_MS = 4000;
 
