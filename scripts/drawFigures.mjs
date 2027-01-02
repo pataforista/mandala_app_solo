@@ -1,7 +1,7 @@
 // Figuras propias pensadas para mandala: frontales, simétricas o radiales, dibujadas por código.
 //
 //   node scripts/drawFigures.mjs            → rehace estas figuras en sus paquetes de assets/
-//   node scripts/drawFigures.mjs --sheet x.png [--only espacio]  → sólo una lámina para mirarlas
+//   node scripts/drawFigures.mjs --sheet x.png [--only espacio] [--names a,b]  → sólo una lámina para mirarlas
 //
 // Los dibujos de scripts/arte/ rehacen con este estilo las láminas originales, con su mismo nombre.
 // Necesita Playwright para pasar de SVG a imagen.
@@ -19,9 +19,13 @@ import { marinas } from "./arte/marinas.mjs";
 import { misticas } from "./arte/misticas.mjs";
 import { mitologia } from "./arte/mitologia.mjs";
 import { egipto } from "./arte/egipto.mjs";
+import { egipto2 } from "./arte/egipto2.mjs";
 import { mexico } from "./arte/mexico.mjs";
+import { mexico2 } from "./arte/mexico2.mjs";
 import { japon } from "./arte/japon.mjs";
+import { japon2 } from "./arte/japon2.mjs";
 import { colombia } from "./arte/colombia.mjs";
+import { colombia2 } from "./arte/colombia2.mjs";
 import * as adornos from "./arte/adornos.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
@@ -89,7 +93,7 @@ export const DRAWINGS = {
 
 // Trazo normal (corona y medallón) y fino (página completa, el de THIN_LINE)
 const INK = 2.6, FINE = 1.5;
-for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, marinas, misticas, mitologia, egipto, mexico, japon, colombia })) Object.assign(DRAWINGS[pack], list);
+for (const [pack, list] of Object.entries({ animales, dinosaurios, espacio, marinas, misticas, mitologia, egipto: { ...egipto, ...egipto2 }, mexico: { ...mexico, ...mexico2 }, japon: { ...japon, ...japon2 }, colombia: { ...colombia, ...colombia2 } })) Object.assign(DRAWINGS[pack], list);
 
 /** Adornos de fondo por paquete: se imprimen pequeños, con trazo grueso y menos píxeles. */
 export const EXTRAS = { naturaleza: adornos.naturaleza, infantiles: adornos.infantiles, espacio: adornos.espacio, marinas: adornos.marinas, dinosaurios: adornos.dinosaurios };
@@ -150,11 +154,11 @@ function faceHulls() {
 
 async function main() {
   const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
-  const sheet = arg("--sheet"), only = arg("--only");
+  const sheet = arg("--sheet"), only = arg("--only"), names = arg("--names")?.split(",");
   const { chromium } = createRequire(import.meta.url)("playwright");
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1700, height: 1700 } });
   const packs = [...new Set([...Object.keys(DRAWINGS), ...Object.keys(EXTRAS)])].filter((k) => !only || k === only)
-    .map((k) => [k, [...Object.entries(DRAWINGS[k] || {}).map((e) => [...e, false]), ...Object.entries(EXTRAS[k] || {}).map((e) => [...e, true])]]);
+    .map((k) => [k, [...Object.entries(DRAWINGS[k] || {}).map((e) => [...e, false]), ...Object.entries(EXTRAS[k] || {}).map((e) => [...e, true])].filter(([n]) => !names || names.includes(n))]);
   if (sheet) {
     const cells = packs.flatMap(([k, v]) => v.map(([n, f, extra]) => `<div style="width:300px;font:12px sans-serif">${SVG(f(), extra ? INK_EXTRA[2] : INK).replace(/width="1700" height="1700"/, 'width="300" height="300"')}${k}/${n}</div>`));
     await page.setViewportSize({ width: 1840, height: 900 });

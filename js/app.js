@@ -2288,7 +2288,8 @@ function bindUI() {
   let proposedPkgs = "";
   const proposePackages = (theme) => {
     const count = (id) => +(document.querySelector(`.bookPkg[value="${id}"]`)?.textContent.match(/\((\d+)\)/)?.[1] || 0);
-    const ids = [...theme.packages], need = Math.round(regularCount() * figureShare());
+    // 5 % de holgura: por faltar dos ilustraciones no se cuela otra colección; esas páginas llevan mandala
+    const ids = [...theme.packages], need = Math.round(regularCount() * figureShare() * 0.95);
     let have = ids.filter(id => !DECOR_PACKS.includes(id)).reduce((s, id) => s + count(id), 0);
     if (have) for (const id of theme.related || []) { if (have >= need) break; ids.push(id); have += count(id); }
     for (const b of bookPkgBoxes()) b.checked = ids.includes(b.value);

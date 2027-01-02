@@ -20,6 +20,26 @@ export const NOSES = {
 // Al afinarlas pierden rasgos (ojos, nariz) o el trazo engorda: se usa el dibujo original
 export const KEEP_ORIGINAL = new Set(["gato-ventana", "rana-hongo", "erizo-canasta", "sombrero-plumas", "sandalia-cordones", "hamaca-flecos", "silla-huevo", "canasta-pan", "pastel-fresas", "escoba-amuletos", "atado-hierbas", "llavero-luna", "corona-espinas", "balanza-dragon"]);
 
+/**
+ * Devuelve a la versión fina las manchas macizas del original (pupilas, narices): sólo se adelgaza el trazo.
+ * Mancha = tinta cuya distancia al blanco pasa de tres veces la mediana, es decir, más gruesa que cualquier línea.
+ */
+export function keepBlobs(gray, thin, w, h, k = 3) {
+  const d = new Float32Array(w * h), out = Uint8Array.from(thin), A = 1, B = Math.SQRT2;
+  const pass = (d, free) => {
+    for (let i = 0; i < d.length; i++) d[i] = free(i) ? 1e6 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (x) d[i] = Math.min(d[i], d[i - 1] + A); if (y) { d[i] = Math.min(d[i], d[i - w] + A); if (x) d[i] = Math.min(d[i], d[i - w - 1] + B); if (x < w - 1) d[i] = Math.min(d[i], d[i - w + 1] + B); } }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (x < w - 1) d[i] = Math.min(d[i], d[i + 1] + A); if (y < h - 1) { d[i] = Math.min(d[i], d[i + w] + A); if (x) d[i] = Math.min(d[i], d[i + w - 1] + B); if (x < w - 1) d[i] = Math.min(d[i], d[i + w + 1] + B); } }
+    return d;
+  };
+  pass(d, (i) => gray[i] < 128);
+  const r = Math.max(4, k * median(d));
+  const near = pass(new Float32Array(w * h), ((core) => (i) => !core[i])(d.map((v) => (v >= r ? 1 : 0))));
+  for (let i = 0; i < out.length; i++) if (near[i] <= r + 1.5) out[i] = Math.min(out[i], gray[i]);
+  return out;
+}
+const median = (d) => { const v = d.filter((x) => x > 0).sort(); return v[v.length >> 1] || 0; };
+
 /** PNG de 8 bits en grises (los que escribe encodeGrayPng, con cualquier filtro) → bytes. */
 export function decodeGrayPng(href) {
   const b = Buffer.from(href.split(",")[1], "base64"), w = b.readUInt32BE(16), h = b.readUInt32BE(20);
@@ -48,7 +68,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const f of figs) {
       if (f.use === "extra" || f.noPage || f.fullPage || (!force && f.thinV === THIN_VERSION)) continue;
       const { gray, w, h } = decodeGrayPng(f.href), thin = KEEP_ORIGINAL.has(f.name) ? null : thinLines(gray, w, h, undefined, { noses: NOSES[f.name] }).gray;
-      f.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, w, h)) : undefined; // ya era fina: vale href
+      const line = thin && /Gemini/.test(f.source) ? keepBlobs(gray, thin, w, h) : thin;
+      f.thinHref = line ? bytesToDataUrl(await encodeGrayPng(line, w, h)) : undefined; // ya era fina: vale href
       f.thinV = THIN_VERSION; n++;
     }
     if (n) fs.writeFileSync(file, JSON.stringify(packFigures(figs)));
