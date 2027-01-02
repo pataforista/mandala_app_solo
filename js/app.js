@@ -3688,6 +3688,7 @@ function bindUI() {
       thinHref: m.fig?.thinHref,
       thinV: m.fig?.thinV,
       noPage: m.fig?.noPage,
+      noSmall: m.fig?.noSmall,
       fullPage: m.fig?.fullPage,
       reviewed: m.fig?.reviewed,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
@@ -3746,6 +3747,7 @@ function bindUI() {
           thinHref: f.thinHref,
           thinV: f.thinV,
           noPage: f.noPage,
+          noSmall: f.noSmall,
           fullPage: f.fullPage,
           reviewed: f.reviewed,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),

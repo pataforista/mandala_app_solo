@@ -17,6 +17,9 @@ export const NOSES = {
   suricata: [[0.661, 0.135]],
 };
 
+// Al afinarlas pierden rasgos (ojos, nariz) o el trazo engorda: se usa el dibujo original
+export const KEEP_ORIGINAL = new Set(["gato-ventana", "rana-hongo", "erizo-canasta", "sombrero-plumas", "sandalia-cordones", "hamaca-flecos", "silla-huevo", "canasta-pan", "pastel-fresas", "escoba-amuletos", "atado-hierbas", "llavero-luna", "corona-espinas", "balanza-dragon"]);
+
 /** PNG de 8 bits en grises (los que escribe encodeGrayPng, con cualquier filtro) → bytes. */
 export function decodeGrayPng(href) {
   const b = Buffer.from(href.split(",")[1], "base64"), w = b.readUInt32BE(16), h = b.readUInt32BE(20);
@@ -44,7 +47,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let n = 0;
     for (const f of figs) {
       if (f.use === "extra" || f.noPage || f.fullPage || (!force && f.thinV === THIN_VERSION)) continue;
-      const { gray, w, h } = decodeGrayPng(f.href), thin = thinLines(gray, w, h, undefined, { noses: NOSES[f.name] }).gray;
+      const { gray, w, h } = decodeGrayPng(f.href), thin = KEEP_ORIGINAL.has(f.name) ? null : thinLines(gray, w, h, undefined, { noses: NOSES[f.name] }).gray;
       f.thinHref = thin ? bytesToDataUrl(await encodeGrayPng(thin, w, h)) : undefined; // ya era fina: vale href
       f.thinV = THIN_VERSION; n++;
     }

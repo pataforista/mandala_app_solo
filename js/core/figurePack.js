@@ -60,12 +60,12 @@ export function isAiImage(m) {
 export function packFigures(figures) {
   return {
     format: PACK_FORMAT, version: PACK_VERSION,
-    figures: figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, fullPage: f.fullPage, reviewed: f.reviewed, cls: encodeCls(f.cls) })),
+    figures: figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, noSmall: f.noSmall, fullPage: f.fullPage, reviewed: f.reviewed, cls: encodeCls(f.cls) })),
   };
 }
 
 export function unpackFigures(json) {
   const data = typeof json === "string" ? JSON.parse(json) : json;
   if (data?.format !== PACK_FORMAT) throw new Error("no es un paquete de figuras de Mandala Studio");
-  return data.figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, fullPage: f.fullPage, reviewed: f.reviewed, cls: decodeCls(f.cls, f.w * f.h) }));
+  return data.figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, noSmall: f.noSmall, fullPage: f.fullPage, reviewed: f.reviewed, cls: decodeCls(f.cls, f.w * f.h) }));
 }

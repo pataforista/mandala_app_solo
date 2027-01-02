@@ -519,7 +519,8 @@ export function weightCopies(options, weights) {
 /**
  * Presentación de cada ilustración del libro: la elegida a mano o, con «alternar», un reparto
  * barajado entre figura rellena, corona y medallón, sin repetir dos seguidas. Las figuras de
- * trazo muy denso (fig.noPage) sólo van en corona o medallón.
+ * trazo muy denso (fig.noPage) sólo van en corona o medallón; las de detalle muy fino (fig.noSmall),
+ * sólo a página completa: reducidas no dejan dónde colorear.
  */
 export function assignFigureUses(list, mix, rng) {
   if (!mix) return list.map(m => m.use);
@@ -527,6 +528,7 @@ export function assignFigureUses(list, mix, rng) {
   let last = null;
   return list.map(m => {
     if (!all.includes(m.use) || !m.fig?.cls || m.fig.fullPage) return m.use;
+    if (m.fig.noSmall) return (last = "figura");
     let u = next();
     for (let k = 0; k < 6 && u === last; k++) u = next();
     if (m.fig.noPage && u === "figura") u = last === "anillos" ? "medallon" : "anillos";
