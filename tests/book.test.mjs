@@ -151,7 +151,8 @@ test("plan de libro: sin estilos ni encuadres repetidos seguidos, reproducible",
   assert.deepEqual(planBook({ count: 60, seed: 123, images: 5 }), plan);
   for (let i = 1; i < plan.length; i++) {
     assert.notEqual(plan[i].styleMode, plan[i - 1].styleMode);
-    assert.notEqual(plan[i].frameStyle, plan[i - 1].frameStyle);
+    // «Sin marco» sí puede repetirse (ver pickFrame en bookPlan.js)
+    if (plan[i].frameStyle !== "ninguno") assert.notEqual(plan[i].frameStyle, plan[i - 1].frameStyle);
   }
   assert.equal(new Set(plan.map(p => p.styleMode)).size, BOOK_STYLES.length);
   // Cada imagen elegida aparece UNA vez, repartidas (cada 12 páginas), nunca en medio mandala
@@ -395,7 +396,8 @@ test("perfil «más vendidos»: centrado domina, sin medios mandalas, simetría 
       assert.ok(["fondo", "constelacion", "esquinas", "gigante"].every(c => n("centro") >= n(c)), preset);
       assert.ok(plan.filter(p => p.composition === "centro").every(p => p.background), "centrado vertical con fondo");
     }
-    assert.ok(plan.every(p => p.petals >= 12), preset);
+    // Yantra tiene conteos propios (STYLE_PETALS), que incluyen 8
+    assert.ok(plan.every(p => p.styleMode === "yantra" || p.petals >= 12), preset);
     assert.ok(plan.filter(p => p.styleMode === "floral").length > plan.filter(p => p.styleMode === "azteca").length, preset);
   }
 });
@@ -638,7 +640,7 @@ test("pesos de estilo fraccionarios (perfil «más vendidos» de la app): no rom
   const { addSpecialPages, weightCopies } = await import("../js/core/bookPlan.js");
   // Los mismos pesos que buildBook en js/app.js. Antes Math.round(0,2) = 0 y un objeto
   // como pesos daba Array(NaN): «Invalid array length» al revisar o crear el libro.
-  const w = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2 };
+  const w = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2, boho: 0.5 };
   const styles = Object.keys(w), styleWeights = Object.values(w);
   assert.deepEqual(weightCopies(styles, styleWeights), weightCopies(styles, w), "lista y objeto equivalen");
   assert.ok(weightCopies(styles, styleWeights).every(n => n >= 1), "ningún estilo con peso > 0 desaparece");

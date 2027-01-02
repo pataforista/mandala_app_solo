@@ -102,7 +102,7 @@ test("motivos exclusivos: sólo aparecen en su estilo y la cuota de firma se cum
 test("puntuación por estilo: ningún estilo baja de su suelo (adulto, 24 semillas)", async () => {
   // Suelos = medida tras E10 (docs/lineas-base/estilos-E10.txt) menos 3 puntos de holgura.
   // Si un cambio de dibujo baja un estilo de aquí, se mide y se decide; no se sube la holgura.
-  const FLOOR = { floral: 77, geometric: 78, islamico: 79, sashiko: 77, celtico: 81, azteca: 75, yantra: 80 };
+  const FLOOR = { floral: 77, geometric: 78, islamico: 79, sashiko: 77, celtico: 81, azteca: 75, yantra: 80, boho: 80 };
   const { createDoc } = await import("../js/core/svgDoc.js");
   const { renderDocToSvgString } = await import("../js/core/svgRender.js");
   const { generateMandalaClassic } = await import("../js/generators/mandalaClassic.js");

@@ -53,41 +53,41 @@
     "id": "egipto",
     "file": "assets/figuras-egipto.json",
     "name": "Egipto Antiguo",
-    "count": 23,
+    "count": 48,
     "theme": "egipto",
     "icon": "🏺",
     "defaultUse": "figura",
-    "description": "23 figuras del antiguo Egipto (esfinge, Anubis, Bastet, Horus, faraón, Nefertiti, momia, escarabajo, barca solar, pirámides y lotos)."
+    "description": "48 figuras del antiguo Egipto (esfinge, Anubis, Bastet, Sobek, Sekhmet, Isis, faraón, Nefertiti, momia, escarabajo, camello, templo, papiros, arpa y lotos)."
   },
   {
     "id": "mexico",
     "file": "assets/figuras-mexico.json",
     "name": "México",
-    "count": 28,
+    "count": 49,
     "theme": "mexico",
     "icon": "🌵",
     "defaultUse": "figura",
-    "description": "28 figuras de México (calavera de azúcar, Catrina, ajolote, xoloitzcuintle, jaguar, alebrije, colibrí, piedra del sol, luchador, tlacuache, papel picado y cempasúchil)."
+    "description": "49 figuras de México (calavera de azúcar, Catrina, ajolote, jaguar, alebrijes, quetzal, coyote, trajinera, talavera, conchas, pan de muerto, piedra del sol y cempasúchil)."
   },
   {
     "id": "colombia",
     "file": "assets/figuras-colombia.json",
     "name": "Colombia",
-    "count": 19,
+    "count": 48,
     "theme": "colombia",
     "icon": "☕",
     "defaultUse": "figura",
-    "description": "19 figuras de Colombia (orquídea, taza y costal de café, guacamaya, cóndor, oso de anteojos, mochila wayuu, chiva, acordeón, sombrero vueltiao y esmeralda)."
+    "description": "48 figuras de Colombia (orquídea, café, guacamaya, cóndor, perezoso, capibara, delfín rosado, rana de oro, marimonda, silleta, mochila wayuu, chiva y sombrero vueltiao)."
   },
   {
     "id": "japon",
     "file": "assets/figuras-japon.json",
     "name": "Japón",
-    "count": 28,
+    "count": 50,
     "theme": "japon",
     "icon": "🎎",
     "defaultUse": "figura",
-    "description": "28 figuras de Japón (gato de la fortuna, zorro kitsune, grulla, carpa koi, dragón, torii, pagoda, monte Fuji, cerezos, daruma y kokeshi)."
+    "description": "50 figuras de Japón (gato de la fortuna, kitsune, tanuki, kappa, panda rojo, carpa koi, koinobori, torii, castillo, monte Fuji, cerezos, té, temari y kokeshi)."
   },
   {
     "id": "dinosaurios",
@@ -98,6 +98,86 @@
     "icon": "🦕",
     "defaultUse": "anillos",
     "description": "26 dinosaurios, 5 fósiles y huellas, y 6 elementos prehistóricos. Ideales para coronas de anillos y medallón."
+  },
+  {
+    "id": "boho",
+    "file": "assets/figuras-boho.json",
+    "name": "Boho",
+    "count": 57,
+    "theme": "boho",
+    "icon": "🪶",
+    "defaultUse": "figura",
+    "description": "57 figuras de estilo boho (atrapasueños, macramé, faroles, hamaca, camper, cestas, plantas y colgantes)."
+  },
+  {
+    "id": "cottagecore",
+    "file": "assets/figuras-cottagecore.json",
+    "name": "Cottagecore",
+    "count": 36,
+    "theme": "cottagecore",
+    "icon": "🍄",
+    "defaultUse": "figura",
+    "description": "36 figuras de campo (cabaña, tetera, pasteles, animalitos, molino, bicicleta, columpio, colmena y colcha de retazos)."
+  },
+  {
+    "id": "gotico",
+    "file": "assets/figuras-gotico.json",
+    "name": "Gótico y brujería",
+    "count": 42,
+    "theme": "gotico",
+    "icon": "🦇",
+    "defaultUse": "figura",
+    "description": "42 figuras góticas y de brujería (caldero, grimorio, calaveras, gárgola, cuervo, búho y faroles)."
+  },
+  {
+    "id": "hongos",
+    "file": "assets/figuras-hongos.json",
+    "name": "Hongos del bosque",
+    "count": 8,
+    "theme": "hongos",
+    "icon": "🍄",
+    "defaultUse": "figura",
+    "description": "8 hongos sueltos para mandalas y páginas."
+  },
+  {
+    "id": "insectos",
+    "file": "assets/figuras-insectos.json",
+    "name": "Insectos folclóricos",
+    "count": 20,
+    "theme": "insectos",
+    "icon": "🪲",
+    "defaultUse": "figura",
+    "description": "20 insectos y bichitos con adornos (escarabajos, mariposas, polilla luna, mantis, oruga, caracol, araña, abejorro, hormiga y libélula)."
+  },
+  {
+    "id": "paginas",
+    "file": "assets/figuras-paginas.json",
+    "name": "Láminas completas",
+    "count": 18,
+    "theme": "paginas",
+    "icon": "🖼️",
+    "defaultUse": "figura",
+    "description": "Ilustraciones que ocupan toda la hoja: paisajes en óvalo, animales en espejo y bosques de hongos."
+  },
+  {
+    "id": "composiciones",
+    "file": "assets/figuras-composiciones.json",
+    "name": "Estampillas y coronas",
+    "count": 8,
+    "theme": "composiciones",
+    "icon": "✉️",
+    "defaultUse": "figura",
+    "description": "Páginas compuestas: estampillas, coronas y simetrías."
+  },
+  {
+    "id": "adornos",
+    "file": "assets/figuras-adornos.json",
+    "name": "Adornos para mandalas",
+    "count": 12,
+    "theme": "adornos",
+    "icon": "🌸",
+    "defaultUse": "anillos",
+    "description": "Flores, lunas y soles para coronas y medallón."
   },
   {
     "id": "naturaleza",

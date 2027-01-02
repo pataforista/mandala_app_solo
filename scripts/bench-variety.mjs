@@ -16,7 +16,7 @@ const OLD = process.argv.includes("--antiguo");
 const PRESET = "KDP_8_5x11", PAGES = 50;
 const BASE = { strokeWidthMm: 0.8, includeFrames: true, pageBorder: true, textures: false, spacing: 0.4,
   minCellAreaMm2: 5, detailSimplification: 0.6 };
-const W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2 };
+const W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2, boho: 0.5 };
 
 const rows = [];
 for (let b = 1; b <= BOOKS; b++) {

@@ -48,16 +48,24 @@ export function base64ToBytes(b64) {
   return out;
 }
 
+/**
+ * ¿Hay que declarar esta imagen como hecha con IA? Manda la casilla que marque el usuario;
+ * si no la tocó, cuentan las de la biblioteca de la app y las que lo dicen en su fuente.
+ */
+export function isAiImage(m) {
+  return m?.ai ?? (!!m?.fromLibrary || /gemini|\bIA\b|inteligencia artificial/i.test(m?.source || ""));
+}
+
 /** figures: [{ name, href, cls, w, h }] → objeto JSON serializable */
 export function packFigures(figures) {
   return {
     format: PACK_FORMAT, version: PACK_VERSION,
-    figures: figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, cls: encodeCls(f.cls) })),
+    figures: figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, noSmall: f.noSmall, fullPage: f.fullPage, reviewed: f.reviewed, cls: encodeCls(f.cls) })),
   };
 }
 
 export function unpackFigures(json) {
   const data = typeof json === "string" ? JSON.parse(json) : json;
   if (data?.format !== PACK_FORMAT) throw new Error("no es un paquete de figuras de Mandala Studio");
-  return data.figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, cls: decodeCls(f.cls, f.w * f.h) }));
+  return data.figures.map(f => ({ name: f.name, use: f.use || "ninguno", source: f.source || "", ai: f.ai, rightsConfirmed: !!f.rightsConfirmed, theme: f.theme || "", srcLong: f.srcLong, w: f.w, h: f.h, href: f.href, stampHref: f.stampHref, stampV: f.stampV, thinHref: f.thinHref, thinV: f.thinV, noPage: f.noPage, noSmall: f.noSmall, fullPage: f.fullPage, reviewed: f.reviewed, cls: decodeCls(f.cls, f.w * f.h) }));
 }

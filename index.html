@@ -767,6 +767,7 @@
               <sl-option value="azteca">Azteca</sl-option>
               <sl-option value="yantra">Yantra</sl-option>
               <sl-option value="celtico">Céltico</sl-option>
+              <sl-option value="boho">Boho</sl-option>
             </sl-select>
                 <sl-select id="composition" label="Composición de página" size="small" value="centro">
               <sl-option value="centro">Centrado</sl-option>
@@ -952,6 +953,10 @@
                 <sl-option value="colombia">Colombia (café, orquídeas, guacamayas)</sl-option>
                 <sl-option value="japon">Japón (cerezos, carpas, pagodas)</sl-option>
                 <sl-option value="prehistorico">Dinosaurios y prehistoria (helechos, huellas)</sl-option>
+                <sl-option value="boho">Boho (plumas, lunas, macramé)</sl-option>
+                <sl-option value="cottagecore">Cottagecore (casitas, hongos, flores)</sl-option>
+                <sl-option value="gotico">Gótico y brujería (grimorios, cuervos, lunas)</sl-option>
+                <sl-option value="laminas">Láminas completas (paisajes y escenas a toda hoja)</sl-option>
                 <sl-option value="infantil">Infantil (animales amigables, corazones)</sl-option>
               </sl-select>
               <div id="themeActionBox" style="display:none; margin: 6px 0 10px; padding: 10px; border-radius: 8px; background: var(--m3-surface); border: 1px solid var(--sl-color-primary-300);">
@@ -993,6 +998,7 @@
                 <sl-checkbox class="bookStyle" value="azteca" checked>Azteca</sl-checkbox>
                 <sl-checkbox class="bookStyle" value="yantra" checked>Yantra</sl-checkbox>
                 <sl-checkbox class="bookStyle" value="celtico" checked>Céltico</sl-checkbox>
+                <sl-checkbox class="bookStyle" value="boho" checked>Boho</sl-checkbox>
                 <div class="hint" style="font-weight:600; margin-top:6px;">Marcos</div>
                 <sl-checkbox class="bookFrame" value="redondeado" checked>Redondeado</sl-checkbox>
                 <sl-checkbox class="bookFrame" value="doble" checked>Doble con rombos</sl-checkbox>
@@ -1024,11 +1030,19 @@
                 <sl-checkbox size="small" class="bookPkg" value="espacio">🚀 Exploración espacial y cosmos (42)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="misticas">🔮 Místico, tarot y alquimia (49)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="mitologia">🐉 Criaturas mitológicas (49)</sl-checkbox>
-                <sl-checkbox size="small" class="bookPkg" value="egipto">🏺 Egipto antiguo (23)</sl-checkbox>
-                <sl-checkbox size="small" class="bookPkg" value="mexico">🌵 México (28)</sl-checkbox>
-                <sl-checkbox size="small" class="bookPkg" value="colombia">☕ Colombia (19)</sl-checkbox>
-                <sl-checkbox size="small" class="bookPkg" value="japon">🎎 Japón (28)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="egipto">🏺 Egipto antiguo (48)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="mexico">🌵 México (49)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="colombia">☕ Colombia (48)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="japon">🎎 Japón (50)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="dinosaurios">🦕 Dinosaurios y prehistoria (41)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="boho">🪶 Boho (57)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="cottagecore">🍄 Cottagecore (36)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="gotico">🦇 Gótico y brujería (42)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="hongos">🍄 Hongos del bosque (8)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="insectos">🪲 Insectos folclóricos (20)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="paginas">🖼️ Láminas completas (18)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="composiciones">✉️ Estampillas y coronas (8)</sl-checkbox>
+                <sl-checkbox size="small" class="bookPkg" value="adornos">🌸 Adornos para mandalas (12)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="naturaleza">🌿 Adornos de naturaleza · fondo (97)</sl-checkbox>
                 <sl-checkbox size="small" class="bookPkg" value="infantiles">🎈 Adornos infantiles · fondo (74)</sl-checkbox>
                 <sl-button id="btnLoadBookPkgs" size="small" variant="default" style="width:100%; margin-top:4px;">
@@ -1212,7 +1226,7 @@
             <div id="figureChecks" style="font-size:0.78rem;"></div>
             <div class="menu">
             <sl-details id="librarySection" class="menu-section" open>
-              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">12 paquetes</span></div>
+              <div slot="summary" class="menu-row"><sl-icon name="collection"></sl-icon><span class="menu-title">Biblioteca incluida</span><span class="menu-value">20 paquetes</span></div>
               <div class="control-group">
               <div id="libraryContainer">
                 <div class="lib-row">
@@ -1258,7 +1272,7 @@
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/egipto.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
-                    <div class="lib-name">🏺 Egipto Antiguo <small>(23 figuras)</small></div>
+                    <div class="lib-name">🏺 Egipto Antiguo <small>(48 figuras)</small></div>
                     <div class="lib-note">Esfinge, Anubis, Bastet, faraón, escarabajo y pirámides</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="egipto" data-use="figura">Añadir</sl-button>
@@ -1266,7 +1280,7 @@
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/mexico.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
-                    <div class="lib-name">🌵 México <small>(28 figuras)</small></div>
+                    <div class="lib-name">🌵 México <small>(49 figuras)</small></div>
                     <div class="lib-note">Calaveras, ajolote, alebrije, jaguar, piñata y cempasúchil</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="mexico" data-use="figura">Añadir</sl-button>
@@ -1274,7 +1288,7 @@
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/colombia.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
-                    <div class="lib-name">☕ Colombia <small>(19 figuras)</small></div>
+                    <div class="lib-name">☕ Colombia <small>(48 figuras)</small></div>
                     <div class="lib-note">Orquídea, café, guacamaya, mochila wayuu, chiva y cóndor</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="colombia" data-use="figura">Añadir</sl-button>
@@ -1282,7 +1296,7 @@
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/japon.webp" alt="" width="448" height="112" loading="lazy">
                   <div>
-                    <div class="lib-name">🎎 Japón <small>(28 figuras)</small></div>
+                    <div class="lib-name">🎎 Japón <small>(50 figuras)</small></div>
                     <div class="lib-note">Gato de la fortuna, carpa koi, cerezos, pagoda y daruma</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="japon" data-use="figura">Añadir</sl-button>
@@ -1294,6 +1308,70 @@
                     <div class="lib-note">Para coronas de anillos y medallón</div>
                   </div>
                   <sl-button size="small" variant="default" class="btn-load-pkg" data-id="dinosaurios" data-use="anillos">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/boho.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🪶 Boho <small>(57 figuras)</small></div>
+                    <div class="lib-note">Atrapasueños, macramé, faroles, hamacas y plantas</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="boho" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/cottagecore.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🍄 Cottagecore <small>(36 figuras)</small></div>
+                    <div class="lib-note">Casita de campo, animales, pozo y costura</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="cottagecore" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/gotico.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🦇 Gótico y brujería <small>(42 figuras)</small></div>
+                    <div class="lib-note">Grimorios, calaveras, gárgolas y cuervos</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="gotico" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/hongos.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🍄 Hongos del bosque <small>(8 figuras)</small></div>
+                    <div class="lib-note">8 hongos sueltos</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="hongos" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/insectos.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🪲 Insectos folclóricos <small>(20 figuras)</small></div>
+                    <div class="lib-note">Escarabajo, polilla, mariposa, abeja y libélula</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="insectos" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/paginas.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🖼️ Láminas completas <small>(18 figuras)</small></div>
+                    <div class="lib-note">Ocupan toda la hoja: paisajes, animales en espejo y hongos</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="paginas" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/composiciones.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">✉️ Estampillas y coronas <small>(8 figuras)</small></div>
+                    <div class="lib-note">Páginas compuestas: estampillas, coronas y simetrías</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="composiciones" data-use="figura">Añadir</sl-button>
+                </div>
+                <div class="lib-row">
+                  <img class="lib-art" src="assets/miniaturas/adornos.webp" alt="" width="448" height="112" loading="lazy">
+                  <div>
+                    <div class="lib-name">🌸 Adornos para mandalas <small>(12 figuras)</small></div>
+                    <div class="lib-note">Flores, lunas y soles para coronas y medallón</div>
+                  </div>
+                  <sl-button size="small" variant="default" class="btn-load-pkg" data-id="adornos" data-use="anillos">Añadir</sl-button>
                 </div>
                 <div class="lib-row">
                   <img class="lib-art" src="assets/miniaturas/naturaleza.webp" alt="" width="448" height="112" loading="lazy">

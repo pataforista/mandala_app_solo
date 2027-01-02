@@ -11,7 +11,7 @@ import { measureSvg } from "../js/core/commercialMetrics.js";
 
 const SEEDS = Number(process.argv[2]) || 24;
 const FORMATS = ["KDP_6x9", "KDP_8_5x11"];
-const STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
+const STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico", "boho"];
 const BASE = {
   complexity: 130, organicLevel: 0.25, strokeWidthMm: 0.55,
   includeFrames: true, pageBorder: false, kaleidoscope: true, textures: true,

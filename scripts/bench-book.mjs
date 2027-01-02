@@ -22,7 +22,7 @@ const CURATE = !process.argv.includes("--sin-curar");
 const lv = levelToGeneratorOpts(LEVEL);
 const base = { ...lv, organicLevel: 0.2, textures: false, pageBorder: true, kaleidoscope: true,
   complexity: Math.max(20, Math.round(lv.complexity * Math.min(1.6, Math.max(0.3, lv.densityFactor / 0.7)))) };
-const W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2 }; // BESTSELLER_STYLE_W
+const W = { floral: 3, geometric: 2, islamico: 0.3, sashiko: 0.5, celtico: 0.3, azteca: 0.2, yantra: 0.2, boho: 0.5 }; // BESTSELLER_STYLE_W
 const gen = withSpecialPages(generateMandalaClassic);
 const tall = !/8_5x8_5/.test(PRESET);
 

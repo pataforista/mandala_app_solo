@@ -8,6 +8,7 @@ import { sashiko } from "./sashiko.js";
 import { azteca } from "./azteca.js";
 import { yantra } from "./yantra.js";
 import { celtico } from "./celtico.js";
+import { boho } from "./boho.js";
 
 // Versión del dibujo de los estilos. Sube cada vez que una gramática cambia lo que dibuja: un
 // proyecto guardado con otra versión conserva sus ajustes, pero sus páginas se redibujan.
@@ -19,7 +20,7 @@ import { celtico } from "./celtico.js";
 //   6 = los anillos lisos no pasan de 14 mm de ancho
 export const STYLE_GRAMMAR_VERSION = 6;
 
-export const STYLE_GRAMMARS = { floral, geometric, islamico, sashiko, azteca, yantra, celtico };
+export const STYLE_GRAMMARS = { floral, geometric, islamico, sashiko, azteca, yantra, celtico, boho };
 
 /** Gramática de un estilo; uno desconocido usa floral (como hacía la tabla de pesos). */
 export function grammarOf(style) {

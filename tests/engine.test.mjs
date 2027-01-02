@@ -8,7 +8,7 @@ import { generateMandalaRadial } from "../js/generators/mandalaRadial.js";
 import { generateMandalaClassic } from "../js/generators/mandalaClassic.js";
 import { PathBuilder, coloringCullArea } from "../js/core/pathBuilder.js";
 
-const STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico"];
+const STYLES = ["sashiko", "floral", "geometric", "islamico", "azteca", "yantra", "celtico", "boho"];
 const BASE = {
   complexity: 130, organicLevel: 0.25, strokeWidthMm: 0.55,
   includeFrames: true, pageBorder: true, kaleidoscope: true, textures: true,

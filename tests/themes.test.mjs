@@ -93,3 +93,13 @@ test("todo motivo de un tema suelto tiene dibujo propio, en cualquier tamaño y 
     if (r === 12) assert.notEqual(d.join(), ring, `${kind}: sin dibujo, cae en el circulito`);
   }
 });
+
+test("las láminas de página completa sólo entran en su propio libro, y cada tema tiene su tarjeta", () => {
+  const full = catalog.filter(c => unpackFigures(fs.readFileSync(c.file, "utf8")).some(f => f.fullPage)).map(c => c.id).sort();
+  assert.deepEqual(full, ["composiciones", "paginas"]);
+  for (const [key, t] of Object.entries(BOOK_THEMES)) if (key !== "laminas")
+    assert.ok(![...t.packages, ...(t.related || [])].some(p => full.includes(p)), `${key}: propone láminas de página completa`);
+  // El desplegable está oculto: un tema sin tarjeta no se podría elegir
+  const cards = fs.readFileSync("js/app.js", "utf8").match(/const THEME_CARDS = \{[\s\S]*?\};/)[0];
+  for (const key of Object.keys(BOOK_THEMES)) assert.match(cards, new RegExp(`\\b${key}: \\[`), `${key}: sin tarjeta`);
+});

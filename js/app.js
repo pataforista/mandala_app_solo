@@ -11,7 +11,7 @@ import { StateHistory } from "./core/history.js";
 import { saveToFavorites, getFavorites, deleteFavorite } from "./core/storage.js";
 import { ImageProcessor } from "./core/imageProcessor.js";
 import { PathBuilder } from "./core/pathBuilder.js";
-import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses } from "./core/bookPlan.js";
+import { parseMuralSize, planBook, bestSellerProfile, pageStrokeMm, addSpecialPages, specialPageCount, muralTilePositions, GROWTH_STAGES, BOOK_STYLES, BESTSELLER_STYLE_W, chapterLayout, insertChapterDividers, applyPageOverride, PRODUCT_PROFILES, BOOK_THEMES, assignFigureUses, stylesForSize, packTheme, DECOR_PACKS } from "./core/bookPlan.js";
 import { curateBook, attemptChoice, twinTargets as curatorTwinTargets, WEAK_SCORE, CURATE_TRIES } from "./core/bookCurator.js";
 import { withSpecialPages, specialLabel } from "./generators/specialPages.js";
 import { mysteryPool } from "./core/mysteryThemes.js";
@@ -25,7 +25,8 @@ import { blankRun, kdpMaxPages, kdpTitleIssues, kdpSafeMarginMm, kdpChecklist, b
 import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
-import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
+import { motifDealer, motifVocabulary } from "./generators/motifs.js";
+import { isAiImage, packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
 import { emptyEdits, applyEdits, removePages, removedUnits, restorePages, addPages, movePages, stepPage, editCounts, packEdits, unpackEdits } from "./core/bookEdits.js";
 import { STYLE_GRAMMAR_VERSION } from "./generators/styles/index.js";
@@ -370,6 +371,12 @@ const STRUCTURE_PRESETS = {
     layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.85, layer8Intensity: 0.4,
     frames: true, pageBorder: true,
   },
+  boho: {
+    petals: 12, complexity: 140, organic: 0.35, strokeWidth: 0.55,
+    styleMode: "boho", layer1Intensity: 0.85, layer2Intensity: 0.85, layer3Intensity: 0.9,
+    layer4Intensity: 0.85, layer5Intensity: 0.55, layer6Intensity: 0.8, layer7Intensity: 0.75, layer8Intensity: 0.4,
+    frames: true, pageBorder: true,
+  },
   celtico: {
     petals: 12, complexity: 135, organic: 0.55, strokeWidth: 0.55,
     styleMode: "celtico", layer1Intensity: 0.8, layer2Intensity: 0.85, layer3Intensity: 0.9,
@@ -406,7 +413,7 @@ const STATE_CHOICES = {
   preset: Object.keys(PAGE_PRESETS), styleMode: BOOK_STYLES, composition: COMPOSITIONS, frameStyle: FRAME_STYLES,
   generatorType: ["classic", "layers", "radial"], previewQuality: ["low", "medium", "high"], layoutMode: ["single", "grid2x2", "grid3x3"],
   pngDpi: [150, 300, 600], layerPreset: ["custom", "equilibrado", "centro", "borde", "alterno"],
-  // Las plantillas sin opción en el selector (azteca, yantra, céltico) lo dejarían en blanco
+  // Las plantillas sin opción en el selector (azteca, yantra, céltico, boho) lo dejarían en blanco
   structurePreset: ["custom", "simple", "balanced", "detailed", "botanical", "geometric", "islamico"],
   coloringPreset: Object.keys(COLORING_PRESETS), centerArt: ["ninguno", "figura", "medallon"],
 };
@@ -513,11 +520,24 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   const stamp = fig.stampHref || fig.href;
   // Con «Afinar el trazo», la figura rellena usa su versión de línea fina
   if (entry.use === "figura") out.figure = thinOn() && hasThin(fig) ? { ...fig, href: fig.thinHref || fig.href } : fig;
+  // Una página terminada sale tal cual: sin mandalas dentro, sin adornos alrededor y sin marco
+  if (entry.use === "figura" && fig.fullPage) Object.assign(out, { figureFillInside: false, figureFillOutside: false, frameStyle: "ninguno" });
   else if (entry.use === "anillos") out.figureRing = { href: stamp, centerHref: stamp, w: fig.w, h: fig.h, cls: fig.cls, theme: fig.theme };
   // El medallón mide el doble que las copias del anillo: si el dibujo ya es de trazo grueso (tiene versión
   // afinada), el sello lo ennegrecería.
   else if (entry.use === "medallon") out.centerArt = { type: "image", href: hasThin(fig) && fig.thinHref ? fig.href : stamp, scale: s.centerArtScale, ...fitOf(fig) };
   return out;
+}
+
+function aiListCount() {
+  return userFigures.filter(m => m.use && m.use !== "ninguno" && isAiImage(m)).length;
+}
+const AI_NOTICE = "Al publicar en KDP, marca las imágenes como «generadas con IA»";
+// Aviso al descargar una página suelta cuya imagen (o adorno de fondo) es de IA
+function warnAiPage() {
+  const active = userFigures[activeFigure];
+  const used = userFigures.filter(m => m.use === "extra" || (m === active && m.use && m.use !== "ninguno"));
+  if (used.some(isAiImage)) showToast(`🤖 Esta página lleva imágenes hechas con IA. ${AI_NOTICE}.`, "warning", "exclamation-triangle", 12000);
 }
 
 // «Afinar el trazo de las figuras a página completa» (Libro, paso 3). Activado por defecto.
@@ -528,7 +548,7 @@ function thinOn() {
 async function ensureThinFigures(list = userFigures) {
   if (!thinOn()) return;
   for (const m of list) {
-    if (m?.fig && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
+    if (m?.fig && !m.fig.fullPage && (m.use === "figura" || !m.fig.noPage) && !hasThin(m.fig)) {
       try { await withThinInk(m.fig); } catch (e) { console.warn("Afinado de ilustración:", e); }
     }
   }
@@ -892,9 +912,11 @@ function renderFigureChecks() {
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
       <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
+    <label style="display:flex;gap:6px;align-items:center;"><input id="figAi" type="checkbox" ${isAiImage(m) ? "checked" : ""}> Hecha con IA (hay que declararlo)</label>
     ${checklistHtml(figureStatus(m), m.use || "ninguno")}`;
   const refresh = () => { renderFigureList(); document.dispatchEvent(new Event("figures-changed")); };
   box.querySelector("#figSource").onchange = (e) => { m.source = e.target.value; refresh(); };
+  box.querySelector("#figAi").onchange = (e) => { m.ai = e.target.checked; refresh(); };
   box.querySelector("#figRights").onchange = (e) => { m.rightsConfirmed = e.target.checked; refresh(); };
 }
 
@@ -1478,7 +1500,7 @@ function bindUI() {
       if (!file) return;
       try {
         const figs = unpackFigures(await file.text());
-        for (const f of figs) userFigures.push({ name: f.name, img: null, use: f.use || "ninguno", source: f.source, rightsConfirmed: f.rightsConfirmed, fig: await withStamp(f) });
+        for (const f of figs) userFigures.push({ name: f.name, img: null, use: f.use || "ninguno", source: f.source, ai: f.ai, rightsConfirmed: f.rightsConfirmed, fig: await withStamp(f) });
         activeFigure = Math.max(0, userFigures.length - figs.length);
         useFigures();
       } catch (err) {
@@ -1500,6 +1522,14 @@ function bindUI() {
     mexico: { file: "assets/figuras-mexico.json", name: "México", defaultUse: "figura" },
     colombia: { file: "assets/figuras-colombia.json", name: "Colombia", defaultUse: "figura" },
     japon: { file: "assets/figuras-japon.json", name: "Japón", defaultUse: "figura" },
+    boho: { file: "assets/figuras-boho.json", name: "Boho", defaultUse: "figura" },
+    cottagecore: { file: "assets/figuras-cottagecore.json", name: "Cottagecore", defaultUse: "figura" },
+    gotico: { file: "assets/figuras-gotico.json", name: "Gótico y brujería", defaultUse: "figura" },
+    hongos: { file: "assets/figuras-hongos.json", name: "Hongos del bosque", defaultUse: "figura" },
+    insectos: { file: "assets/figuras-insectos.json", name: "Insectos folclóricos", defaultUse: "figura" },
+    paginas: { file: "assets/figuras-paginas.json", name: "Láminas completas", defaultUse: "figura" },
+    composiciones: { file: "assets/figuras-composiciones.json", name: "Estampillas y coronas", defaultUse: "figura" },
+    adornos: { file: "assets/figuras-adornos.json", name: "Adornos para mandalas", defaultUse: "anillos" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },
@@ -1647,7 +1677,7 @@ function bindUI() {
       showToast("Todas las imágenes de la lista son de los paquetes de la app: no hace falta guardarlas, se vuelven a cargar con «Añadir».", "primary", "info-circle", 6000);
       return;
     }
-    downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
+    downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, ai: isAiImage(m), rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
     const skipped = userFigures.length - own.length;
     showToast(`✓ ${own.length === 1 ? "Se guardó" : "Se guardaron"} ${plural(own.length, "imagen propia", "imágenes propias")}` + (skipped ? ` (${skipped === 1 ? "la otra viene" : `las otras ${skipped} vienen`} con la app y no hace falta guardar${skipped === 1 ? "la" : "las"}).` : "."), "success", "download", 6000);
   };
@@ -1771,6 +1801,7 @@ function bindUI() {
           const used = await downloadPng(filename, designSvg(), wMm, hMm, wanted);
           if (used < wanted) showToast(`Este equipo no admite ${wanted} DPI; el PNG se guardó a ${used} DPI.`, "warning", "exclamation-triangle", 6000);
           else showToast("PNG descargado", "success", "check-circle");
+          warnAiPage();
         } else if (id === "downloadPdf") {
           await downloadManualPdf();
         } else if (id === "share") {
@@ -1865,6 +1896,7 @@ function bindUI() {
         }
       );
       showToast("PDF descargado correctamente", "success", "file-earmark-pdf");
+      warnAiPage();
     } catch (error) {
       if (error.name === "AbortError") {
         showToast("Descarga de PDF cancelada.", "neutral", "slash-circle");
@@ -1919,7 +1951,7 @@ function bindUI() {
   const checkedValues = (sel) => [...document.querySelectorAll(sel)].filter(b => b.checked).map(b => b.value);
   // Miniaturas de cada estilo: una página pequeña del motor clásico, generada al abrir la pestaña.
   // Cada miniatura marca (o desmarca) su casilla; no se guarda nada, se calcula en el navegador.
-  const STYLE_LABELS = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
+  const STYLE_LABELS = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico", boho: "Boho" };
   const renderStyleThumbs = () => {
     const box = document.getElementById("styleThumbs");
     if (!box || box.dataset.ready) return;
@@ -2077,6 +2109,8 @@ function bindUI() {
         backgrounds = theme.backgrounds;
       }
     }
+    // Libro grande: más estilos y pesos más parejos (no si el público elegido fija los suyos)
+    if (vary && !prod) ({ styles, styleWeights } = stylesForSize(styles, styleWeights, bookCount()));
     // «Los elijo yo»: los estilos marcados mandan sobre el tema y el público
     if (vary && !bestSeller()) {
       const picked = checkedValues(".bookStyle");
@@ -2232,7 +2266,8 @@ function bindUI() {
 
   // Tarjetas de tema: una muestra de su paquete; eligen en el desplegable oculto, que guarda el valor
   const THEME_CARDS = { none: ["Variado"], oceano: ["Océano", "marinas"], bosque: ["Bosque", "animales"], espacio: ["Espacio", "espacio"], mistico: ["Místico", "misticas"], mitologia: ["Mitología", "mitologia"],
-    egipto: ["Egipto", "egipto"], mexico: ["México", "mexico"], colombia: ["Colombia", "colombia"], japon: ["Japón", "japon"], prehistorico: ["Dinosaurios", "dinosaurios"], infantil: ["Infantil", "infantiles"] };
+    egipto: ["Egipto", "egipto"], mexico: ["México", "mexico"], colombia: ["Colombia", "colombia"], japon: ["Japón", "japon"], prehistorico: ["Dinosaurios", "dinosaurios"], infantil: ["Infantil", "infantiles"],
+    boho: ["Boho", "boho"], cottagecore: ["Cottagecore", "cottagecore"], gotico: ["Gótico", "gotico"], laminas: ["Láminas", "paginas"] };
   const themeCardsEl = document.getElementById("themeCards");
   if (themeCardsEl) for (const [key, [label, pack]] of Object.entries(THEME_CARDS)) {
     const card = document.createElement("button");
@@ -2249,6 +2284,19 @@ function bindUI() {
     themeCardsEl.appendChild(card);
   }
 
+  // Paquetes que propone un tema. En un libro grande, si sus ilustraciones no alcanzan para las páginas
+  // que las llevan, se añaden colecciones afines hasta cubrirlas: antes que repetir o quedarse corto
+  let proposedPkgs = "";
+  const proposePackages = (theme) => {
+    const count = (id) => +(document.querySelector(`.bookPkg[value="${id}"]`)?.textContent.match(/\((\d+)\)/)?.[1] || 0);
+    // 5 % de holgura: por faltar dos ilustraciones no se cuela otra colección; esas páginas llevan mandala
+    const ids = [...theme.packages], need = Math.round(regularCount() * figureShare() * 0.95);
+    let have = ids.filter(id => !DECOR_PACKS.includes(id)).reduce((s, id) => s + count(id), 0);
+    if (have) for (const id of theme.related || []) { if (have >= need) break; ids.push(id); have += count(id); }
+    for (const b of bookPkgBoxes()) b.checked = ids.includes(b.value);
+    proposedPkgs = checkedBookPkgs().join();
+  };
+
   const updateThemeActionUI = () => {
     document.querySelectorAll("[data-theme-card]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.themeCard === (bookThemeEl?.value || "none"))));
     if (!themeActionBox) return;
@@ -2258,7 +2306,7 @@ function bindUI() {
       themeActionBox.style.display = "block";
       // El tema propone sus paquetes; el usuario puede marcar otros antes de cargar
       if (Array.isArray(theme.packages)) {
-        for (const b of bookPkgBoxes()) b.checked = theme.packages.includes(b.value);
+        proposePackages(theme);
       }
       if (themeDescText) {
         themeDescText.innerHTML = `<b>${escapeXml(theme.name)}:</b> ${escapeXml(theme.description)}`;
@@ -2281,7 +2329,9 @@ function bindUI() {
           if (bookTitleEl) bookTitleEl.value = theme.titlePreset.title || "";
           if (bookSubtitleEl) bookSubtitleEl.value = theme.titlePreset.subtitle || "";
         }
-        // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar)
+        // Los paquetes marcados (el tema marca los suyos al elegirlo; se pueden cambiar). Si nadie los
+        // tocó, se recalcula la propuesta: el número de páginas pudo cambiar después de elegir el tema
+        if (checkedBookPkgs().join() === proposedPkgs) proposePackages(theme);
         const pkgIds = bookPkgBoxes().length ? checkedBookPkgs() : (theme.packages || []);
         if (pkgIds.length) await loadLibraryPackages(pkgIds);
         else if (userFigures.length) { userFigures.length = 0; activeFigure = -1; useFigures(); }
@@ -2329,6 +2379,13 @@ function bindUI() {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
+  // Las del tema del libro van antes; las de colecciones afines sólo cubren los huecos que queden
+  const themeFiguresFirst = (list) => {
+    const t = BOOK_THEMES[bookThemeEl?.value];
+    if (!t?.related?.length) return list;
+    const far = new Set(t.related.map(packTheme)); t.packages.forEach(p => far.delete(packTheme(p)));
+    return [...list.filter(m => !far.has(m.fig?.theme)), ...list.filter(m => far.has(m.fig?.theme))];
+  };
   const bookFigureUses = (list, seed) =>
     assignFigureUses(list, !!bookMixUsesEl?.checked, mulberry32(((seed >>> 0) ^ 0x05E5F16) >>> 0));
 
@@ -2372,7 +2429,9 @@ function bindUI() {
         `Tinta negra, papel ${bookPaperEl?.value === "cream" ? "crema" : "blanco"}, sin sangrado, tamaño ${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in.`,
         bookTitlePageEl?.checked ? `Título idéntico al impreso: ${q(inTitle || resolveTexts(bookTexts, bookLang()).defaultTitle)}${inSub ? `. Subtítulo: ${q(inSub)}` : ""}${who ? `. Autor: ${q(who)}` : ""}.` : "El título y el autor deben coincidir con los de la portada.",
         "No marques «Low-content»: KDP no suele incluir ahí los libros para colorear.",
-        "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
+        aiListCount()
+          ? `<b>Declara el uso de IA:</b> tu lista tiene ${plural(aiListCount(), "imagen hecha", "imágenes hechas")} con IA. ${AI_NOTICE}, aunque estén retocadas.`
+          : "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
         "Revisa todas las páginas en el Print Previewer antes de aprobar.",
       ].map(x => `<li>${x}</li>`).join("");
     }
@@ -2588,7 +2647,7 @@ function bindUI() {
     const baseSeed = state.seed >>> 0;
     const isClassic = true; // El libro siempre usa el motor clásico (mejor calidad: ≈84 vs 57-71)
     const allChosen = chosenFigures();
-    const chosen = bookFigureOrder(allChosen, baseSeed).slice(0, bookFigureSlots(allChosen, regular));
+    const chosen = bookFigureOrder(themeFiguresFirst(bookFigureOrder(allChosen, baseSeed)).slice(0, bookFigureSlots(allChosen, regular)), baseSeed + 1);
     const chosenUses = bookFigureUses(chosen, baseSeed);
     const vary = bookVaryEl.checked;
     // lang: idioma de los rótulos impresos dentro de las páginas (crece, misterio, mural…)
@@ -2631,6 +2690,24 @@ function bindUI() {
     }), baseSeed);
     const { overrides, edits, pins } = work();
     const plan = applyEdits(autoPlan, edits, overrides);
+    // Motivos de relleno repartidos por todo el libro. Tema de cada página: el del libro; si no hay,
+    // el de su ilustración; y en las que no llevan, el que más ilustraciones aporta (constancia)
+    const tally = new Map();
+    for (const m of chosen) if (motifVocabulary(m.fig?.theme)) tally.set(m.fig.theme, (tally.get(m.fig.theme) || 0) + 1);
+    const mainTheme = theme?.scatterTheme || [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] || "general";
+    const themeOf = (pg) => {
+      const own = !theme && pg.centerArt ? chosen[pg.centerArt.imageIndex]?.fig?.theme : null;
+      return motifVocabulary(own) ? own : mainTheme;
+    };
+    const deal = motifDealer(mulberry32((baseSeed ^ 0x0D15EA5E) >>> 0)), dealt = new Map();
+    // Las páginas de un grupo (mural, secuencia) son un solo dibujo: comparten motivos
+    const motifKey = (pg) => (pg.special?.group != null ? `g:${pg.special.group}` : pg.uid ?? `s:${pg.seed}`);
+    const motifsFor = (pg) => {
+      const k = motifKey(pg);
+      if (!dealt.has(k)) dealt.set(k, motifDealer(mulberry32((pg.seed ^ 0x0D15EA5E) >>> 0))(themeOf(pg)));
+      return dealt.get(k);
+    };
+    autoPlan.forEach((pg, i) => { const k = motifKey({ ...pg, uid: i }); if (!dealt.has(k)) dealt.set(k, deal(themeOf(pg))); });
     const count = plan.length;
     // Las páginas de un grupo (secuencia que crece, mural) cambian juntas
     const ovKey = (i) => (plan[i].special?.group != null ? `g:${plan[i].special.group}` : plan[i].uid);
@@ -2681,7 +2758,7 @@ function bindUI() {
           strokeWidthMm: pageStrokeMm(baseStrokeMm, pg.strokeScale ?? 1), special,
           ...(pg.silhouette ? { silhouette: pg.silhouette } : {}),
           // El mural se decora con los motivos del tema, como el resto del libro
-          ...(theme?.scatterTheme ? { motifTheme: theme.scatterTheme } : {}) };
+          motifs: motifsFor(pg) };
         log({ composition: specialLabel(special, texts), style: o.styleMode, image: "", source: "" });
         return o;
       }
@@ -2706,7 +2783,7 @@ function bindUI() {
         const k = pg.centerArt ? pg.centerArt.imageIndex : -1;
         const entry = k >= 0 && chosen[k] ? { ...chosen[k], use: chosenUses[k] } : null;
         // Motivos del fondo: los del tema del libro (peces, copos…) en vez de corazones genéricos
-        if (theme?.scatterTheme) o.motifTheme = theme.scatterTheme;
+        o.motifs = motifsFor(pg);
         Object.assign(o, resolveUserImage(state, entry));
         log({ composition: entry ? entry.use : o.composition, style: o.styleMode, image: entry ? entry.name : "", source: entry ? entry.source : "" });
         return o;
@@ -2726,7 +2803,7 @@ function bindUI() {
   const reviewGrid = document.getElementById("reviewGrid");
   const reviewInfo = document.getElementById("bookReviewInfo");
   const COMP_NAMES = { centro: "Centrado", fondo: "Fondo decorado", constelacion: "Constelación", esquinas: "Esquinas", gigante: "Gigante", medio: "Medio mandala", figura: "Figura", anillos: "Anillos", medallon: "Medallón" };
-  const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico" };
+  const STYLE_NAMES = { sashiko: "Sashiko", floral: "Floral", geometric: "Geométrico", islamico: "Islámico", azteca: "Azteca", yantra: "Yantra", celtico: "Céltico", boho: "Boho" };
   let reviewToken = 0;
   let reviewAbort = null; // detiene el control de calidad si se cierra la ventana
 
@@ -3530,16 +3607,21 @@ function bindUI() {
         onProgress: progress,
         signal,
       });
+      const aiNames = new Set(userFigures.filter(isAiImage).map(m => m.name));
+      const aiPages = userFigures.some(m => m.use === "extra" && isAiImage(m))
+        ? sourceLog.filter(Boolean).length
+        : sourceLog.filter(r => r && aiNames.has(r.image)).length;
+      if (aiPages) showToast(`🤖 ${plural(aiPages, "página lleva", "páginas llevan")} imágenes hechas con IA. ${AI_NOTICE}.`, "warning", "exclamation-triangle", 20000);
       // Registro de fuentes (CSV) junto al PDF, si el libro lleva imágenes del usuario
       if (sourceLog.some(r => r && r.source)) { // sólo si alguna imagen trae fuente anotada
         const layout = bookLayout({ ...layoutOpts, mandalas: count + (layoutOpts.colorTest ? 1 : 0) });
         const off = layoutOpts.colorTest ? 1 : 0;
         const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const rows = [["pagina_pdf", "mandala", "composicion_o_uso", "estilo", "imagen_origen", "fuente"].join(",")];
+        const rows = [["pagina_pdf", "mandala", "composicion_o_uso", "estilo", "imagen_origen", "fuente", "hecha_con_ia"].join(",")];
         sourceLog.forEach((r, i) => {
           if (!r) return;
           const page = layout.findIndex(p => p.kind === "mandala" && p.index === i + off) + 1;
-          rows.push([page, r.mandala, q(r.composition), q(r.style), q(r.image), q(r.source)].join(","));
+          rows.push([page, r.mandala, q(r.composition), q(r.style), q(r.image), q(r.source), aiNames.has(r.image) ? "sí" : ""].join(","));
         });
         downloadTextFile(filename.replace(/\.pdf$/, "_registro_fuentes.csv"), rows.join("\n"));
       }
@@ -3638,6 +3720,7 @@ function bindUI() {
       name: m.name,
       use: m.use,
       source: m.source,
+      ai: isAiImage(m),
       rightsConfirmed: m.rightsConfirmed,
       theme: m.fig?.theme || "",
       w: m.fig?.w || 0,
@@ -3649,6 +3732,9 @@ function bindUI() {
       thinHref: m.fig?.thinHref,
       thinV: m.fig?.thinV,
       noPage: m.fig?.noPage,
+      noSmall: m.fig?.noSmall,
+      fullPage: m.fig?.fullPage,
+      reviewed: m.fig?.reviewed,
       cls: m.fig?.cls ? encodeCls(m.fig.cls) : ""
     }));
 
@@ -3705,6 +3791,9 @@ function bindUI() {
           thinHref: f.thinHref,
           thinV: f.thinV,
           noPage: f.noPage,
+          noSmall: f.noSmall,
+          fullPage: f.fullPage,
+          reviewed: f.reviewed,
           cls: cls || new Uint8Array((f.w || 100) * (f.h || 100)),
           w: f.w || 100,
           h: f.h || 100,
@@ -3713,6 +3802,7 @@ function bindUI() {
         };
         userFigures.push({
           name: f.name,
+          ai: f.ai,
           img: null,
           use: f.use || "ninguno",
           source: f.source || "",
