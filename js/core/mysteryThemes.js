@@ -4,17 +4,17 @@ const list = (s) => s.split(" ");
 
 export const MYSTERY_THEMES = {
   animales: list("gato gatito perro conejo oso panda koala zorro raton leon elefante rana pollito pinguino ballena buho caballo jirafa colibri pez mariposa pajaro pulpo caracol abeja catarina cerdito vaca oveja gallo pato cangrejo tortuga medusa tiburon estrellamar ajolote libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa llama cebra ciervo camello bisonte cocodrilo lagarto ibis"),
-  naturaleza: list("cactus girasol seta maceta arbol flor hoja pino tulipan trebol manzana montana mariposa caracol abeja catarina colibri rana bellota bambu rosa monstera ola palmera montanas bonsai nopal cempasuchil libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa llama cebra ciervo camello bisonte cocodrilo lagarto ibis"),
+  naturaleza: list("cactus girasol seta maceta arbol flor hoja pino tulipan trebol manzana montana mariposa caracol abeja catarina colibri rana bellota bambu rosa monstera ola palmera montanas bonsai nopal cempasuchil libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa llama cebra ciervo camello bisonte cocodrilo lagarto ibis fresa regadera"),
   insectos: list("mariposa abeja catarina caracol libelula escarabajo oruga hormiga arana mantis saltamontes luciernaga ciervolac polilla escorpion avispa"),
   mar: list("ballena pez pulpo cangrejo tortuga medusa tiburon estrellamar concha sirena submarino faro ola ancla barco"),
   fantasia: list("trex triceratops brontosaurio estegosaurio dinohuevo dragon unicornio sirena corona varita castillo pocion"),
   tarot: list("gatomago solmistico lunaestrella lunacara estrellita bola sombrero calaverita copa reloj llave vela ojo corazon estrella luna buho gato triluna espada balanza torre chistera flechado rueda rosavientos brindis orbitas leonperfil corona diamante"),
-  cielo: list("nube lluvia arcoiris lunacara estrellita solmistico lunaestrella sol luna estrella gota montana saturno cohete ovni avion estrellafugaz planeta globoaero telescopio paraguas"),
+  cielo: list("nube lluvia arcoiris lunacara estrellita solmistico lunaestrella sol luna estrella gota montana saturno cohete ovni avion estrellafugaz planeta globoaero telescopio paraguas nubeluna"),
   monstruos: list("fantasma monstruo alien pulpo calaverita ovni peludo nubemonstruo dienton cornudo trisojos"),
   fiestas: list("regalo pastel globo calabaza muneco arbolnavidad baston estrellita nota calaverita fantasma corazon"),
   mexico: list("nopal chile sombrerocharro maracas ajolote cempasuchil calaverita aguacate cactus colibri"),
-  dulces: list("pera donut taza magdalena sandia manzana lazo corazon helado paleta pizza hamburguesa cafe aguacate cereza zanahoria chile pastel"),
-  objetos: list("casa barco ancla campana torre_eiffel ubicacion llave vela maceta taza paraguas libro foco nota diamante coche tren bici submarino globoaero faro tienda telescopio"),
+  dulces: list("pera donut taza magdalena sandia manzana lazo corazon helado paleta pizza hamburguesa cafe aguacate cereza zanahoria chile pastel fresa tetera"),
+  objetos: list("casa barco ancla campana torre_eiffel ubicacion llave vela maceta taza paraguas libro foco nota diamante coche tren bici submarino globoaero faro tienda telescopio regadera tetera"),
 };
 
 export const MYSTERY_THEME_NAMES = {

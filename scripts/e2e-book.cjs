@@ -28,6 +28,15 @@ const serve = (route, file) => {
   await p.waitForTimeout(1500);
   // Pestaña del libro, 28 mandalas, idioma
   await p.click('#mainNav [data-panel="libro"]');
+  // Tocar otra tarjeta de tema cambia también las ilustraciones y el título, no sólo la tarjeta
+  for (const [key, title] of [["mexico", "México"], ["egipto", "Egipto"], ["none", ""]]) {
+    await p.evaluate((k) => document.querySelector(`[data-theme-card="${k}"]`).click(), key);
+    await p.waitForTimeout(300);
+    await p.waitForFunction(() => !document.getElementById("btnApplyThemePackage").loading, null, { timeout: 60000 });
+    await p.waitForTimeout(500);
+    const now = await p.evaluate(() => ({ title: document.getElementById("bookTitle").value, n: document.querySelectorAll("#medallionList img").length }));
+    if ((title && lang === "es" && !now.title.includes(title)) || (!title && now.title) || (key === "none") !== (now.n === 0)) errs.push(`tema ${key}: ${JSON.stringify(now)}`);
+  }
   await p.evaluate((lang) => {
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new CustomEvent("sl-change", { bubbles: true })); el.dispatchEvent(new CustomEvent("sl-input", { bubbles: true })); };
     set("bookPages", "28"); set("bookLanguage", lang);
