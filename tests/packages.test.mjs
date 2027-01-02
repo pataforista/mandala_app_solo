@@ -87,7 +87,7 @@ test("biblioteca: la página enumera cada paquete con su número real de figuras
   }
 });
 
-test("caras: el relleno no puede poner adornos sobre los ojos ni la boca de las figuras de lámina", () => {
+test("caras: las figuras de lámina traen marcada la cara para que el relleno no ponga ahí mandalas al azar", () => {
   const seen = new Set();
   for (const { figs } of packs) for (const f of figs) {
     if (!FACES[f.name] || !/Gemini/.test(f.source)) continue;
@@ -97,4 +97,29 @@ test("caras: el relleno no puede poner adornos sobre los ojos ni la boca de las 
     assert.equal(free, 0, `${f.name}: falta pasar scripts/caras.mjs`);
   }
   assert.deepEqual(Object.keys(FACES).filter(n => !seen.has(n)), [], "caras sin figura");
+});
+
+test("caras grandes: adornos en espejo que no tocan los rasgos ni se enciman; caras pequeñas, limpias", async () => {
+  const { faceOrnaments } = await import("../js/generators/figureFill.js");
+  const { distanceTransform } = await import("../js/core/lineArt.js");
+  const { mulberry32 } = await import("../js/core/prng.js");
+  const face = (cell, seed) => { // óvalo con dos ojos y boca, centrado en una rejilla de 200×200
+    const g = 200, zone = new Uint8Array(g * g).fill(2);
+    for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) {
+      const e = Math.hypot((x - 100) / 70, (y - 100) / 70);
+      if (e <= 1) zone[y * g + x] = e > 0.96 || Math.hypot(Math.abs(x - 100) - 28, y - 95) < 8 || (Math.abs(x - 100) < 14 && Math.abs(y - 125) < 2) ? 0 : 4;
+    }
+    const dist = distanceTransform(zone.map(z => (z === 0 ? 1 : 0)), g, g, true);
+    return { list: faceOrnaments({ zone, dist, gw: g, gh: g, cell, rng: mulberry32(seed) }), dist };
+  };
+  for (const seed of [1, 2, 3, 4]) {
+    const { list, dist } = face(0.6, seed);
+    assert.ok(list.length >= 5, `sólo ${list.length} adornos`);
+    list.forEach((m, i) => {
+      assert.ok(dist[m.gy * 200 + m.gx] * 0.6 >= m.r + 2, "adorno demasiado cerca de un rasgo");
+      assert.ok(list.some(o => Math.abs(o.gx + m.gx - 200) <= 5 && Math.abs(o.gy - m.gy) <= 4), "adorno sin pareja");
+      for (const o of list.slice(i + 1)) assert.ok(Math.hypot(o.gx - m.gx, o.gy - m.gy) * 0.6 >= o.r + m.r, "adornos encimados");
+    });
+  }
+  assert.equal(face(0.2, 1).list.length, 0, "en una cara pequeña no va nada");
 });

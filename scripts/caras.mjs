@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Protege las caras de las figuras de lámina: el relleno de la página no pone mandalas sobre ojos, nariz ni boca.
+// Marca las caras de las figuras de lámina (zona 4): el relleno de la página no pone ahí mandalas al azar.
+// Si la cara sale grande, lleva adornos en orden (frente y mejillas); si sale pequeña, se queda limpia.
+// Ver faceOrnaments en js/generators/figureFill.js.
 // (Los dibujos propios ya lo hacen solos: ver faceHulls en drawFigures.mjs.)
 //
 //   node scripts/caras.mjs assets/figuras-*.json
@@ -31,10 +33,10 @@ export const FACES = {
   "sushi-tabla": [[.43, .32, .11, .09], [.24, .47, .12, .09]], "tanuki-sombrero": [[.46, .49, .28, .13]], "buho-pino": [[.52, .26, .19, .14]],
   "ciervo-sika": [[.34, .39, .17, .15]], "pez-globo": [[.35, .41, .24, .17]], "taiyaki-plato": [[.19, .43, .17, .2]],
   // Cottagecore
-  "gallina-panuelo": [[.75, .25, .14, .11]], "pato-sombrero": [[.7, .26, .19, .09]], "conejo-delantal": [[.62, .4, .24, .11]],
+  "gallina-panuelo": [[.75, .25, .14, .11]], "pato-sombrero": [[.7, .26, .19, .09]], "conejo-delantal": [[.55, .4, .3, .13]],
   "rana-hongo": [[.36, .52, .2, .11]], "caracol-casita": [[.87, .62, .09, .09]], "raton-taza": [[.42, .36, .23, .13]],
   "erizo-canasta": [[.82, .68, .17, .13]], "gato-ventana": [[.49, .45, .18, .1]], "buzon-pajaro": [[.58, .08, .06, .05]],
-  "ardilla-bellota": [[.73, .3, .16, .12]], "oveja-corona": [[.2, .34, .14, .15]], "patito-taza": [[.32, .21, .16, .12]], "zorro-bufanda": [[.5, .35, .24, .11]],
+  "ardilla-bellota": [[.73, .3, .16, .12]], "oveja-corona": [[.2, .34, .14, .15]], "patito-taza": [[.37, .2, .22, .14]], "zorro-bufanda": [[.5, .35, .24, .11]],
   // Insectos
   "abejorro-trebol": [[.41, .34, .09, .12]], "caracol-adornado": [[.9, .3, .09, .11]], "escarabajo-rinoceronte": [[.17, .52, .11, .12]],
   "hormiga-hoja": [[.77, .55, .1, .11]], "luciernaga-brillo": [[.57, .27, .07, .08]], "mantis-flores": [[.23, .24, .1, .12]],
@@ -54,9 +56,9 @@ if (import.meta.url === `file://${process.argv[1]}`) for (const file of process.
   for (const f of figs) {
     if (!FACES[f.name] || !/Gemini/.test(f.source)) continue;
     let m = 0;
-    for (let i = 0; i < f.cls.length; i++) if (f.cls[i] === 1 && inFace(FACES[f.name], i % f.w, (i / f.w) | 0, f.w, f.h)) { f.cls[i] = 3; m++; }
+    for (let i = 0; i < f.cls.length; i++) if ((f.cls[i] === 1 || f.cls[i] === 3) && inFace(FACES[f.name], i % f.w, (i / f.w) | 0, f.w, f.h)) { f.cls[i] = 4; m++; }
     if (m) n++;
   }
   if (n) fs.writeFileSync(file, JSON.stringify(packFigures(figs)));
-  console.log(file, "caras protegidas:", n);
+  console.log(file, "caras marcadas:", n);
 }
