@@ -160,6 +160,16 @@
     "description": "Páginas completas: cinco paisajes en óvalo y siete composiciones en espejo."
   },
   {
+    "id": "composiciones",
+    "file": "assets/figuras-composiciones.json",
+    "name": "Estampillas y coronas",
+    "count": 8,
+    "theme": "composiciones",
+    "icon": "✉️",
+    "defaultUse": "figura",
+    "description": "Páginas compuestas: estampillas, coronas y simetrías."
+  },
+  {
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",

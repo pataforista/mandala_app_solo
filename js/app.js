@@ -1514,6 +1514,7 @@ function bindUI() {
     hongos: { file: "assets/figuras-hongos.json", name: "Hongos del bosque", defaultUse: "figura" },
     insectos: { file: "assets/figuras-insectos.json", name: "Insectos folclóricos", defaultUse: "figura" },
     paginas: { file: "assets/figuras-paginas.json", name: "Viñetas y folclor", defaultUse: "figura" },
+    composiciones: { file: "assets/figuras-composiciones.json", name: "Estampillas y coronas", defaultUse: "figura" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },

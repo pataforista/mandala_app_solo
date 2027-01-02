@@ -133,7 +133,7 @@ export const BOOK_THEMES = {
   bosque: {
     name: "Bosque y Vida Silvestre",
     description: "Mandalas del bosque: animales de safari y bosque, hojas botánicas y naturaleza",
-    packages: ["animales", "insectos", "naturaleza"],
+    packages: ["animales", "insectos", "composiciones", "naturaleza"],
     styles: ["floral", "celtico", "sashiko"],
     styleWeights: [3, 1, 1],
     backgrounds: ["flor_vida", "hojas", "vinas", "bosque"],
