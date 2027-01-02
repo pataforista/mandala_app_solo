@@ -25,7 +25,7 @@ import { blankRun, kdpMaxPages, kdpTitleIssues, kdpSafeMarginMm, kdpChecklist, b
 import { figureLabel } from "./core/figureNames.js";
 import { loadImageFile, figureFromImage, withStamp, withThinInk, hasThin } from "./core/figureImport.js";
 import { fitOf } from "./generators/pageComposer.js";
-import { packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
+import { isAiImage, packFigures, unpackFigures, encodeCls, decodeCls } from "./core/figurePack.js";
 import { autoSaveProject, loadAutoSave, saveNamedProject, listProjects, loadProject, deleteProject, duplicateProject, serializeProject, deserializeProject, stylesChangedSince } from "./core/projects.js";
 import { emptyEdits, applyEdits, removePages, removedUnits, restorePages, addPages, movePages, stepPage, editCounts, packEdits, unpackEdits } from "./core/bookEdits.js";
 import { STYLE_GRAMMAR_VERSION } from "./generators/styles/index.js";
@@ -528,6 +528,17 @@ function resolveUserImage(s, entry = userFigures[activeFigure]) {
   return out;
 }
 
+function aiListCount() {
+  return userFigures.filter(m => m.use && m.use !== "ninguno" && isAiImage(m)).length;
+}
+const AI_NOTICE = "Al publicar en KDP, marca las imágenes como «generadas con IA»";
+// Aviso al descargar una página suelta cuya imagen (o adorno de fondo) es de IA
+function warnAiPage() {
+  const active = userFigures[activeFigure];
+  const used = userFigures.filter(m => m.use === "extra" || (m === active && m.use && m.use !== "ninguno"));
+  if (used.some(isAiImage)) showToast(`🤖 Esta página lleva imágenes hechas con IA. ${AI_NOTICE}.`, "warning", "exclamation-triangle", 12000);
+}
+
 // «Afinar el trazo de las figuras a página completa» (Libro, paso 3). Activado por defecto.
 function thinOn() {
   return !!document.getElementById("bookFigureThin")?.checked;
@@ -900,9 +911,11 @@ function renderFigureChecks() {
     <label style="display:block;margin:4px 0;">Fuente (URL, libro u «obra propia»)
       <input id="figSource" type="text" value="${esc(m.source)}" style="width:100%;box-sizing:border-box;padding:4px;border-radius:6px;border:1px solid #bbb;"></label>
     <label style="display:flex;gap:6px;align-items:center;"><input id="figRights" type="checkbox" ${m.rightsConfirmed ? "checked" : ""}> Confirmo que es de dominio público o mía</label>
+    <label style="display:flex;gap:6px;align-items:center;"><input id="figAi" type="checkbox" ${isAiImage(m) ? "checked" : ""}> Hecha con IA (hay que declararlo)</label>
     ${checklistHtml(figureStatus(m), m.use || "ninguno")}`;
   const refresh = () => { renderFigureList(); document.dispatchEvent(new Event("figures-changed")); };
   box.querySelector("#figSource").onchange = (e) => { m.source = e.target.value; refresh(); };
+  box.querySelector("#figAi").onchange = (e) => { m.ai = e.target.checked; refresh(); };
   box.querySelector("#figRights").onchange = (e) => { m.rightsConfirmed = e.target.checked; refresh(); };
 }
 
@@ -1486,7 +1499,7 @@ function bindUI() {
       if (!file) return;
       try {
         const figs = unpackFigures(await file.text());
-        for (const f of figs) userFigures.push({ name: f.name, img: null, use: f.use || "ninguno", source: f.source, rightsConfirmed: f.rightsConfirmed, fig: await withStamp(f) });
+        for (const f of figs) userFigures.push({ name: f.name, img: null, use: f.use || "ninguno", source: f.source, ai: f.ai, rightsConfirmed: f.rightsConfirmed, fig: await withStamp(f) });
         activeFigure = Math.max(0, userFigures.length - figs.length);
         useFigures();
       } catch (err) {
@@ -1515,6 +1528,7 @@ function bindUI() {
     insectos: { file: "assets/figuras-insectos.json", name: "Insectos folclóricos", defaultUse: "figura" },
     paginas: { file: "assets/figuras-paginas.json", name: "Viñetas y folclor", defaultUse: "figura" },
     composiciones: { file: "assets/figuras-composiciones.json", name: "Estampillas y coronas", defaultUse: "figura" },
+    adornos: { file: "assets/figuras-adornos.json", name: "Adornos para mandalas", defaultUse: "anillos" },
     dinosaurios: { file: "assets/figuras-dinosaurios.json", name: "Dinosaurios", defaultUse: "anillos" },
     naturaleza: { file: "assets/adornos-naturaleza.json", name: "Naturaleza", defaultUse: "extra" },
     infantiles: { file: "assets/adornos-infantiles.json", name: "Infantil", defaultUse: "extra" },
@@ -1662,7 +1676,7 @@ function bindUI() {
       showToast("Todas las imágenes de la lista son de los paquetes de la app: no hace falta guardarlas, se vuelven a cargar con «Añadir».", "primary", "info-circle", 6000);
       return;
     }
-    downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
+    downloadTextFile("figuras.json", JSON.stringify(packFigures(own.map(m => ({ name: m.name, use: m.use, source: m.source, ai: isAiImage(m), rightsConfirmed: m.rightsConfirmed, ...m.fig })))));
     const skipped = userFigures.length - own.length;
     showToast(`✓ ${own.length === 1 ? "Se guardó" : "Se guardaron"} ${plural(own.length, "imagen propia", "imágenes propias")}` + (skipped ? ` (${skipped === 1 ? "la otra viene" : `las otras ${skipped} vienen`} con la app y no hace falta guardar${skipped === 1 ? "la" : "las"}).` : "."), "success", "download", 6000);
   };
@@ -1786,6 +1800,7 @@ function bindUI() {
           const used = await downloadPng(filename, designSvg(), wMm, hMm, wanted);
           if (used < wanted) showToast(`Este equipo no admite ${wanted} DPI; el PNG se guardó a ${used} DPI.`, "warning", "exclamation-triangle", 6000);
           else showToast("PNG descargado", "success", "check-circle");
+          warnAiPage();
         } else if (id === "downloadPdf") {
           await downloadManualPdf();
         } else if (id === "share") {
@@ -1880,6 +1895,7 @@ function bindUI() {
         }
       );
       showToast("PDF descargado correctamente", "success", "file-earmark-pdf");
+      warnAiPage();
     } catch (error) {
       if (error.name === "AbortError") {
         showToast("Descarga de PDF cancelada.", "neutral", "slash-circle");
@@ -2387,7 +2403,9 @@ function bindUI() {
         `Tinta negra, papel ${bookPaperEl?.value === "cream" ? "crema" : "blanco"}, sin sangrado, tamaño ${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in.`,
         bookTitlePageEl?.checked ? `Título idéntico al impreso: ${q(inTitle || resolveTexts(bookTexts, bookLang()).defaultTitle)}${inSub ? `. Subtítulo: ${q(inSub)}` : ""}${who ? `. Autor: ${q(who)}` : ""}.` : "El título y el autor deben coincidir con los de la portada.",
         "No marques «Low-content»: KDP no suele incluir ahí los libros para colorear.",
-        "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
+        aiListCount()
+          ? `<b>Declara el uso de IA:</b> tu lista tiene ${plural(aiListCount(), "imagen hecha", "imágenes hechas")} con IA. ${AI_NOTICE}, aunque estén retocadas.`
+          : "KDP pide declarar las imágenes creadas con IA, aunque estén retocadas. Las ilustraciones de esta app se dibujaron con ayuda de una IA: indícalo al publicar.",
         "Revisa todas las páginas en el Print Previewer antes de aprobar.",
       ].map(x => `<li>${x}</li>`).join("");
     }
@@ -3545,16 +3563,21 @@ function bindUI() {
         onProgress: progress,
         signal,
       });
+      const aiNames = new Set(userFigures.filter(isAiImage).map(m => m.name));
+      const aiPages = userFigures.some(m => m.use === "extra" && isAiImage(m))
+        ? sourceLog.filter(Boolean).length
+        : sourceLog.filter(r => r && aiNames.has(r.image)).length;
+      if (aiPages) showToast(`🤖 ${plural(aiPages, "página lleva", "páginas llevan")} imágenes hechas con IA. ${AI_NOTICE}.`, "warning", "exclamation-triangle", 20000);
       // Registro de fuentes (CSV) junto al PDF, si el libro lleva imágenes del usuario
       if (sourceLog.some(r => r && r.source)) { // sólo si alguna imagen trae fuente anotada
         const layout = bookLayout({ ...layoutOpts, mandalas: count + (layoutOpts.colorTest ? 1 : 0) });
         const off = layoutOpts.colorTest ? 1 : 0;
         const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const rows = [["pagina_pdf", "mandala", "composicion_o_uso", "estilo", "imagen_origen", "fuente"].join(",")];
+        const rows = [["pagina_pdf", "mandala", "composicion_o_uso", "estilo", "imagen_origen", "fuente", "hecha_con_ia"].join(",")];
         sourceLog.forEach((r, i) => {
           if (!r) return;
           const page = layout.findIndex(p => p.kind === "mandala" && p.index === i + off) + 1;
-          rows.push([page, r.mandala, q(r.composition), q(r.style), q(r.image), q(r.source)].join(","));
+          rows.push([page, r.mandala, q(r.composition), q(r.style), q(r.image), q(r.source), aiNames.has(r.image) ? "sí" : ""].join(","));
         });
         downloadTextFile(filename.replace(/\.pdf$/, "_registro_fuentes.csv"), rows.join("\n"));
       }
@@ -3653,6 +3676,7 @@ function bindUI() {
       name: m.name,
       use: m.use,
       source: m.source,
+      ai: isAiImage(m),
       rightsConfirmed: m.rightsConfirmed,
       theme: m.fig?.theme || "",
       w: m.fig?.w || 0,
@@ -3732,6 +3756,7 @@ function bindUI() {
         };
         userFigures.push({
           name: f.name,
+          ai: f.ai,
           img: null,
           use: f.use || "ninguno",
           source: f.source || "",

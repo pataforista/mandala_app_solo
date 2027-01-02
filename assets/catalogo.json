@@ -170,6 +170,16 @@
     "description": "Páginas compuestas: estampillas, coronas y simetrías."
   },
   {
+    "id": "adornos",
+    "file": "assets/figuras-adornos.json",
+    "name": "Adornos para mandalas",
+    "count": 12,
+    "theme": "adornos",
+    "icon": "🌸",
+    "defaultUse": "anillos",
+    "description": "Flores, lunas y soles para coronas y medallón."
+  },
+  {
     "id": "naturaleza",
     "file": "assets/adornos-naturaleza.json",
     "name": "Adornos de Naturaleza",

@@ -94,7 +94,7 @@ export const BOOK_THEMES = {
   cottagecore: {
     name: "Cottagecore",
     description: "Mandalas de campo: casitas, hongos, animalitos y flores",
-    packages: ["cottagecore", "hongos", "paginas"],
+    packages: ["cottagecore", "hongos", "paginas", "adornos"],
     styles: ["floral", "sashiko"],
     styleWeights: [3, 1],
     backgrounds: ["jardin", "hojas", "vinas", "flor_vida"],
